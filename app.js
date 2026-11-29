@@ -6487,6 +6487,8 @@ async function loadWarSignups(){
       action='<span class="war-signup-status">กิจกรรมนี้ถูกยกเลิกแล้ว</span>';
     }else if(state==="closed"){
       action='<div class="war-signup-closed-banner" role="status" aria-live="polite">ปิดการลงชื่อแล้ว</div>';
+    }else if(!eligibleWarMemberIds.has(currentUser.id)){
+      action='<div class="war-signup-closed-banner" role="note">สงวนสิทธิ์ลงชื่อเฉพาะสมาชิกสังกัด 4AM เท่านั้น</div>';
     }else if(own){
       action=ownStatus+'<button class="btn btn-danger btn-sm war-signup-withdraw-btn" type="button" data-war-signup-withdraw="'+escapeHTML(event.id)+'">ถอนชื่อออก</button>';
     }else if(state==="open"&&rows.length<80){
