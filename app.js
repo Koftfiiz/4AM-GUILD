@@ -6428,22 +6428,22 @@ async function loadWarSignups(){
   if(signupError){box.innerHTML='<div class="system-role-error">'+escapeHTML(signupError.message)+'</div>';return;}
   const [memberResult,affiliationResult]=await Promise.all([
     supabaseClient.from("guild_members")
-      .select("user_id,character_name,nickname,discord_name,game_class,active")
-      .eq("active",true).order("character_name"),
+      .select("user_id,character_name,nickname,discord_name,game_class,active,membership_status")
+      .eq("active",true).eq("membership_status","active").order("character_name"),
     supabaseClient.from("guild_member_affiliations")
-      .select("user_id,guilds(code)")
+      .select("user_id,guilds(code,is_active)")
       .is("ended_at",null)
   ]);
   if(memberResult.error){box.innerHTML='<div class="system-role-error">'+escapeHTML(memberResult.error.message)+'</div>';return;}
   if(affiliationResult.error){box.innerHTML='<div class="system-role-error">ไม่สามารถตรวจสอบสังกัดสมาชิกสำหรับ Guild War ได้: '+escapeHTML(affiliationResult.error.message)+'</div>';return;}
   const affiliationByUserId=new Map((affiliationResult.data||[]).map(item=>{
     const guild=Array.isArray(item.guilds)?item.guilds[0]:item.guilds;
-    return [String(item.user_id),String(guild?.code||"").toUpperCase()];
+    return [String(item.user_id),{code:String(guild?.code||"").toUpperCase(),active:guild?.is_active===true}];
   }));
   // Guild War signup is exclusively for current 4AM-affiliated members.
   // Do not silently include 4PM or unassigned members in roster/counts.
   const rosterMembers=(memberResult.data||[]).filter(member=>
-    member.user_id&&affiliationByUserId.get(String(member.user_id))==="4AM"
+    member.user_id&&affiliationByUserId.get(String(member.user_id))?.code==="4AM"&&affiliationByUserId.get(String(member.user_id))?.active===true
   );
   const eligibleWarMemberIds=new Set(rosterMembers.map(member=>member.user_id));
   const [leaveResults,attendanceResults]=await Promise.all([
