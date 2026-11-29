@@ -9987,13 +9987,16 @@ body.activity-lightbox-open{overflow:hidden}
 .war-signup-summary-stats>div.is-joined,.war-signup-summary-stats>.is-joined{color:#22c55e;border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.08)}
 .war-signup-summary-stats>div.is-leave,.war-signup-summary-stats>.is-leave{color:#3b82f6;border-color:rgba(59,130,246,.45);background:rgba(59,130,246,.08)}
 .war-signup-summary-stats>div.is-no-response,.war-signup-summary-stats>.is-no-response{color:#ef4444;border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.08)}
-@media(max-width:650px){.war-signup-summary{padding:12px}.war-signup-summary-stats{gap:7px}.war-signup-summary-stats>div{min-height:86px;padding:10px}.war-signup-summary-stats>div strong{font-size:15px}.war-signup-summary-stats>div b{font-size:28px}}
+@media(max-width:650px){.war-signup-summary{padding:12px}.war-signup-summary-stats{gap:7px}.war-signup-summary-stats>div{min-height:86px;padding:10px}.war-signup-summary-stats>div strong{font-size:15px}.war-signup-summary-stats>div b{font-size:28px}.war-signup-no-response-trigger{min-height:86px;padding:10px;gap:6px}.war-signup-summary-stats>.war-signup-no-response-trigger .war-signup-no-response-count strong{font-size:15px}.war-signup-summary-stats>.war-signup-no-response-trigger .war-signup-no-response-count b{font-size:28px}.war-signup-no-response-action{min-height:34px;padding:6px 9px;font-size:14px}}
 
 
 /* Management-only no-response member list on Guild War signup */
-.war-signup-no-response-trigger{width:100%;text-align:left;font:inherit;cursor:pointer;appearance:none}
+.war-signup-no-response-trigger{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:96px;padding:14px;text-align:left;font:inherit;cursor:pointer;appearance:none}
 .war-signup-no-response-trigger:focus-visible{outline:2px solid #f87171;outline-offset:3px}
-.war-signup-no-response-trigger span{font-size:15px;line-height:1.5;color:rgba(255,255,255,.82)}
+.war-signup-no-response-count{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;min-width:0}
+.war-signup-summary-stats>.war-signup-no-response-trigger .war-signup-no-response-count strong{font-size:18px;line-height:1.35;font-weight:800;color:inherit}
+.war-signup-summary-stats>.war-signup-no-response-trigger .war-signup-no-response-count b{font-size:34px;line-height:1.1;font-weight:900;color:inherit;font-variant-numeric:tabular-nums}
+.war-signup-no-response-action{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;min-height:36px;padding:7px 13px;border:1px solid rgba(239,68,68,.55);border-radius:7px;background:rgba(239,68,68,.14);color:#fecaca;font-size:15px;font-weight:700;line-height:1.3;white-space:nowrap}
 .war-signup-no-response-list{margin-top:12px;padding:14px;border:1px solid rgba(239,68,68,.3);border-radius:10px;background:rgba(239,68,68,.045)}
 .war-signup-no-response-list[hidden]{display:none}
 .war-signup-no-response-list-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;color:#fca5a5;font-size:15px}
