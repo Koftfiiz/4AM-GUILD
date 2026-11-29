@@ -6331,7 +6331,7 @@ function renderWarSignupSummary(eventId,rows,members=allMembers,leaveRows=[]){
     .sort((a,b)=>String(a.character_name||a.nickname||"").localeCompare(String(b.character_name||b.nickname||""),"th"));
   const canViewNames=isManagement();
   const noResponseCard=canViewNames
-    ?'<button class="is-no-response war-signup-no-response-trigger" type="button" data-war-signup-no-response="'+escapeHTML(eventId)+'" aria-expanded="false" aria-controls="war-no-response-'+escapeHTML(eventId)+'"><strong>ไม่มีการตอบรับ</strong><b>'+noResponseMembers.length+'</b><span>กดเพื่อดูรายชื่อสมาชิก</span></button>'
+    ?'<button class="is-no-response war-signup-no-response-trigger" type="button" data-war-signup-no-response="'+escapeHTML(eventId)+'" aria-expanded="false" aria-controls="war-no-response-'+escapeHTML(eventId)+'"><span class="war-signup-no-response-count"><strong>ไม่มีการตอบรับ</strong><b>'+noResponseMembers.length+'</b></span><span class="war-signup-no-response-action">ดูรายชื่อ</span></button>'
     :'<div class="is-no-response"><strong>ไม่มีการตอบรับ</strong><b>'+noResponseMembers.length+'</b></div>';
   const noResponseList=canViewNames
     ?'<div class="war-signup-no-response-list" id="war-no-response-'+escapeHTML(eventId)+'" data-war-signup-no-response-list="'+escapeHTML(eventId)+'" hidden><div class="war-signup-no-response-list-head"><strong>รายชื่อสมาชิกที่ยังไม่มีการตอบรับ</strong><span>'+noResponseMembers.length+' คน</span></div>'+
@@ -7085,7 +7085,7 @@ function registerWarRecordAndAttendanceEvents(){
         const expanded=noResponse.getAttribute("aria-expanded")==="true";
         list.hidden=expanded;
         noResponse.setAttribute("aria-expanded",String(!expanded));
-        noResponse.querySelector("span").textContent=expanded?"กดเพื่อดูรายชื่อสมาชิก":"กดเพื่อซ่อนรายชื่อ";
+        const actionLabel=noResponse.querySelector(".war-signup-no-response-action");if(actionLabel)actionLabel.textContent=expanded?"ดูรายชื่อ":"ซ่อนรายชื่อ";
       }
       return;
     }
