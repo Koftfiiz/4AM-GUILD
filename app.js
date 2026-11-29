@@ -6426,11 +6426,26 @@ async function loadWarSignups(){
     .in("event_id",events.map(event=>event.id)).neq("status","cancelled")
     .order("queue_position",{ascending:true});
   if(signupError){box.innerHTML='<div class="system-role-error">'+escapeHTML(signupError.message)+'</div>';return;}
-  const memberResult=await supabaseClient.from("guild_members")
-    .select("user_id,character_name,nickname,discord_name,game_class,active")
-    .eq("active",true).order("character_name");
+  const [memberResult,affiliationResult]=await Promise.all([
+    supabaseClient.from("guild_members")
+      .select("user_id,character_name,nickname,discord_name,game_class,active")
+      .eq("active",true).order("character_name"),
+    supabaseClient.from("guild_member_affiliations")
+      .select("user_id,guilds(code)")
+      .is("ended_at",null)
+  ]);
   if(memberResult.error){box.innerHTML='<div class="system-role-error">'+escapeHTML(memberResult.error.message)+'</div>';return;}
-  const rosterMembers=memberResult.data||[];
+  if(affiliationResult.error){box.innerHTML='<div class="system-role-error">ไม่สามารถตรวจสอบสังกัดสมาชิกสำหรับ Guild War ได้: '+escapeHTML(affiliationResult.error.message)+'</div>';return;}
+  const affiliationByUserId=new Map((affiliationResult.data||[]).map(item=>{
+    const guild=Array.isArray(item.guilds)?item.guilds[0]:item.guilds;
+    return [String(item.user_id),String(guild?.code||"").toUpperCase()];
+  }));
+  // Guild War signup is exclusively for current 4AM-affiliated members.
+  // Do not silently include 4PM or unassigned members in roster/counts.
+  const rosterMembers=(memberResult.data||[]).filter(member=>
+    member.user_id&&affiliationByUserId.get(String(member.user_id))==="4AM"
+  );
+  const eligibleWarMemberIds=new Set(rosterMembers.map(member=>member.user_id));
   const [leaveResults,attendanceResults]=await Promise.all([
     Promise.all(events.map(async event=>{
       const q=await supabaseClient.rpc("get_war_leave_roster",{p_event_id:event.id});
@@ -6451,7 +6466,7 @@ async function loadWarSignups(){
   bindWarSignupCardControls(box);
   box.innerHTML='<div class="war-signup-display-controls"><span>การแสดงผลรายการวอร์</span><div><button class="btn btn-outline btn-sm" type="button" data-war-signup-collapse-all="collapse">ย่อทั้งหมด</button><button class="btn btn-outline btn-sm" type="button" data-war-signup-collapse-all="expand">ขยายทั้งหมด</button></div></div>'+events.map(event=>{
     const isExpanded=Object.prototype.hasOwnProperty.call(savedCardStates,event.id)?Boolean(savedCardStates[event.id]):event.id===defaultExpandedEventId;
-    const rows=allSignups.filter(row=>row.event_id===event.id);
+    const rows=allSignups.filter(row=>row.event_id===event.id&&eligibleWarMemberIds.has(row.member_id));
     const leaveRows=leaveByEvent.get(event.id)||[];
     const attendanceRows=attendanceByEvent.get(event.id)||[];
     const state=warSignupEventState(event,now);
