@@ -2410,10 +2410,13 @@ async function stopGuildPresence() {
 }
 
 let memberReviewRealtimeChannel = null;
+let memberReviewRealtimeUserId = null;
 
 function subscribeToMemberReviewRealtime() {
-  if (memberReviewRealtimeChannel) return;
   if (!currentUser?.id || !isManagement() || isRolePreviewActive()) return;
+  if (memberReviewRealtimeChannel && memberReviewRealtimeUserId === currentUser.id) return;
+  if (memberReviewRealtimeChannel) void supabaseClient.removeChannel(memberReviewRealtimeChannel);
+  memberReviewRealtimeUserId = currentUser.id;
   memberReviewRealtimeChannel = supabaseClient
     .channel("guild-member-review-live-" + currentUser.id)
     .on("postgres_changes", { event: "*", schema: "public", table: "guild_members" }, () => {
