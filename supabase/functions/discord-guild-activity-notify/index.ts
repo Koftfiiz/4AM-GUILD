@@ -337,13 +337,13 @@ Deno.serve(async (request) => {
     };
 
     const isFirstSignupPost = kind === "war_signup" && !record.discord_message_id;
-    const signupMentionRoles = ["1482073441501970513", "1571418707664568393"];
+    const signupMentionRoles = ["1482073441501970513", "1571418707664568393", "1486243901684846722"];
     const messagePayload: any = { embeds: [embed], allowed_mentions: { parse: [] } };
     // Mention Member + Management exactly once, on the first Discord publication only.
     // Updates and subsequent cron runs always clear message content and disable all mentions.
     if (kind === "war_signup") {
       messagePayload.content = isFirstSignupPost
-        ? "<@&1482073441501970513> <@&1571418707664568393>"
+        ? "<@&1482073441501970513> <@&1571418707664568393> <@&1486243901684846722>"
         : "";
       messagePayload.allowed_mentions = isFirstSignupPost
         ? { parse: [], roles: signupMentionRoles }
