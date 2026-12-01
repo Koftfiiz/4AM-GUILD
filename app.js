@@ -2526,7 +2526,7 @@ async function reviewPendingGuildMember(userId, decision, reason = "") {
     });
     if (syncError || syncData?.success !== true) {
       console.warn("Member review saved on website, but Discord notification sync failed:", syncError || syncData);
-      discordSyncWarning = "\\n\\nหมายเหตุ: บันทึกสถานะบนเว็บไซต์แล้ว แต่ยังซิงก์ข้อความแจ้งเตือน Discord ไม่สำเร็จ";
+      discordSyncWarning = "\n\nหมายเหตุ: บันทึกสถานะบนเว็บไซต์แล้ว แต่ยังซิงก์ข้อความแจ้งเตือน Discord ไม่สำเร็จ";
     }
     await loadManualMemberManagement();
     alert((decision === "approve" ? "อนุมัติสมาชิกเรียบร้อยแล้ว" : "บันทึกผลไม่อนุมัติเรียบร้อยแล้ว") + discordSyncWarning);
