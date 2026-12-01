@@ -92,9 +92,9 @@ async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: bool
   if (!commandsResponse.ok) throw new Error("Could not read Discord guild commands (" + commandsResponse.status + "): " + (await commandsResponse.text()).slice(0, 300));
   const commands = await commandsResponse.json();
   const desired = [
-    { name: "website", description: "แสดงลิงก์เว็บไซต์ 4AM", type: 1 },
+    { name: "website", description: "แสดงลิงก์เว็บไซต์ 4AM", type: 1, default_member_permissions: "0" },
     { name: "h", description: "แสดงคำสั่งทั้งหมดของบอท 4AM GUILD", type: 1 },
-    { name: "warleave", description: "เปิดเมนูแจ้งลาวอร์", type: 1 },
+    { name: "warleave", description: "เปิดเมนูแจ้งลาวอร์", type: 1, default_member_permissions: "0" },
     { name: "refresh-leave-center", description: "รีเฟรชประกาศ WAR LEAVE CENTER ในห้องแจ้งลาวอร์", type: 1 }
   ];
   let helpCommandId = "";
@@ -113,6 +113,25 @@ async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: bool
       changed = true;
       if (payload.name === "h") helpCommandId = String(created.id || "");
     }
+  }
+
+  const rolePermissions: Record<string, string[]> = {
+    website: ["1482073441501970513","1571418707664568393","1486243901684846722","1482056711010517154","1482628986558222440"],
+    warleave: ["1571418707664568393","1486243901684846722","1482056711010517154","1482628986558222440"],
+    "refresh-leave-center": ["1571418707664568393","1486243901684846722","1482056711010517154","1482628986558222440"]
+  };
+  const latestCommandsResponse = await fetch(commandsUrl, { headers });
+  if (!latestCommandsResponse.ok) throw new Error("Could not reload commands for role permissions (" + latestCommandsResponse.status + ")");
+  const latestCommands = await latestCommandsResponse.json();
+  for (const [commandName, roleIds] of Object.entries(rolePermissions)) {
+    const command = Array.isArray(latestCommands) ? latestCommands.find((item: any) => item.name === commandName && Number(item.type || 1) === 1) : null;
+    if (!command?.id) throw new Error("Could not find /" + commandName + " command");
+    const permissionResponse = await fetch("https://discord.com/api/v10/applications/" + applicationId + "/guilds/" + guildId + "/commands/" + command.id + "/permissions", {
+      method: "PUT",
+      headers,
+      body: JSON.stringify({ permissions: roleIds.map((id) => ({ id, type: 1, permission: true })) })
+    });
+    if (!permissionResponse.ok) throw new Error("Could not set /" + commandName + " permissions (" + permissionResponse.status + "): " + (await permissionResponse.text()).slice(0, 300));
   }
   return { registered: changed, commandId: helpCommandId || undefined };
 }
@@ -686,6 +705,11 @@ Deno.serve(async (request: Request) => {
   }
 
   if (interaction.type === 2 && interaction.data?.name === "website") {
+    const allowedRoleIds = ["1482073441501970513","1571418707664568393","1486243901684846722","1482056711010517154","1482628986558222440"];
+    const memberRoleIds = Array.isArray(interaction.member?.roles) ? interaction.member.roles.map((id: unknown) => String(id)) : [];
+    if (!allowedRoleIds.some((id) => memberRoleIds.includes(id))) {
+      return respond({ type: 4, data: { content: "คำสั่ง /website สงวนสิทธิ์สำหรับสมาชิก 4AM, ทีมงาน 4AM, นักพัฒนา, Admin และหัวหน้ากิลด์เท่านั้น", flags: 64 } });
+    }
     return respond({
       type: 4,
       data: {
@@ -718,6 +742,11 @@ Deno.serve(async (request: Request) => {
   }
 
   if (interaction.type === 2 && interaction.data?.name === "warleave") {
+    const allowedRoleIds = ["1571418707664568393","1486243901684846722","1482056711010517154","1482628986558222440"];
+    const memberRoleIds = Array.isArray(interaction.member?.roles) ? interaction.member.roles.map((id: unknown) => String(id)) : [];
+    if (!allowedRoleIds.some((id) => memberRoleIds.includes(id))) {
+      return respond({ type: 4, data: { content: "คำสั่ง /warleave สงวนสิทธิ์สำหรับทีมงาน 4AM, นักพัฒนา, Admin และหัวหน้ากิลด์เท่านั้น", flags: 64 } });
+    }
     const actor = await linkedMember();
     if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD และยืนยันการเชื่อมต่อก่อนใช้งาน /warleave", flags: 64 } });
     return respond({ type: 4, data: {
@@ -747,9 +776,9 @@ Deno.serve(async (request: Request) => {
   }
 
   if (interaction.type === 2 && interaction.data?.name === "refresh-leave-center") {
-    const actor = await linkedMember();
-    const allowedRoles = ["admin", "leader", "developer", "management"];
-    if (!actor || !allowedRoles.includes(String(actor.role || "").toLowerCase())) {
+    const allowedRoleIds = ["1571418707664568393","1486243901684846722","1482056711010517154","1482628986558222440"];
+    const memberRoleIds = Array.isArray(interaction.member?.roles) ? interaction.member.roles.map((id: unknown) => String(id)) : [];
+    if (!allowedRoleIds.some((id) => memberRoleIds.includes(id))) {
       return respond({ type: 4, data: { content: "คำสั่งนี้สงวนสิทธิ์สำหรับ Admin, Leader, Developer และ Management ที่เชื่อม Discord กับบัญชี 4AM แล้วเท่านั้น", flags: 64 } });
     }
     try {
