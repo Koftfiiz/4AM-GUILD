@@ -177,30 +177,19 @@ Deno.serve(async (request: Request) => {
         skipped++;
         continue;
       }
-      const discordResponse = await fetch(
-        "https://discord.com/api/v10/channels/" + encodeURIComponent(channelId) +
-          "/messages/" + encodeURIComponent(event.discord_message_id),
-        {
-          method: "PATCH",
-          headers: {
-            "Authorization": "Bot " + botToken,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            components: [{
-              type: 1,
-              components: [
-                { type: 2, style: 3, label: "เข้าร่วม", custom_id: "war_signup_join:" + event.id, disabled: shouldBeClosed },
-                { type: 2, style: 4, label: "ถอนชื่อออก", custom_id: "war_signup_leave:" + event.id, disabled: shouldBeClosed },
-              ],
-            }],
-          }),
+      const syncResponse = await fetch(supabaseUrl + "/functions/v1/discord-guild-activity-notify", {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + serviceRoleKey,
+          "Content-Type": "application/json",
         },
-      );
-      if (!discordResponse.ok) {
-        const detail = (await discordResponse.text()).slice(0, 400);
-        failures.push({ event_id: event.id, status: discordResponse.status, detail });
-        console.error("[WAR SIGNUP DEADLINE] Discord message update failed", event.id, discordResponse.status, detail);
+        body: JSON.stringify({ kind: "war_signup", event_id: event.id, internal_sync: true }),
+      });
+      const syncBody = await syncResponse.json().catch(() => ({}));
+      if (!syncResponse.ok || syncBody.success !== true || syncBody.skipped) {
+        const detail = String(syncBody.message || syncBody.error || "Discord signup Embed update failed").slice(0, 400);
+        failures.push({ event_id: event.id, status: syncResponse.status, detail });
+        console.error("[WAR SIGNUP DEADLINE] Embed update failed", event.id, syncResponse.status, syncBody);
         continue;
       }
       const saved = await admin.from("war_events")
