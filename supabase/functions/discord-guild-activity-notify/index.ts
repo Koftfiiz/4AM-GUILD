@@ -62,6 +62,7 @@ Deno.serve(async (request) => {
     if (!token) return json({ success: false, message: "Missing access token" }, 401);
     if (body.internal_sync === true && !internalSync) return json({ success: false, message: "Internal sync authorization failed" }, 401);
     if (internalSync && kind !== "war_signup") return json({ success: false, message: "Internal sync only supports Guild War signup" }, 400);
+    const notifySignupOpen = internalSync && body.notify_signup_open === true && kind === "war_signup";
 
     let authData: any = { user: null };
     if (!internalSync) {
@@ -337,15 +338,19 @@ Deno.serve(async (request) => {
     };
 
     const isFirstSignupPost = kind === "war_signup" && !record.discord_message_id;
+    const signupOpeningHasArrived = kind === "war_signup" && !!record.signup_opens_at
+      && new Date(record.signup_opens_at).getTime() <= Date.now();
+    const shouldMentionSignupRoles = kind === "war_signup"
+      && (notifySignupOpen || (isFirstSignupPost && signupOpeningHasArrived));
     const signupMentionRoles = ["1482073441501970513", "1571418707664568393", "1486243901684846722"];
     const messagePayload: any = { embeds: [embed], allowed_mentions: { parse: [] } };
-    // Mention Member + Management exactly once, on the first Discord publication only.
-    // Updates and subsequent cron runs always clear message content and disable all mentions.
+    // Mention the configured Member + Management roles once when signup actually opens.
+    // Early/manual drafts do not ping; routine refreshes always clear all mentions.
     if (kind === "war_signup") {
-      messagePayload.content = isFirstSignupPost
+      messagePayload.content = shouldMentionSignupRoles
         ? "<@&1482073441501970513> <@&1571418707664568393> <@&1486243901684846722>"
         : "";
-      messagePayload.allowed_mentions = isFirstSignupPost
+      messagePayload.allowed_mentions = shouldMentionSignupRoles
         ? { parse: [], roles: signupMentionRoles }
         : { parse: [] };
     }
@@ -433,13 +438,21 @@ Deno.serve(async (request) => {
 
     if (!discordResponse.ok) {
       const details = await discordResponse.text();
-      await admin.from(table).update(kind === "war_signup" ? { discord_send_error: details.slice(0, 1000) } : { discord_notification_error: details.slice(0, 1000) }).eq("id", recordId);
+      await admin.from(table).update(kind === "war_signup"
+        ? { discord_send_error: details.slice(0, 1000), ...(notifySignupOpen ? { discord_signup_open_error: details.slice(0, 1000) } : {}) }
+        : { discord_notification_error: details.slice(0, 1000) }).eq("id", recordId);
       return json({ success: false, message: "Discord API rejected the message", details: details.slice(0, 500) }, 502);
     }
 
     const discordMessage = await discordResponse.json();
     const updatePayload = kind === "war_signup"
-      ? { discord_message_id: String(discordMessage.id), discord_channel_id: channelId, discord_sent_at: new Date().toISOString(), discord_send_error: null }
+      ? {
+          discord_message_id: String(discordMessage.id),
+          discord_channel_id: channelId,
+          discord_sent_at: new Date().toISOString(),
+          discord_send_error: null,
+          ...(notifySignupOpen ? { discord_signup_open_notified_at: new Date().toISOString(), discord_signup_open_error: null } : {})
+        }
       : { discord_notified_at: new Date().toISOString(), discord_notification_error: null };
     if (kind === "war_signup") {
       const { data: previousRegistry } = await admin.from("discord_embed_messages")
