@@ -4410,6 +4410,32 @@ function handlePortfolioReviewAction(event) {
   }
 }
 
+async function uploadPortfolioStorageObject(path, file, options = {}) {
+  const storage = supabaseClient.storage.from(PORTFOLIO_BUCKET);
+  let lastError = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const { error } = await storage.upload(path, file, options);
+      if (!error) return;
+      lastError = error;
+      const message = String(error.message || error);
+      const retryable = /failed to fetch|network|timeout|load failed|temporar/i.test(message);
+      if (!retryable || attempt === 3) throw error;
+    } catch (error) {
+      lastError = error;
+      const message = String(error?.message || error);
+      const retryable = /failed to fetch|network|timeout|load failed|temporar/i.test(message) ||
+        error instanceof TypeError;
+      if (!retryable || attempt === 3) {
+        const fileName = file?.name ? " (" + file.name + ")" : "";
+        throw new Error("อัปโหลดรูป" + fileName + " ไม่สำเร็จ: " + message);
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, 700 * attempt));
+  }
+  throw lastError || new Error("อัปโหลดรูปไม่สำเร็จ");
+}
+
 async function uploadPortfolioImage(file, portfolioId, caption="", sortOrder=0, coverBlob=null, cropSettings=null, sectionKey="stats") {
   if (!currentUser) throw new Error("กรุณาเข้าสู่ระบบก่อน");
   if (!file || !file.type.startsWith("image/")) throw new Error("กรุณาเลือกรูปภาพ");
@@ -4430,7 +4456,8 @@ async function uploadPortfolioImage(file, portfolioId, caption="", sortOrder=0, 
   const coverPath = coverBlob ? `${base}-cover.webp` : null;
   const storage = supabaseClient.storage.from(PORTFOLIO_BUCKET);
 
-  const { error: originalError } = await storage.upload(originalPath, uploadFile, {
+  const { error: originalError } = { error: null };
+  await uploadPortfolioStorageObject(originalPath, uploadFile, {
     cacheControl: "86400", upsert: false, contentType: uploadFile.type
   });
   if (originalError) throw originalError;
@@ -4538,10 +4565,9 @@ async function handlePortfolioCreate(event) {
         let coverPath = item.coverPath || null;
         if (index === 0 && item.cropBlob) {
           coverPath = `${currentUser.id}/${folderId}/versions/${Date.now()}-${Math.random().toString(36).slice(2,8)}-cover.webp`;
-          const { error } = await supabaseClient.storage.from(PORTFOLIO_BUCKET).upload(coverPath, item.cropBlob, {
+          await uploadPortfolioStorageObject(coverPath, item.cropBlob, {
             cacheControl: "31536000", upsert: false, contentType: "image/webp"
           });
-          if (error) throw error;
           uploadedPaths.push(coverPath);
         }
         image = {
