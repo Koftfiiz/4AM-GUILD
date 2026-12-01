@@ -92,10 +92,10 @@ async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: bool
   if (!commandsResponse.ok) throw new Error("Could not read Discord guild commands (" + commandsResponse.status + "): " + (await commandsResponse.text()).slice(0, 300));
   const commands = await commandsResponse.json();
   const desired = [
-    { name: "website", description: "แสดงลิงก์เว็บไซต์ 4AM GUILD", type: 1 },
+    { name: "website", description: "แสดงลิงก์เว็บไซต์ 4AM", type: 1 },
     { name: "h", description: "แสดงคำสั่งทั้งหมดของบอท 4AM GUILD", type: 1 },
-    { name: "warleave", description: "เปิดเมนูแจ้งลาวอร์ส่วนตัว", type: 1 },
-    { name: "refresh-leave-center", description: "รีเฟรชประกาศ WAR LEAVE CENTER ในห้องเดิม", type: 1 }
+    { name: "warleave", description: "เปิดเมนูแจ้งลาวอร์", type: 1 },
+    { name: "refresh-leave-center", description: "รีเฟรชประกาศ WAR LEAVE CENTER ในห้องแจ้งลาวอร์", type: 1 }
   ];
   let helpCommandId = "";
   let changed = false;
@@ -666,14 +666,14 @@ Deno.serve(async (request: Request) => {
         .sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
       const lines = slashCommands.map((command: any) => {
         const options = Array.isArray(command.options) && command.options.length
-          ? "\\n   ตัวเลือก: " + command.options.map((option: any) => String(option.name) + (option.required ? " (จำเป็น)" : "")).join(", ")
+          ? "\n   ตัวเลือก: " + command.options.map((option: any) => String(option.name) + (option.required ? " (จำเป็น)" : "")).join(", ")
           : "";
         return "**/" + String(command.name) + "** — " + String(command.description || "ไม่มีคำอธิบาย") + options;
       });
       return respond({ type: 4, data: {
         embeds: [{
           title: "📖 คำสั่งบอท 4AM GUILD",
-          description: lines.length ? lines.join("\\n") : "ยังไม่มี Slash Commands ที่ลงทะเบียนไว้",
+          description: lines.length ? lines.join("\n") : "ยังไม่มี Slash Commands ที่ลงทะเบียนไว้",
           color: 0xD92D45,
           footer: { text: "4AM GUILD · Command Help · " + slashCommands.length + " commands" }
         }],
@@ -731,7 +731,7 @@ Deno.serve(async (request: Request) => {
           { name: "แจ้งช่วงเวลาที่ไม่สะดวก", value: "ระบุช่วงวันที่ไม่สามารถเข้าร่วมกิจกรรมได้", inline: false },
           { name: "คำแจ้งของฉัน", value: "ดูประวัติการแจ้งลาของตัวเอง", inline: false }
         ],
-        footer: { text: "4AM GUILD · Private Leave Menu" }
+        footer: { text: "4AM GUILD · War Leave Menu" }
       }],
       components: [
         { type: 1, components: [
@@ -743,7 +743,6 @@ Deno.serve(async (request: Request) => {
           { type: 2, style: 2, label: "คำแจ้งของฉัน", custom_id: "warleave_mine", emoji: { name: "📋" } }
         ]}
       ],
-      flags: 64
     }});
   }
 
