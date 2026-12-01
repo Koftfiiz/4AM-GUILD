@@ -2029,7 +2029,15 @@ async function loadMembers(forceRefresh = false) {
 function renderMembers(members) {
   const container = $("members-list");
   if (!container) return;
-  const source = Array.isArray(directoryMembers) ? directoryMembers : members;
+  // Public directory must only contain active members. Suspended accounts and
+  // pending applications remain available to management workflows, but never
+  // appear as public member cards or inflate public directory counts.
+  const isPublicDirectoryMember = member =>
+    member?.active === true &&
+    !["suspended", "pending_review"].includes(String(member?.membership_status || "").trim().toLowerCase());
+  const source = (Array.isArray(directoryMembers) ? directoryMembers : (Array.isArray(members) ? members : []))
+    .filter(isPublicDirectoryMember);
+  const visibleMembers = (Array.isArray(members) ? members : source).filter(isPublicDirectoryMember);
   const classSummary = $("members-class-summary");
   if (classSummary) {
     const counts = new Map();
@@ -2053,11 +2061,11 @@ function renderMembers(members) {
   ].map(item => `<button type="button" class="member-directory-stat ${memberDirectoryTypeFilter===item.key?"is-active":""}" data-member-type-filter="${item.key}"><span>${item.label}</span><strong>${item.value}</strong></button>`).join("");
   const typeFilter = $("member-type-filter");
   if (typeFilter) typeFilter.value = memberDirectoryTypeFilter;
-  if (!members.length) {
+  if (!visibleMembers.length) {
     showEmpty(container, "ไม่พบสมาชิกที่ตรงกับเงื่อนไข", "ลองเปลี่ยนคำค้นหา หรือล้างตัวกรองเพื่อดูสมาชิกทั้งหมด");
     return;
   }
-  container.innerHTML = members.map(member => {
+  container.innerHTML = visibleMembers.map(member => {
     const name = getMemberName(member), className = getMemberClass(member);
     const classInfo = getClassInfo(className), classColor = classInfo?.color || "#8b8b8b";
     const guildPosition = member.guild_position || "ยังไม่ได้กำหนดตำแหน่ง";
@@ -2080,7 +2088,7 @@ function renderMembers(members) {
         <div class="member-class" style="--class-color:${escapeHTML(classColor)}">${classInfo?.iconPath ? `<img class="member-class-icon" src="${escapeHTML(classInfo.iconPath)}" alt="${escapeHTML(className)}" loading="lazy" onerror="this.style.display='none'">` : ""}<span>${escapeHTML(className)}</span>${member.is_manual_record ? '<span class="member-record-status">Manual</span>' : ""}</div>
       </article>`;
   }).join("");
-  members.forEach(async member => {
+  visibleMembers.forEach(async member => {
     if (member.is_manual_record) return;
     const key = String(member.user_id || member.id || getMemberName(member));
     const avatar = container.querySelector(`.member-avatar-image[data-member-avatar-user-id="${CSS.escape(key)}"]`);
