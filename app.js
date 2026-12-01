@@ -6731,14 +6731,15 @@ function renderWarLeaveLists(){
   ).join("")+'</div>':'<div class="war-roster-empty">ยังไม่มีการแจ้งช่วงวันที่ไม่สะดวก</div>';
   if(!isManagement()){ $("war-leave-management")?.classList.add("hidden"); return; }
   $("war-leave-management")?.classList.remove("hidden");
-  if(management)management.innerHTML=warLeaveRequests.length?'<div class="war-leave-management-list">'+warLeaveRequests.map(row=>{
+  const activeLeaveManagement=warLeaveRequests.filter(row=>!row.withdrawn_at);
+  if(management)management.innerHTML=activeLeaveManagement.length?'<div class="war-leave-management-list">'+activeLeaveManagement.map(row=>{
     const member=warLeaveMembers.find(item=>item.user_id===row.member_id)||allMembers.find(item=>item.user_id===row.member_id)||{};
     const event=eventName(row.event_id);
     return '<article class="war-leave-review-row"><div class="war-leave-review-main"><strong>'+escapeHTML(row.character_name_snapshot||getMemberName(member))+'</strong><span>'+escapeHTML(event?.event_name||"กิจกรรมวอร์")+' · '+escapeHTML(event?formatDate(event.event_date):"")+'</span><p>'+escapeHTML(row.reason||"ไม่ได้ระบุเหตุผล")+'</p><small>ส่งเมื่อ '+warSignupDateTime(row.created_at)+' · แก้ไขล่าสุด '+warSignupDateTime(row.updated_at)+'</small></div><div class="war-leave-review-actions"><span class="war-leave-status '+escapeHTML(row.status)+'">'+warLeaveStatusLabel(row.status)+'</span>'+(row.status==="pending"?'<button class="btn btn-primary btn-sm" data-war-leave-review="'+escapeHTML(row.id)+'" data-status="approved" type="button">รับทราบ</button><button class="btn btn-outline btn-sm" data-war-leave-review="'+escapeHTML(row.id)+'" data-status="rejected" type="button">ไม่อนุมัติ</button>':"")+'<button class="btn btn-outline btn-sm" data-war-leave-edit="'+escapeHTML(row.id)+'" type="button">แก้ไข</button><button class="btn btn-danger btn-sm" data-war-leave-delete="'+escapeHTML(row.id)+'" type="button">ลบ</button></div></article>';
   }).join("")+'</div>':'<div class="war-roster-empty">ยังไม่มีสมาชิกแจ้งลาวอร์</div>';
   const activeFutureManagement=warFutureLeaveRequests.filter(row=>!row.cancelled_at);
   const futureManagement=$("war-future-management-list");
-  if(futureManagement)futureManagement.innerHTML=activeFutureManagement.length?'<div class="war-leave-management-list">'+warFutureLeaveRequests.map(row=>{
+  if(futureManagement)futureManagement.innerHTML=activeFutureManagement.length?'<div class="war-leave-management-list">'+activeFutureManagement.map(row=>{
     const member=warLeaveMembers.find(item=>item.user_id===row.member_id)||{};
     return '<article class="war-leave-review-row"><div class="war-leave-review-main"><strong>'+escapeHTML(getMemberName(member))+'</strong><span>'+(row.registration_type==="practice"?"SCRIM":"GUILD WAR")+' · '+formatDate(row.event_date)+'</span><p>'+escapeHTML(row.reason)+'</p><small>'+ (row.matched_event_id?"จับคู่ Event แล้ว":"รอสร้าง Event") +' · ส่งเมื่อ '+warSignupDateTime(row.created_at)+' · แก้ไขล่าสุด '+warSignupDateTime(row.updated_at)+'</small></div></article>';
   }).join("")+'</div>':'<div class="war-roster-empty">ไม่มีคำแจ้งล่วงหน้า</div>';
@@ -6750,7 +6751,7 @@ function renderWarLeaveLists(){
   }).join("")+'</div>':'<div class="war-roster-empty">ยังไม่มีประวัติการเปลี่ยนแปลง</div>';
   const activeAvailabilityManagement=warLeaveAvailability.filter(row=>!row.cancelled_at);
   const availabilityManagement=$("war-availability-management-list");
-  if(availabilityManagement)availabilityManagement.innerHTML=activeAvailabilityManagement.length?'<div class="war-leave-management-list">'+warLeaveAvailability.map(row=>{
+  if(availabilityManagement)availabilityManagement.innerHTML=activeAvailabilityManagement.length?'<div class="war-leave-management-list">'+activeAvailabilityManagement.map(row=>{
     const member=warLeaveMembers.find(item=>item.user_id===row.member_id)||{};
     const overlaps=warLeaveEvents.filter(e=>e.event_date>=row.start_date&&e.event_date<=row.end_date&&e.status!=="cancelled");
     return '<article class="war-leave-review-row"><div class="war-leave-review-main"><strong>'+escapeHTML(getMemberName(member))+'</strong><span>ไม่สะดวก '+formatDate(row.start_date)+' – '+formatDate(row.end_date)+'</span><p>'+escapeHTML(row.reason)+'</p><small>กิจกรรมที่ทับซ้อน '+overlaps.length+' รายการ'+(overlaps.length?' · '+overlaps.map(e=>escapeHTML(e.event_name)).join(', '):'')+' · แจ้งเมื่อ '+warSignupDateTime(row.created_at)+'</small></div></article>';
@@ -6823,8 +6824,13 @@ async function editWarLeaveRequest(id){
 }
 async function deleteWarLeaveRequest(id){
   if(!isManagement()||!confirm("ยืนยันลบคำแจ้งลานี้ใช่หรือไม่?"))return;
+  const row=warLeaveRequests.find(item=>item.id===id);
+  if(!row||row.withdrawn_at){await loadWarLeavePage();return;}
   const q=await supabaseClient.rpc("manage_war_leave_request_admin",{p_leave_request_id:id,p_action:"cancel",p_reason:null});
-  if(q.error){alert("ลบคำแจ้งลาไม่สำเร็จ: "+q.error.message);return;}await loadWarLeavePage();
+  if(q.error){alert("ลบคำแจ้งลาไม่สำเร็จ: "+q.error.message);return;}
+  const sync=await syncWarSignupDiscord(row.event_id);
+  if(!sync.ok)console.warn("Discord war leave sync:",sync.message);
+  await loadWarLeavePage();
 }
 async function submitFutureWarLeave(event){
   event.preventDefault();if(!currentUser)return;
