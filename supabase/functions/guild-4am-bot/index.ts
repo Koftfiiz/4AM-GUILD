@@ -120,6 +120,46 @@ Deno.serve(async (request: Request) => {
       fallbackChannelId = String(routeQ.data.channel_id || "");
     }
 
+    let opened = 0;
+    let openSkipped = 0;
+    const openFailures: Array<{ event_id: string; status: number | string; detail: string }> = [];
+    if (routeQ.data?.enabled === true && (mode === "test" || (mode === "production" && settingsQ.data.production_enabled === true))) {
+      const nowIso = new Date().toISOString();
+      const dueEventsQ = await admin.from("war_events")
+        .select("id,event_name,signup_opens_at,signup_closes_at,status,discord_message_id")
+        .is("discord_message_id", null)
+        .not("signup_opens_at", "is", null)
+        .not("signup_closes_at", "is", null)
+        .lte("signup_opens_at", nowIso)
+        .gt("signup_closes_at", nowIso)
+        .neq("status", "cancelled")
+        .order("signup_opens_at", { ascending: true })
+        .limit(50);
+      if (dueEventsQ.error) {
+        openFailures.push({ event_id: "query", status: "database", detail: dueEventsQ.error.message });
+      } else {
+        for (const dueEvent of dueEventsQ.data || []) {
+          const syncResponse = await fetch(supabaseUrl + "/functions/v1/discord-guild-activity-notify", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + serviceRoleKey,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ kind: "war_signup", event_id: dueEvent.id, internal_sync: true }),
+          });
+          const syncBody = await syncResponse.json().catch(() => ({}));
+          if (!syncResponse.ok || syncBody.success !== true) {
+            openFailures.push({ event_id: dueEvent.id, status: syncResponse.status, detail: String(syncBody.message || syncBody.error || "Scheduled Discord signup post failed").slice(0, 400) });
+            console.error("[WAR SIGNUP OPEN] Scheduled post failed", dueEvent.id, syncResponse.status, syncBody);
+          } else if (syncBody.skipped) {
+            openSkipped++;
+          } else {
+            opened++;
+          }
+        }
+      }
+    }
+
     let updated = 0;
     let skipped = 0;
     const failures: Array<{ event_id: string; status: number | string; detail: string }> = [];
@@ -337,7 +377,17 @@ Deno.serve(async (request: Request) => {
         }
       }
     }
-    return jsonResponse({ success: failures.length === 0, checked: (eventsQ.data || []).length, updated, skipped, leave_forms_disabled: leaveFormsDisabled, failures });
+    return jsonResponse({
+      success: failures.length === 0 && openFailures.length === 0,
+      checked: (eventsQ.data || []).length,
+      opened,
+      open_skipped: openSkipped,
+      open_failures: openFailures,
+      updated,
+      skipped,
+      leave_forms_disabled: leaveFormsDisabled,
+      failures,
+    });
   }
 
   const rawBody = await request.text();
@@ -475,25 +525,52 @@ Deno.serve(async (request: Request) => {
       .eq("id", eventId).maybeSingle();
     if (eventError || !event) throw new Error("ไม่พบกิจกรรม Guild War นี้");
 
-    const [signupsQ, membersQ] = await Promise.all([
-      supabase.from("war_signups").select("member_id,queue_position,status").eq("event_id", eventId).neq("status", "cancelled").order("queue_position", { ascending: true }),
-      supabase.from("guild_members").select("user_id,character_name,nickname,game_class,active").eq("active", true)
+    const [signupsQ, membersQ, affiliationsQ, snapshotsQ, leavesQ] = await Promise.all([
+      supabase.from("war_signups").select("member_id,queue_position,status,created_at").eq("event_id", eventId).neq("status", "cancelled").order("queue_position", { ascending: true }).order("created_at", { ascending: true }),
+      supabase.from("guild_members").select("user_id,character_name,nickname,game_class,active,membership_status").eq("active", true),
+      supabase.from("guild_member_affiliations").select("user_id,guilds!inner(code,is_active)").is("ended_at", null).eq("guilds.code", "4AM").eq("guilds.is_active", true),
+      supabase.from("war_event_roster_snapshots").select("member_id,roster_status").eq("event_id", eventId),
+      supabase.from("war_leave_requests").select("member_id,status,withdrawn_at").eq("event_id", eventId)
     ]);
-    if (signupsQ.error || membersQ.error) throw new Error("โหลดรายชื่อผู้สมัคร Guild War ไม่สำเร็จ");
-    const members = new Map((membersQ.data || []).map((m: any) => [m.user_id, m]));
-    const rows = (signupsQ.data || []).map((row: any) => ({ ...row, member: members.get(row.member_id) })).filter((row: any) => row.member);
+    if (signupsQ.error || membersQ.error || affiliationsQ.error || snapshotsQ.error || leavesQ.error) {
+      throw new Error("โหลดรายชื่อและสถานะสมาชิกสำหรับ Discord Embed ไม่สำเร็จ");
+    }
+
+    const memberMap = new Map((membersQ.data || []).map((member: any) => [member.user_id, member]));
+    const current4amIds = new Set((affiliationsQ.data || []).map((row: any) => row.user_id));
+    const managementAddedIds = new Set((snapshotsQ.data || [])
+      .filter((row: any) => row.roster_status === "added_by_management")
+      .map((row: any) => row.member_id));
+    const eligibleIds = new Set((membersQ.data || [])
+      .filter((member: any) => member.active === true && member.membership_status === "active"
+        && (current4amIds.has(member.user_id) || managementAddedIds.has(member.user_id)))
+      .map((member: any) => member.user_id));
+    const rows = (signupsQ.data || [])
+      .filter((row: any) => eligibleIds.has(row.member_id))
+      .map((row: any) => ({ ...row, member: memberMap.get(row.member_id) }));
+    const joinedIds = new Set(rows.map((row: any) => row.member_id));
+    const leaveIds = new Set((leavesQ.data || [])
+      .filter((row: any) => row.status === "approved" && !row.withdrawn_at
+        && eligibleIds.has(row.member_id) && !joinedIds.has(row.member_id))
+      .map((row: any) => row.member_id));
+    const statusCounts = {
+      joined: joinedIds.size,
+      leave: leaveIds.size,
+      noResponse: Math.max(0, eligibleIds.size - joinedIds.size - leaveIds.size)
+    };
 
     const roleForClass = (value: unknown) => {
       const gameClass = String(value || "").trim().toLowerCase();
       if (gameClass === "ironclad") return "Tank";
       if (gameClass === "sylph") return "Healer";
       if (gameClass === "bloodstrom") return "Bloodstrom";
-      if (gameClass === "mystech") return "DPS";
       return "DPS";
     };
     const roleOrder = ["Tank", "DPS", "Bloodstrom", "Healer"];
+    const roleIcons: Record<string, string> = { Tank: "🛡️", DPS: "⚔️", Bloodstrom: "🩸", Healer: "💚" };
     const roleGroups = new Map<string, any[]>(roleOrder.map(role => [role, []]));
     for (const row of rows) roleGroups.get(roleForClass(row.member.game_class))!.push(row);
+    const roleSummary = roleOrder.map(role => roleIcons[role] + " **" + role + " · " + (roleGroups.get(role) || []).length + " คน**");
 
     const formatThaiDate = (value: string | null) => {
       if (!value) return "-";
@@ -511,37 +588,19 @@ Deno.serve(async (request: Request) => {
     };
     const signupDeadline = new Date(event.signup_closes_at || "").getTime();
     const closed = event.status === "cancelled" || !Number.isFinite(signupDeadline) || Date.now() >= signupDeadline;
-    const fields: any[] = [];
-    const roleIcons: Record<string, string> = { Tank: "🛡️", DPS: "⚔️", Bloodstrom: "🩸", Healer: "💚" };
-    const roleSummary = roleOrder.map((role) => {
-      const roleRows = roleGroups.get(role) || [];
-      return roleIcons[role] + " **" + role + " · " + roleRows.length + " คน**";
-    });
     const rosterLines = rows
-      .map((x: any) => String(x.queue_position) + ". " + String(x.member.character_name || x.member.nickname || "สมาชิก"));
-    const addRosterFields = (heading: string, lines: string[], prefix = "") => {
-      const chunks: string[] = [];
-      let chunk = prefix;
-      for (const line of lines) {
-        const next = chunk ? chunk + (chunk.endsWith("\\n") ? "" : "\\n") + line : line;
-        if (next.length > 980 && chunk) {
-          chunks.push(chunk);
-          chunk = line;
-        } else {
-          chunk = next;
-        }
-      }
-      if (chunk) chunks.push(chunk);
-      if (!chunks.length) chunks.push(prefix ? prefix + "—" : "—");
-      chunks.forEach((value, index) => fields.push({
-        name: index === 0 && prefix ? "📋 รายชื่อผู้เข้าร่วม" : heading,
-        value,
-        inline: false
-      }));
+      .map((row: any) => ({ position: Number(row.queue_position || 0), line: String(row.queue_position) + ". " + String(row.member.character_name || row.member.nickname || "สมาชิก") }))
+      .sort((a: any, b: any) => a.position - b.position);
+    const queueColumn = (items: any[]) => {
+      const value = items.map(item => item.line).join("\n") || "—";
+      if (value.length > 1024) throw new Error("รายชื่อในคิวมีความยาวเกินข้อจำกัดของ Discord Embed");
+      return value;
     };
+    const leftQueue = rosterLines.filter((item: any) => item.position >= 1 && item.position <= 40);
+    const rightQueue = rosterLines.filter((item: any) => item.position >= 41 && item.position <= 80);
 
     const kindLabel = event.registration_type === "practice" ? "SCRIM" : "GUILD WAR";
-    const eventLabel = event.registration_type === "practice" ? "ซ้อมวอร์" : String(event.event_name || "GUILD WAR");
+    const eventName = String(event.event_name || (event.registration_type === "practice" ? "SCRIM" : "GUILD WAR"));
     let configuredRounds: string[] = [];
     const configMatch = String(event.description || "").match(/\[\[WAR_CONFIG:(\{.*?\})\]\]/);
     if (configMatch) {
@@ -555,68 +614,49 @@ Deno.serve(async (request: Request) => {
     const roundLabel = configuredRounds.length >= 2
       ? "รอบแรก " + configuredRounds[0] + " น. | รอบสอง " + configuredRounds[1] + " น."
       : "วอร์รอบเดียว " + String(configuredRounds[0] || event.start_time || "-").slice(0, 5) + " น.";
-    const hasOfficialRoundLabel = event.registration_type === "official";
-    const closeLabel = formatDateTime(event.signup_closes_at);
+    const eventDateLine = event.registration_type === "practice"
+      ? "**ซ้อมวอร์ · " + eventName + "**"
+      : "**" + eventName + " · " + formatThaiDate(event.event_date) + "** · " + roundLabel;
     const leaveDeadlineLine = event.registration_type === "practice"
       ? "🚨 สมาชิกสามารถแจ้งลา **ซ้อมวอร์** ได้จนถึงวัน/เวลาปิดรับสมัครที่กำหนดไว้"
       : "🚨 สมาชิกสามารถแจ้งลา **วอร์จริง** ได้ถึงวันเสาร์ 14:00 น. ของสัปดาห์นั้นๆ";
-
-    fields.push(
-      {
-        name: "📅 วันและเวลา",
-        value: "**" + formatThaiDate(event.event_date) + "**\\n🕒 " + (hasOfficialRoundLabel ? roundLabel : String(event.start_time || "-").slice(0, 5) + " น."),
-        inline: false
-      },
-      {
-        name: "⏳ ปิดรับสมัคร",
-        value: "**" + closeLabel + " น.**",
-        inline: false
-      },
-      {
-        name: "🚨 กำหนดเวลาการแจ้งลา",
-        value: leaveDeadlineLine,
-        inline: false
-      },
-      {
-        name: "📝 วิธีจัดการการลงชื่อ",
-        value: closed
-          ? "กิจกรรมนี้ปิดรับสมัครแล้ว"
-          : "กด **เข้าร่วม** เพื่อลงชื่อ หรือกด **ถอนชื่อออก** หากไม่สะดวกเข้าร่วมแล้ว",
-        inline: false
-      },
-      {
-        name: "👥 ผู้ลงชื่อทั้งหมด",
-        value: "**" + rows.length + " / 80 คน**",
-        inline: false
-      }
-    );
-
-    addRosterFields("\\u200b", rosterLines, roleSummary[0] + "　　" + roleSummary[1] + "\\n" + roleSummary[2] + "　　" + roleSummary[3] + "\\n\\n**ผู้ลงชื่อ (" + rosterLines.length + " คน)**");
-    if (closed) {
-      fields.push({
-        name: "🔒 ปิดการลงชื่อแล้ว",
-        value: "การลงชื่อสำหรับกิจกรรมนี้สิ้นสุดแล้ว",
-        inline: false
-      });
-    }
-    const description = "**◥◣④AM◥◣ " + kindLabel + "**\\n\\n**" + eventLabel + "**";
-
+    const fields: any[] = [
+      { name: "\u200b", value: roleSummary[0] + "　" + roleSummary[1] + "\n" + roleSummary[2] + "　" + roleSummary[3] + "\n\n**ผู้ลงชื่อ (" + rows.length + " / 80 คน)**", inline: false },
+      { name: "\u200b", value: queueColumn(leftQueue), inline: true },
+      { name: "\u200b", value: queueColumn(rightQueue), inline: true },
+      { name: "✅ เข้าร่วม", value: "**" + statusCounts.joined + " คน**", inline: true },
+      { name: "🟦 ลาวอร์", value: "**" + statusCounts.leave + " คน**", inline: true },
+      { name: "❌ ไม่มีการตอบรับ", value: "**" + statusCounts.noResponse + " คน**", inline: true }
+    ];
+    const description = "**◥◣④AM◥◣ " + kindLabel + "**\n\n" + eventDateLine
+      + (event.registration_type === "practice"
+        ? "\n\n📅 **" + formatThaiDate(event.event_date) + "**　🕒 **" + String(event.start_time || "-").slice(0, 5) + " น.**"
+        : "")
+      + "\n\n⏳ **ปิดรับสมัคร:** " + formatDateTime(event.signup_closes_at) + " น."
+      + "\n\n" + leaveDeadlineLine
+      + (closed ? "" : "\n\nหากไม่สะดวกเข้าร่วมแล้ว กรุณากดปุ่ม [แจ้งลาวอร์] ด้านล่าง")
+      + "\n\n[เปิดดูรายละเอียดบนเว็บไซต์ 4AM GUILD](https://4am-guild.vercel.app/guildwar/signup)";
+    if (closed) fields.splice(Math.max(0, fields.length - 3), 0, {
+      name: "🔒 ปิดการลงชื่อแล้ว",
+      value: "การลงชื่อสำหรับกิจกรรมนี้สิ้นสุดแล้ว",
+      inline: false
+    });
+    const embed = {
+      color: event.registration_type === "practice" ? 0x3488D8 : 0xD92D45,
+      title: "4AM SIGN-UP",
+      description,
+      fields,
+      image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/animated-4am-logo.gif" },
+      footer: { text: "4AM GUILD · รายชื่อซิงก์กับเว็บไซต์" },
+      timestamp: new Date().toISOString()
+    };
     return {
-      embeds: [{
-        color: event.registration_type === "practice" ? 0x3488D8 : 0xD92D45,
-        title: "4AM SIGN-UP",
-        url: "https://4am-guild.vercel.app/guildwar/signup",
-        description,
-        fields,
-        image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/animated-4am-logo.gif" },
-        footer: { text: "4AM GUILD · รายชื่อซิงก์กับเว็บไซต์" },
-        timestamp: new Date().toISOString()
-      }],
+      embeds: [embed],
       components: closed ? [] : [{
         type: 1,
         components: [
-          { type: 2, style: 3, label: "เข้าร่วม", custom_id: "war_signup_join:" + eventId },
-          { type: 2, style: 4, label: "ถอนชื่อออก", custom_id: "war_signup_leave:" + eventId }
+          { type: 2, style: 3, label: "เข้าร่วมวอร์", custom_id: "war_signup_join:" + eventId },
+          { type: 2, style: 4, label: "แจ้งลาวอร์", custom_id: "war_leave_form:" + eventId }
         ]
       }],
       allowed_mentions: { parse: [] }
