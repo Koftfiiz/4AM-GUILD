@@ -10997,8 +10997,34 @@ $("embed-studio-send-test")?.addEventListener("click", () => void sendDiscordEmb
   document.addEventListener("keydown", event => { if (event.key === "Escape" && !$("discord-embed-studio-modal")?.classList.contains("hidden")) closeDiscordEmbedStudio(); });
 }
 
+async function refreshDiscordWarLeaveCenter() {
+  const button = $("discord-war-leave-center-update");
+  const status = $("discord-war-leave-center-status");
+  if (!canManageDiscordIntegration()) {
+    if (status) status.textContent = "ไม่มีสิทธิ์ใช้งาน — เฉพาะ Developer ที่ Active เท่านั้น";
+    return;
+  }
+  if (button) { button.disabled = true; button.textContent = "กำลังอัปเดต..."; }
+  if (status) { status.textContent = "กำลังตรวจสอบข้อความเดิมและอัปเดต Embed ใน Discord..."; status.className = "message"; }
+  try {
+    const result = await invokeEmbedStudio("refresh_war_leave_center", {});
+    if (status) {
+      status.textContent = "อัปเดต WAR LEAVE CENTER สำเร็จ · Message ID: " + result.message_id;
+      status.className = "message success";
+    }
+  } catch (error) {
+    if (status) {
+      status.textContent = "อัปเดตไม่สำเร็จ: " + (error.message || "เกิดข้อผิดพลาด");
+      status.className = "message error";
+    }
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "Update WAR LEAVE CENTER"; }
+  }
+}
+
 function registerDiscordIntegrationEvents() {
   registerDiscordEmbedStudioEvents();
+  $("discord-war-leave-center-update")?.addEventListener("click", () => void refreshDiscordWarLeaveCenter());
   $("discord-integration-form")?.addEventListener("submit", event => {
     event.preventDefault();
     void saveDiscordIntegrationSettings();
