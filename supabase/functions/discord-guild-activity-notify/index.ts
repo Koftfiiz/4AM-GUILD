@@ -334,12 +334,18 @@ Deno.serve(async (request) => {
       timestamp: record.created_at
     };
 
+    const isFirstSignupPost = kind === "war_signup" && !record.discord_message_id;
+    const signupMentionRoles = ["1482073441501970513", "1571418707664568393"];
     const messagePayload: any = { embeds: [embed], allowed_mentions: { parse: [] } };
-    // Clear any previous role-mention message content when editing an existing signup post.
-    // Explicitly disable all mention parsing for both Guild War and Practice War.
+    // Mention Member + Management exactly once, on the first Discord publication only.
+    // Updates and subsequent cron runs always clear message content and disable all mentions.
     if (kind === "war_signup") {
-      messagePayload.content = "";
-      messagePayload.allowed_mentions = { parse: [] };
+      messagePayload.content = isFirstSignupPost
+        ? "<@&1482073441501970513> <@&1571418707664568393>"
+        : "";
+      messagePayload.allowed_mentions = isFirstSignupPost
+        ? { parse: [], roles: signupMentionRoles }
+        : { parse: [] };
     }
     if (kind === "war_signup") {
       const signupClosed = isSignupClosed || record.status === "cancelled";
