@@ -6704,7 +6704,7 @@ function renderWarLeaveOwnStatus(){
   const deadlinePassed=Number.isFinite(deadline)&&deadline>0&&Date.now()>=deadline;
   const reason=$("war-leave-reason"),status=$("war-leave-own-status"),button=$("war-leave-submit");
   if(reason){reason.value=request?.reason||"";reason.disabled=request?.status==="approved"||deadlinePassed;}
-  if(status)status.innerHTML=request?'<strong>สถานะคำแจ้งลา: '+warLeaveStatusLabel(request.status)+'</strong><span> ส่งเมื่อ '+warSignupDateTime(request.created_at)+'</span>':"ยังไม่มีการแจ้งลาสำหรับรอบวอร์ที่เลือก";const deadlineNote=$("war-leave-deadline-note");if(deadlineNote){const isPractice=selectedEvent?.registration_type==="practice";const deadlineCopy=isPractice?'🚨 สมาชิกสามารถแจ้งลา <strong>ซ้อมวอร์</strong> ได้จนถึงวัน/เวลาปิดรับสมัครที่กำหนดไว้':'🚨 สมาชิกสามารถแจ้งลา <strong>วอร์จริง</strong> ได้ถึงวันเสาร์ 14:00 น. ของสัปดาห์นั้นๆ';deadlineNote.innerHTML='<span>'+deadlineCopy+'</span>';deadlineNote.classList.toggle("is-practice",isPractice);deadlineNote.classList.toggle("is-official",!isPractice);deadlineNote.classList.toggle("is-closed",deadlinePassed);}
+  if(status)status.innerHTML=request?'<strong>สถานะคำแจ้งลา: '+warLeaveStatusLabel(request.status)+'</strong><span> ส่งเมื่อ '+warSignupDateTime(request.created_at)+'</span>':"ยังไม่มีการแจ้งลาสำหรับรอบวอร์ที่เลือก";const deadlineNote=$("war-leave-deadline-note");if(deadlineNote){const isPractice=selectedEvent?.registration_type==="practice";const deadlineCopy=isPractice?'🚨 สมาชิกสามารถแจ้งลา <strong>ซ้อมวอร์</strong> ได้จนถึงวัน/เวลาปิดรับสมัครที่กำหนดไว้':'🚨 สมาชิกสามารถแจ้งลา <strong>วอร์จริง</strong> ได้ถึงวันเสาร์ 14:00 น. ของสัปดาห์นั้นๆ';const warnings=warLeaveAvailability.filter(row=>row.member_id===currentUser?.id&&selectedEvent&&selectedEvent.event_date>=row.start_date&&selectedEvent.event_date<=row.end_date&&!row.cancelled_at);deadlineNote.innerHTML='<span>'+deadlineCopy+'</span>'+(warnings.length?'<strong class="war-leave-availability-warning">⚠️ คุณแจ้งว่าไม่สะดวกในช่วงวันที่นี้ กรุณายืนยันการแจ้งลา Event นี้แยกต่างหาก</strong>':'');deadlineNote.classList.toggle("is-practice",isPractice);deadlineNote.classList.toggle("is-official",!isPractice);deadlineNote.classList.toggle("is-closed",deadlinePassed);}
   if(button){button.disabled=request?.status==="approved"||deadlinePassed;button.textContent=request?.status==="approved"?"รับทราบคำแจ้งลาแล้ว":deadlinePassed?"ปิดรับแจ้งลาแล้ว":request?"อัปเดตคำแจ้งลา":"ยืนยันแจ้งลาวอร์";}
 }
 function renderWarLeaveLists(){
@@ -6770,6 +6770,7 @@ async function loadWarLeavePage(){
   const previous=select.value;
   const now=new Date(),today=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
   const maxDate=new Date(now.getTime()+14*86400000-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const futureDate=$("war-future-leave-date");if(futureDate){futureDate.min=today;futureDate.max=maxDate;}const availabilityStart=$("war-availability-start"),availabilityEnd=$("war-availability-end");if(availabilityStart)availabilityStart.min=today;if(availabilityEnd)availabilityEnd.min=availabilityStart?.value||today;
   const selectable=warLeaveEvents.filter(event=>event.event_date>=today&&event.event_date<=maxDate&&event.status!=="cancelled");
   select.innerHTML=selectable.length?selectable.map(event=>'<option value="'+escapeHTML(event.id)+'">'+escapeHTML(event.event_name)+' · '+formatDate(event.event_date)+'</option>').join(""):'<option value="">ยังไม่มี Event ใน 14 วันข้างหน้า</option>';
   if(previous&&selectable.some(event=>event.id===previous))select.value=previous;
@@ -6786,7 +6787,7 @@ async function submitWarLeave(event){
   if(!eventId||!reason){message.textContent="กรุณาเลือกรอบวอร์และระบุเหตุผล";message.className="message error";return;}
   button.disabled=true;button.textContent="กำลังส่งคำแจ้งลา...";
   try{
-    const q=await supabaseClient.rpc("submit_war_leave",{p_event_id:eventId,p_reason:reason});
+    const selected=warLeaveEvents.find(item=>item.id===eventId);if(!selected)throw new Error("ไม่พบ Event ที่เลือก");const q=await supabaseClient.rpc("submit_future_war_leave",{p_event_date:selected.event_date,p_registration_type:selected.registration_type,p_reason:reason});
     if(q.error)throw q.error;
     message.textContent="ส่งคำแจ้งลาวอร์เรียบร้อยแล้ว · ระบบอนุมัติให้อัตโนมัติ";message.className="message success";
     await loadWarLeavePage();
