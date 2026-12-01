@@ -5268,7 +5268,7 @@ async function loadSelectedWarEvent(eventId){
  const [p,s,l,snapshot,attendance]=await Promise.all([
   supabaseClient.from("war_parties").select(`id,event_id,raid,party_number,party_name,war_party_members(id,member_id,position)`).eq("event_id",eventId).order("party_number",{ascending:true}),
   supabaseClient.from("war_signups").select("id,event_id,member_id,raid,status,queue_position").eq("event_id",eventId).neq("status","cancelled"),
-  supabaseClient.from("war_leave_requests").select("id,event_id,member_id,status").eq("event_id",eventId),
+  supabaseClient.from("war_leave_requests").select("id,event_id,member_id,status,withdrawn_at").eq("event_id",eventId).is("withdrawn_at",null),
   isSignupClosed?supabaseClient.rpc("capture_war_event_roster_snapshot",{p_event_id:eventId}):Promise.resolve({data:[],error:null}),
   Promise.resolve({data:[],error:null})
  ]);
@@ -6714,7 +6714,9 @@ function renderWarLeaveLists(){
   const eventName=id=>warLeaveEvents.find(event=>event.id===id);
   if(mine)mine.innerHTML=myRows.length?'<div class="war-leave-history-list">'+myRows.map(row=>{
     const event=eventName(row.event_id);
-    return '<article class="war-leave-history-row"><div><strong>'+escapeHTML(event?.event_name||"กิจกรรมวอร์")+'</strong><small>'+escapeHTML(event?formatDate(event.event_date):"")+' · '+escapeHTML(warLeaveStatusLabel(row.status))+'</small><p>'+escapeHTML(row.reason||"")+'</p></div><span class="war-leave-status '+escapeHTML(row.status)+'">'+warLeaveStatusLabel(row.status)+'</span></article>';
+    const futureLink=warFutureLeaveRequests.some(f=>f.matched_leave_request_id===row.id);
+    const actions=futureLink?"":'<div class="war-leave-inline-actions"><button class="btn btn-outline btn-sm" type="button" data-existing-leave-action="edit" data-id="'+row.id+'">แก้ไขเหตุผล</button><button class="btn btn-danger btn-sm" type="button" data-existing-leave-action="cancel" data-id="'+row.id+'">ยกเลิก</button></div>';
+    return '<article class="war-leave-history-row"><div><strong>'+escapeHTML(event?.event_name||"กิจกรรมวอร์")+'</strong><small>'+escapeHTML(event?formatDate(event.event_date):"")+' · '+escapeHTML(warLeaveStatusLabel(row.status))+'</small><p>'+escapeHTML(row.reason||"")+'</p>'+actions+'</div><span class="war-leave-status '+escapeHTML(row.status)+'">'+warLeaveStatusLabel(row.status)+'</span></article>';
   }).join("")+'</div>':'<div class="war-roster-empty">ยังไม่มีประวัติการแจ้งลาสำหรับ Event</div>';
   const myFuture=warFutureLeaveRequests.filter(row=>row.member_id===currentUser?.id);
   if(futureMine)futureMine.innerHTML=myFuture.length?'<div class="war-leave-history-list">'+myFuture.map(row=>{
@@ -6770,6 +6772,7 @@ async function loadWarLeavePage(){
   const previous=select.value;
   const now=new Date(),today=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
   const maxDate=new Date(now.getTime()+14*86400000-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const futureDate=$("war-future-leave-date");if(futureDate){futureDate.min=today;futureDate.max=maxDate;}const availabilityStart=$("war-availability-start"),availabilityEnd=$("war-availability-end");if(availabilityStart)availabilityStart.min=today;if(availabilityEnd)availabilityEnd.min=availabilityStart?.value||today;
   const futureDate=$("war-future-leave-date");if(futureDate){futureDate.min=today;futureDate.max=maxDate;}const availabilityStart=$("war-availability-start"),availabilityEnd=$("war-availability-end");if(availabilityStart)availabilityStart.min=today;if(availabilityEnd)availabilityEnd.min=availabilityStart?.value||today;
   const selectable=warLeaveEvents.filter(event=>event.event_date>=today&&event.event_date<=maxDate&&event.status!=="cancelled");
   select.innerHTML=selectable.length?selectable.map(event=>'<option value="'+escapeHTML(event.id)+'">'+escapeHTML(event.event_name)+' · '+formatDate(event.event_date)+'</option>').join(""):'<option value="">ยังไม่มี Event ใน 14 วันข้างหน้า</option>';
@@ -6837,6 +6840,14 @@ async function submitWarLeaveAvailability(event){
   }catch(error){showMessage("war-availability-message",error.message||"บันทึกข้อมูลไม่สำเร็จ","error");}
   finally{button.disabled=false;button.textContent="บันทึกช่วงวันที่ไม่สะดวก";}
 }
+async function manageExistingLeaveFromWebsite(id,action){
+  const row=warLeaveRequests.find(x=>x.id===id);if(!row)return;
+  let reason=null;
+  if(action==="cancel"&&!confirm("ยืนยันยกเลิกคำแจ้งลานี้หรือไม่?"))return;
+  if(action==="edit"){reason=prompt("แก้ไขเหตุผลการแจ้งลา:",row.reason||"");if(reason===null)return;if(!reason.trim())return alert("กรุณาระบุเหตุผล");}
+  try{const {error}=await supabaseClient.rpc("manage_existing_war_leave",{p_leave_request_id:id,p_action:action,p_reason:reason});if(error)throw error;await loadWarLeavePage();}
+  catch(error){alert(error.message||"จัดการคำแจ้งลาไม่สำเร็จ");}
+}
 async function manageFutureLeaveFromWebsite(id,action){
   const row=warFutureLeaveRequests.find(x=>x.id===id);if(!row)return;
   let reason=null;
@@ -6860,6 +6871,7 @@ function registerWarLeaveEvents(){
   $("war-future-leave-form")?.addEventListener("submit",submitFutureWarLeave);
   $("war-availability-form")?.addEventListener("submit",submitWarLeaveAvailability);
   $("war-future-my-list")?.addEventListener("click",event=>{const button=event.target.closest("[data-future-leave-action]");if(button)manageFutureLeaveFromWebsite(button.dataset.id,button.dataset.futureLeaveAction);});
+  $("war-leave-my-list")?.addEventListener("click",event=>{const button=event.target.closest("[data-existing-leave-action]");if(button)manageExistingLeaveFromWebsite(button.dataset.id,button.dataset.existingLeaveAction);});
   $("war-availability-my-list")?.addEventListener("click",event=>{const button=event.target.closest("[data-availability-action]");if(button)manageAvailabilityFromWebsite(button.dataset.id,button.dataset.availabilityAction);});
   $("war-leave-management-list")?.addEventListener("click",event=>{
     const review=event.target.closest("[data-war-leave-review]"),edit=event.target.closest("[data-war-leave-edit]"),del=event.target.closest("[data-war-leave-delete]");
