@@ -2409,8 +2409,24 @@ async function stopGuildPresence() {
   if (error) console.warn("Guild presence logout cleanup failed:", error.message);
 }
 
+let memberReviewRealtimeChannel = null;
+
+function subscribeToMemberReviewRealtime() {
+  if (memberReviewRealtimeChannel) return;
+  if (!currentUser?.id || !isManagement() || isRolePreviewActive()) return;
+  memberReviewRealtimeChannel = supabaseClient
+    .channel("guild-member-review-live-" + currentUser.id)
+    .on("postgres_changes", { event: "*", schema: "public", table: "guild_members" }, () => {
+      const page = $("page-member-management");
+      if (!page || page.classList.contains("hidden") || !isManagement() || isRolePreviewActive()) return;
+      void loadManualMemberManagement();
+    })
+    .subscribe();
+}
+
 async function loadManualMemberManagement() {
   if (!isManagement()) return;
+  subscribeToMemberReviewRealtime();
   const list = $("manual-member-list");
   if (list) list.innerHTML = '<p class="muted">กำลังโหลดข้อมูลสมาชิก...</p>';
   await loadMembers(true);
