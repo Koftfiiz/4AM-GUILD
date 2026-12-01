@@ -48,8 +48,6 @@ Deno.serve(async (request) => {
 
   try {
     const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
-    if (!token) return json({ success: false, message: "Missing access token" }, 401);
-
     const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -58,31 +56,55 @@ Deno.serve(async (request) => {
       return json({ success: false, message: "Missing Supabase or Discord function secrets" }, 500);
     }
 
-    const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: authData, error: authError } = await authClient.auth.getUser(token);
-    if (authError || !authData.user) return json({ success: false, message: "Invalid session" }, 401);
-
     const body = await request.json().catch(() => ({}));
     const kind = String(body.kind || "");
+    const internalSync = body.internal_sync === true && token === serviceRoleKey;
+    if (!token) return json({ success: false, message: "Missing access token" }, 401);
+    if (body.internal_sync === true && !internalSync) return json({ success: false, message: "Internal sync authorization failed" }, 401);
+    if (internalSync && kind !== "war_signup") return json({ success: false, message: "Internal sync only supports Guild War signup" }, 400);
+
+    let authData: any = { user: null };
+    if (!internalSync) {
+      const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data, error } = await authClient.auth.getUser(token);
+      if (error || !data.user) return json({ success: false, message: "Invalid session" }, 401);
+      authData = data;
+    }
     const recordId = String(kind === "activity" ? body.activity_id || "" : kind === "comment" ? body.comment_id || "" : body.event_id || "");
     if (!["activity", "comment", "war_signup"].includes(kind) || !/^[0-9a-f-]{36}$/i.test(recordId)) {
       return json({ success: false, message: "Invalid notification request" }, 400);
     }
 
     const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: requester, error: requesterError } = await admin.from("guild_members")
-      .select("user_id,character_name,nickname,discord_name,role,active")
-      .eq("user_id", authData.user.id).maybeSingle();
-    if (requesterError || !requester || requester.active !== true) {
-      return json({ success: false, message: "Active guild member required" }, 403);
+    let requester: any = null;
+    if (!internalSync) {
+      const { data, error } = await admin.from("guild_members")
+        .select("user_id,character_name,nickname,discord_name,role,active")
+        .eq("user_id", authData.user.id).maybeSingle();
+      if (error || !data || data.active !== true) return json({ success: false, message: "Active guild member required" }, 403);
+      requester = data;
     }
-    const role = String(requester.role || "").toLowerCase();
+    const role = String(requester?.role || "").toLowerCase();
+    const isManager = internalSync || ["developer", "leader", "admin", "management"].includes(role);
+    const manualSend = body.manual_send === true;
+    if (manualSend && (kind !== "war_signup" || !isManager || internalSync)) {
+      return json({ success: false, message: "Management permission required for manual Discord publishing" }, 403);
+    }
     let existingWarMessage: any = null;
     if (kind === "war_signup") {
       const { data, error } = await admin.from("war_events")
         .select("discord_message_id,discord_channel_id").eq("id", recordId).maybeSingle();
       if (error) return json({ success: false, message: "Unable to read existing War signup announcement" }, 500);
       existingWarMessage = data;
+      if (!existingWarMessage?.discord_message_id) {
+        const { data: registry, error: registryError } = await admin.from("discord_embed_messages")
+          .select("message_id,channel_id").eq("event_key", "war_signup_opened")
+          .eq("record_id", recordId).eq("message_type", "primary").maybeSingle();
+        if (registryError) return json({ success: false, message: "Unable to read the Discord signup message registry" }, 500);
+        if (registry?.message_id && registry?.channel_id) {
+          existingWarMessage = { discord_message_id: registry.message_id, discord_channel_id: registry.channel_id };
+        }
+      }
     }
     const eventKey = kind === "activity" ? "guild_activity_published"
       : kind === "comment" ? "guild_activity_comment"
@@ -97,18 +119,17 @@ Deno.serve(async (request) => {
       return json({ success: true, skipped: true, message: "ปิดการแจ้งเตือน Event นี้ไว้ใน Discord Integration Settings" });
     }
     let channelId = "";
-    if (integrationSettings.mode === "test") {
+    // Keep every existing signup announcement in its original channel.
+    // A changed route must never create a second post for the same Event.
+    if (kind === "war_signup" && existingWarMessage?.discord_message_id && existingWarMessage?.discord_channel_id) {
+      channelId = String(existingWarMessage.discord_channel_id);
+    } else if (integrationSettings.mode === "test") {
       channelId = String(integrationSettings.test_channel_id || "");
     } else if (integrationSettings.mode === "production" && integrationSettings.production_enabled === true) {
-      if (kind === "war_signup" && existingWarMessage?.discord_message_id && existingWarMessage?.discord_channel_id) {
-        channelId = String(existingWarMessage.discord_channel_id);
-      } else {
-        channelId = String(route.channel_id || "");
-      }
+      channelId = String(route.channel_id || "");
     }
     if (!/^\d{17,20}$/.test(channelId)) return json({ success: false, message: "No valid destination configured for this Discord event; notification was not sent" }, 503);
-    const isManager = ["developer", "leader", "management"].includes(role);
-    const requesterName = requester.character_name || requester.nickname || requester.discord_name || "สมาชิก 4AM";
+    const requesterName = requester?.character_name || requester?.nickname || requester?.discord_name || "ระบบ Guild War";
 
     let record: any;
     let activity: any = null;
@@ -117,10 +138,23 @@ Deno.serve(async (request) => {
     if (kind === "war_signup") {
       table = "war_events";
       const { data, error } = await admin.from(table)
-        .select("id,event_name,event_date,start_time,registration_type,signup_opens_at,signup_closes_at,description,status,discord_message_id,discord_sent_at")
+         .select("id,event_name,event_date,start_time,registration_type,signup_opens_at,signup_closes_at,description,status,discord_message_id,discord_channel_id,discord_sent_at")
         .eq("id", recordId).maybeSingle();
       if (error || !data) return json({ success: false, message: "War Signup Event not found" }, 404);
       record = data;
+      if (!record.discord_message_id && existingWarMessage?.discord_message_id) record.discord_message_id = existingWarMessage.discord_message_id;
+      if (!record.discord_channel_id && existingWarMessage?.discord_channel_id) record.discord_channel_id = existingWarMessage.discord_channel_id;
+      const opensAtMs = record.signup_opens_at ? new Date(record.signup_opens_at).getTime() : NaN;
+      const closesAtMs = record.signup_closes_at ? new Date(record.signup_closes_at).getTime() : NaN;
+      const signupWindowOpen = record.status !== "cancelled"
+        && Number.isFinite(opensAtMs) && Date.now() >= opensAtMs
+        && Number.isFinite(closesAtMs) && Date.now() < closesAtMs;
+      if (internalSync && !record.discord_message_id && !signupWindowOpen) {
+        return json({ success: true, skipped: true, message: "Signup is not within its scheduled opening window" });
+      }
+      if (manualSend && !record.discord_message_id && !signupWindowOpen) {
+        return json({ success: false, message: "ประกาศแรกจะถูกส่งเมื่อถึงเวลาเปิดรับสมัครตามกำหนดเท่านั้น" }, 409);
+      }
       if (!isManager) {
         if (!record.discord_message_id) {
           return json({ success: true, skipped: true, message: "No Discord signup announcement has been published yet" });
@@ -131,7 +165,7 @@ Deno.serve(async (request) => {
           return json({ success: false, message: "Only a member who has joined this event can refresh its Discord signup message" }, 403);
         }
       }
-      if (record.status === "cancelled") return json({ success: false, message: "This Guild War event has been cancelled" }, 409);
+      if (record.status === "cancelled" && !internalSync) return json({ success: false, message: "This Guild War event has been cancelled" }, 409);
     } else if (kind === "activity") {
       table = "guild_activities";
       const { data, error } = await admin.from(table)
@@ -165,15 +199,37 @@ Deno.serve(async (request) => {
     const authorName = author?.character_name || author?.nickname || author?.discord_name || requesterName;
     let warSignupRows: any[] = [];
     let warSignupMembers: any[] = [];
+    let signupStatusCounts = { joined: 0, leave: 0, noResponse: 0 };
     if (kind === "war_signup") {
-      const [signupResult, memberResult] = await Promise.all([
-        admin.from("war_signups").select("member_id,queue_position,status").eq("event_id", recordId).neq("status", "cancelled").order("queue_position", { ascending: true }),
-        admin.from("guild_members").select("user_id,character_name,nickname,game_class,active").eq("active", true)
+      const [signupResult, memberResult, affiliationResult, snapshotResult, leaveResult] = await Promise.all([
+        admin.from("war_signups").select("member_id,queue_position,status,created_at").eq("event_id", recordId).neq("status", "cancelled").order("queue_position", { ascending: true }).order("created_at", { ascending: true }),
+        admin.from("guild_members").select("user_id,character_name,nickname,game_class,active,membership_status").eq("active", true),
+        admin.from("guild_member_affiliations").select("user_id,guilds!inner(code)").is("ended_at", null).eq("guilds.code", "4AM"),
+        admin.from("war_event_roster_snapshots").select("member_id,roster_status").eq("event_id", recordId),
+        admin.from("war_leave_requests").select("member_id,status,withdrawn_at").eq("event_id", recordId)
       ]);
-      if (signupResult.error || memberResult.error) return json({ success: false, message: "Unable to load Guild War registration roster" }, 500);
-      warSignupRows = signupResult.data || [];
+      if (signupResult.error || memberResult.error || affiliationResult.error || snapshotResult.error || leaveResult.error) return json({ success: false, message: "Unable to load the authoritative Guild War signup, leave, and member status data" }, 500);
       const memberMap = new Map((memberResult.data || []).map((m: any) => [m.user_id, m]));
-      warSignupMembers = warSignupRows.map(row => ({ ...row, member: memberMap.get(row.member_id) })).filter(row => row.member);
+      const current4amIds = new Set((affiliationResult.data || []).map((row: any) => row.user_id));
+      const managementAddedIds = new Set((snapshotResult.data || [])
+        .filter((row: any) => row.roster_status === "added_by_management")
+        .map((row: any) => row.member_id));
+      const eligibleMemberIds = new Set((memberResult.data || [])
+        .filter((member: any) => member.active === true && member.membership_status === "active"
+          && (current4amIds.has(member.user_id) || managementAddedIds.has(member.user_id)))
+        .map((member: any) => member.user_id));
+      warSignupRows = (signupResult.data || []).filter(row => eligibleMemberIds.has(row.member_id));
+      warSignupMembers = warSignupRows.map(row => ({ ...row, member: memberMap.get(row.member_id) }));
+      const joinedMemberIds = new Set(warSignupRows.map(row => row.member_id));
+      const leaveMemberIds = new Set((leaveResult.data || [])
+        .filter((row: any) => row.status === "approved" && !row.withdrawn_at
+          && eligibleMemberIds.has(row.member_id) && !joinedMemberIds.has(row.member_id))
+        .map((row: any) => row.member_id));
+      signupStatusCounts = {
+        joined: joinedMemberIds.size,
+        leave: leaveMemberIds.size,
+        noResponse: Math.max(0, eligibleMemberIds.size - joinedMemberIds.size - leaveMemberIds.size)
+      };
     }
     const now = Date.now();
     const deadlineMs = record?.signup_closes_at
@@ -206,40 +262,34 @@ Deno.serve(async (request) => {
         hour: "2-digit", minute: "2-digit", hourCycle: "h23"
       }).format(date).replace(",", "");
     };
-    const signupFields: any[] = [
-      { name: "**ผู้ลงชื่อทั้งหมด**", value: String(warSignupRows.length) + " / 80 คน", inline: true }
-    ];
+    const signupFields: any[] = [];
     const roleIcons: Record<string, string> = { Tank: "🛡️", DPS: "⚔️", Bloodstrom: "🩸", Healer: "💚" };
     const roleSummary = ["Tank", "DPS", "Bloodstrom", "Healer"].map((role) => {
       const roleRows = roleGroups.get(role) || [];
       return roleIcons[role] + " **" + role + " · " + roleRows.length + " คน**";
     });
     const rosterLines = warSignupMembers
-      .map(x => String(x.queue_position) + ". " + String(x.member.character_name || x.member.nickname || "สมาชิก"));
-    const addRosterFields = (heading: string, lines: string[], prefix = "") => {
-      const chunks: string[] = [];
-      let chunk = prefix;
-      for (const line of lines) {
-        if (line.length > 1000) {
-          throw new Error("A member display name is too long to fit in a single Discord signup announcement.");
-        }
-        const next = chunk ? chunk + (chunk.endsWith("\n") ? "" : "\n") + line : line;
-        if (next.length > 1000 && chunk) {
-          chunks.push(chunk);
-          chunk = line;
-        } else {
-          chunk = next;
-        }
+      .map(x => ({ position: Number(x.queue_position || 0), line: String(x.queue_position) + ". " + String(x.member.character_name || x.member.nickname || "สมาชิก") }))
+      .sort((a, b) => a.position - b.position);
+    const rosterColumn = (lines: typeof rosterLines) => {
+      const value = lines.map(item => item.line).join("\n") || "—";
+      if (value.length > 1024) {
+        throw new Error("A 40-member Guild War queue column exceeds Discord's 1024-character field limit; shorten display names before publishing.");
       }
-      if (chunk) chunks.push(chunk);
-      if (!chunks.length) chunks.push(prefix ? prefix + "—" : "—");
-      chunks.forEach((value, index) => signupFields.push({
-        name: index === 0 && prefix ? "\u200b" : heading,
-        value,
-        inline: false
-      }));
+      return value;
     };
-    addRosterFields("\u200b", rosterLines, roleSummary[0] + "　　" + roleSummary[1] + "\n" + roleSummary[2] + "　　" + roleSummary[3] + "\n\n**ผู้ลงชื่อ (" + rosterLines.length + " คน)**");
+    const leftQueue = rosterLines.filter(item => item.position >= 1 && item.position <= 40);
+    const rightQueue = rosterLines.filter(item => item.position >= 41 && item.position <= 80);
+    signupFields.push(
+      { name: "\u200b", value: roleSummary[0] + "　" + roleSummary[1] + "\n" + roleSummary[2] + "　" + roleSummary[3] + "\n\n**ผู้ลงชื่อ (" + rosterLines.length + " คน)**", inline: false },
+      { name: "\u200b", value: rosterColumn(leftQueue), inline: true },
+      { name: "\u200b", value: rosterColumn(rightQueue), inline: true }
+    );
+    signupFields.push(
+      { name: "✅ เข้าร่วม", value: "**" + signupStatusCounts.joined + " คน**", inline: true },
+      { name: "🟦 ลาวอร์", value: "**" + signupStatusCounts.leave + " คน**", inline: true },
+      { name: "❌ ไม่มีการตอบรับ", value: "**" + signupStatusCounts.noResponse + " คน**", inline: true }
+    );
     const kindLabel = record.registration_type === "practice" ? "SCRIM" : "GUILD WAR";
     const closeLabel = formatDateTime(record.signup_closes_at);
     const startTimeLabel = String(record.start_time || "-").slice(0, 5);
@@ -289,11 +339,26 @@ Deno.serve(async (request) => {
       timestamp: record.created_at
     };
 
+    const hasPreviousWarMessage = kind === "war_signup"
+      && Boolean(record.discord_message_id)
+      && String(record.discord_channel_id || "") === channelId;
     const messagePayload: any = { embeds: [embed], allowed_mentions: { parse: [] } };
+    if (kind === "war_signup" && !hasPreviousWarMessage) {
+      // The two guild roles are pinged exactly once, on the first post at signup opening.
+      messagePayload.content = "<@&1482073441501970513> <@&1571418707664568393>";
+      messagePayload.allowed_mentions = {
+        parse: [],
+        roles: ["1482073441501970513", "1571418707664568393"]
+      };
+    }
+    // PATCH updates omit content so the original role-mention line stays visible
+    // without notifying either role again.
     if (kind === "war_signup") {
       const signupClosed = isSignupClosed || record.status === "cancelled";
       if (signupClosed) {
-        embed.fields.push({
+        // Keep the closure notice immediately before the three live signup-status totals.
+        // The GIF remains the final visual element of this original Embed.
+        embed.fields.splice(Math.max(0, embed.fields.length - 3), 0, {
           name: "🔒 ปิดการลงชื่อแล้ว",
           value: "การลงชื่อสำหรับกิจกรรมนี้สิ้นสุดแล้ว",
           inline: false
@@ -304,8 +369,8 @@ Deno.serve(async (request) => {
         messagePayload.components = [{
           type: 1,
           components: [
-            { type: 2, style: 3, label: "เข้าร่วม", custom_id: "war_signup_join:" + recordId },
-            { type: 2, style: 4, label: "ถอนชื่อออก", custom_id: "war_signup_leave:" + recordId }
+            { type: 2, style: 3, label: "เข้าร่วมวอร์", custom_id: "war_signup_join:" + recordId },
+            { type: 2, style: 4, label: "แจ้งลาวอร์", custom_id: "war_leave_form:" + recordId }
           ]
         }];
       }
@@ -332,7 +397,6 @@ Deno.serve(async (request) => {
     }
 
     const discordMessagesUrl = "https://discord.com/api/v10/channels/" + channelId + "/messages";
-    const hasPreviousWarMessage = kind === "war_signup" && Boolean(record.discord_message_id);
     let discordResponse = await fetch(
       discordMessagesUrl + (hasPreviousWarMessage ? "/" + record.discord_message_id : ""),
       {
@@ -378,12 +442,38 @@ Deno.serve(async (request) => {
     const updatePayload = kind === "war_signup"
       ? { discord_message_id: String(discordMessage.id), discord_channel_id: channelId, discord_sent_at: new Date().toISOString(), discord_send_error: null }
       : { discord_notified_at: new Date().toISOString(), discord_notification_error: null };
-    const { error: updateError } = await admin.from(table).update(updatePayload).eq("id", recordId);
-    if (updateError) return json({ success: false, message: "Discord sent, but notification state could not be saved" }, 500);
+    if (kind === "war_signup") {
+      const { data: previousRegistry } = await admin.from("discord_embed_messages")
+        .select("last_payload").eq("event_key", "war_signup_opened").eq("record_id", recordId).eq("message_type", "primary").maybeSingle();
+      const nowIso = new Date().toISOString();
+      const { error: registryError } = await admin.from("discord_embed_messages").upsert({
+        event_key: "war_signup_opened", record_id: recordId, message_type: "primary",
+        channel_id: channelId, message_id: String(discordMessage.id),
+        source: "discord-guild-activity-notify", last_payload: messagePayload,
+        linked_by: authData.user?.id || null, linked_at: nowIso, updated_at: nowIso
+      }, { onConflict: "event_key,record_id,message_type" });
+      if (registryError) return json({ success: false, message: "Discord message was sent but the message registry could not be saved; do not publish again until reconciled", details: registryError.message }, 500);
+      const { error: updateError } = await admin.from(table).update(updatePayload).eq("id", recordId);
+      if (updateError) return json({ success: false, message: "Discord message and registry were saved, but War Event state could not be saved", details: updateError.message }, 500);
+      const { error: historyError } = await admin.from("discord_embed_history").insert({
+        event_key: "war_signup_opened", record_id: recordId, message_type: "primary",
+        channel_id: channelId, message_id: String(discordMessage.id),
+        action: recreatedDeletedWarMessage ? "recreated" : (hasPreviousWarMessage ? "updated" : "created"),
+        before_payload: previousRegistry?.last_payload || null, after_payload: messagePayload,
+        actor_id: authData.user?.id || null,
+        details: { source: "discord-guild-activity-notify", internal_sync: internalSync, method: hasPreviousWarMessage ? "PATCH" : "POST" }
+      });
+      if (historyError) console.error("[WAR SIGNUP] Embed history write failed:", historyError.message);
+    } else {
+      const { error: updateError } = await admin.from(table).update(updatePayload).eq("id", recordId);
+      if (updateError) return json({ success: false, message: "Discord sent, but notification state could not be saved" }, 500);
+    }
     return json({
       success: true,
       updated: hasPreviousWarMessage && !recreatedDeletedWarMessage,
-      recreated: recreatedDeletedWarMessage
+      recreated: recreatedDeletedWarMessage,
+      message_id: String(discordMessage.id),
+      channel_id: channelId
     });
   } catch (error) {
     console.error("discord-guild-activity-notify:", error);
