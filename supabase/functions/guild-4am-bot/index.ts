@@ -93,7 +93,9 @@ async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: bool
   const commands = await commandsResponse.json();
   const desired = [
     { name: "website", description: "แสดงลิงก์เว็บไซต์ 4AM GUILD", type: 1 },
-    { name: "h", description: "แสดงคำสั่งทั้งหมดของบอท 4AM GUILD", type: 1 }
+    { name: "h", description: "แสดงคำสั่งทั้งหมดของบอท 4AM GUILD", type: 1 },
+    { name: "warleave", description: "เปิดเมนูแจ้งลาวอร์ส่วนตัว", type: 1 },
+    { name: "refresh-leave-center", description: "รีเฟรชประกาศ WAR LEAVE CENTER ในห้องเดิม", type: 1 }
   ];
   let helpCommandId = "";
   let changed = false;
@@ -134,6 +136,63 @@ function getOption(options: Array<Record<string, unknown>>, name: string): strin
   return typeof option?.value === "string" ? option.value : "";
 }
 
+async function publishWarLeaveCenterPanel(admin: any, botToken: string) {
+  const channelId = "1482757922625683686";
+  if (!/^\d{17,20}$/.test(channelId) || !botToken) throw new Error("Discord leave-center configuration is incomplete");
+  const { data: existing, error: lookupError } = await admin.from("discord_embed_messages")
+    .select("channel_id,message_id")
+    .eq("event_key", "war_leave_center_panel").eq("record_id", "global").eq("message_type", "primary").maybeSingle();
+  if (lookupError) throw new Error("อ่าน Message ID เดิมไม่สำเร็จ: " + lookupError.message);
+
+  const gifUrl = "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/leave-war-4am.gif";
+  const payload = {
+    content: gifUrl,
+    embeds: [{
+      title: "4AM GUILD · WAR LEAVE CENTER",
+      description: "ศูนย์แจ้งลาวอร์ของ 4AM GUILD\n\nกดปุ่มด้านล่างเพื่อเลือกกิจกรรมที่ต้องการลา ระบบจะบันทึกคำขอไว้ในฐานข้อมูลกลางและใช้ข้อมูลเดียวกับเว็บไซต์",
+      color: 0xD92D45,
+      fields: [
+        { name: "📌 วิธีใช้งาน", value: "1. กด **แจ้งลาวอร์**\n2. เลือก GUILD WAR หรือ SCRIM ที่ต้องการ\n3. ระบุเหตุผลแล้วส่งคำขอ", inline: false },
+        { name: "⏰ กำหนดเวลา", value: "GUILD WAR: วันเสาร์ของ Event นั้น เวลา 14:00 น.\nSCRIM: ตามเวลาปิดรับสมัครของ Event", inline: false },
+        { name: "🔄 จัดการคำขอ", value: "การแจ้งลาผ่าน Discord และเว็บไซต์ใช้ข้อมูลชุดเดียวกัน\nใช้คำสั่ง /warleave เพื่อดูเมนูส่วนตัวและประวัติคำแจ้ง", inline: false }
+      ],
+      footer: { text: "4AM GUILD · War Leave Center" }
+    }],
+    components: [{ type: 1, components: [{ type: 2, style: 4, label: "แจ้งลาวอร์", custom_id: "war_leave_center_open", emoji: { name: "📝" } }] }],
+    allowed_mentions: { parse: [] }
+  };
+
+  let method = "POST";
+  let endpoint = "https://discord.com/api/v10/channels/" + channelId + "/messages";
+  if (existing?.message_id) {
+    const oldChannel = String(existing.channel_id || channelId);
+    const oldMessageId = String(existing.message_id);
+    const oldUrl = "https://discord.com/api/v10/channels/" + encodeURIComponent(oldChannel) + "/messages/" + encodeURIComponent(oldMessageId);
+    const check = await fetch(oldUrl, { headers: { Authorization: "Bot " + botToken } });
+    if (check.ok) {
+      method = "PATCH";
+      endpoint = oldUrl;
+    } else if (check.status !== 404) {
+      throw new Error("ตรวจสอบข้อความ WAR LEAVE CENTER เดิมไม่สำเร็จ (" + check.status + ") จึงหยุดเพื่อป้องกันการสร้างข้อความซ้ำ");
+    }
+  }
+
+  const posted = await fetch(endpoint, {
+    method,
+    headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  if (!posted.ok) throw new Error("Discord API " + posted.status + ": " + (await posted.text()).slice(0, 500));
+  const message = await posted.json();
+  const { error: registryError } = await admin.from("discord_embed_messages").upsert({
+    event_key: "war_leave_center_panel", record_id: "global", message_type: "primary",
+    channel_id: channelId, message_id: String(message.id), source: "automation",
+    last_payload: message, linked_by: null, linked_at: new Date().toISOString(), updated_at: new Date().toISOString()
+  }, { onConflict: "event_key,record_id,message_type" });
+  if (registryError) throw new Error("อัปเดตข้อความแล้ว แต่บันทึก Message ID ไม่สำเร็จ: " + registryError.message);
+  return { action: method === "PATCH" ? "updated" : "posted", channel_id: channelId, message_id: String(message.id), gif: gifUrl };
+}
+
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -141,54 +200,18 @@ Deno.serve(async (request: Request) => {
   if (request.method === "GET") {
     const requestUrl = new URL(request.url);
     if (requestUrl.searchParams.get("action") === "publish-war-leave-panel") {
+      const secret = request.headers.get("x-war-signup-cron-secret") || "";
+      if (!secret) return jsonResponse({ success: false, error: "Unauthorized" }, 401);
+      const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+      const botToken = Deno.env.get("DISCORD_BOT_TOKEN") || "";
+      if (!supabaseUrl || !serviceRoleKey || !botToken) return jsonResponse({ success: false, error: "Missing server configuration" }, 500);
+      const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+      const authCheck = await admin.rpc("verify_war_signup_cron_secret", { p_secret: secret });
+      if (authCheck.error || authCheck.data !== true) return jsonResponse({ success: false, error: "Unauthorized" }, 401);
       try {
-        const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-        const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-        const botToken = Deno.env.get("DISCORD_BOT_TOKEN") || "";
-        const channelId = "1482757922625683686";
-        if (!supabaseUrl || !serviceRoleKey || !botToken) throw new Error("Missing server configuration");
-        const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-        const { data: existing } = await admin.from("discord_embed_messages")
-          .select("channel_id,message_id")
-          .eq("event_key", "war_leave_center_panel").eq("record_id", "global").eq("message_type", "primary").maybeSingle();
-        const gifUrl = "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/leave-war-4am.gif";
-        const payload = {
-          content: gifUrl,
-          embeds: [{
-            title: "4AM GUILD · WAR LEAVE CENTER",
-            description: "ศูนย์แจ้งลาวอร์ของ 4AM GUILD\n\nกดปุ่มด้านล่างเพื่อเลือกกิจกรรมที่ต้องการลา ระบบจะบันทึกคำขอไว้ในฐานข้อมูลกลางและใช้ข้อมูลเดียวกับเว็บไซต์",
-            color: 0xD92D45,
-            fields: [
-              { name: "📌 วิธีใช้งาน", value: "1. กด **แจ้งลาวอร์**\n2. เลือก GUILD WAR หรือ SCRIM ที่ต้องการ\n3. ระบุเหตุผลแล้วส่งคำขอ", inline: false },
-              { name: "⏰ กำหนดเวลา", value: "GUILD WAR: วันเสาร์ของ Event นั้น เวลา 14:00 น.\nSCRIM: ตามเวลาปิดรับสมัครของ Event", inline: false },
-              { name: "🔄 จัดการคำขอ", value: "การแจ้งลาผ่าน Discord และเว็บไซต์ใช้ข้อมูลชุดเดียวกัน", inline: false }
-            ],
-            footer: { text: "4AM GUILD · War Leave Center" }
-          }],
-          components: [{ type: 1, components: [{ type: 2, style: 4, label: "แจ้งลาวอร์", custom_id: "war_leave_center_open", emoji: { name: "📝" } }] }],
-          allowed_mentions: { parse: [] }
-        };
-        let messageId = String(existing?.message_id || "");
-        let endpoint = "https://discord.com/api/v10/channels/" + channelId + "/messages";
-        let method = "POST";
-        if (messageId) {
-          const check = await fetch(endpoint + "/" + messageId, { headers: { Authorization: "Bot " + botToken } });
-          if (check.ok) { endpoint += "/" + messageId; method = "PATCH"; }
-          else messageId = "";
-        }
-        const posted = await fetch(endpoint, {
-          method, headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        if (!posted.ok) throw new Error("Discord API " + posted.status + ": " + (await posted.text()).slice(0, 500));
-        const message = await posted.json();
-        const { error: registryError } = await admin.from("discord_embed_messages").upsert({
-          event_key: "war_leave_center_panel", record_id: "global", message_type: "primary",
-          channel_id: channelId, message_id: String(message.id), source: "automation",
-          last_payload: message, linked_by: null, linked_at: new Date().toISOString(), updated_at: new Date().toISOString()
-        }, { onConflict: "event_key,record_id,message_type" });
-        if (registryError) throw new Error("Message posted but registry save failed: " + registryError.message);
-        return jsonResponse({ success: true, action: method === "PATCH" ? "updated" : "posted", channel_id: channelId, message_id: String(message.id), gif: gifUrl });
+        const result = await publishWarLeaveCenterPanel(admin, botToken);
+        return jsonResponse({ success: true, ...result });
       } catch (error) {
         console.error("[WAR LEAVE CENTER] Publish failed:", error instanceof Error ? error.message : String(error));
         return jsonResponse({ success: false, error: error instanceof Error ? error.message : "Publish failed" }, 502);
@@ -222,6 +245,80 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ success: false, error: "Unauthorized" }, 401);
     }
     const cronBody = await request.json().catch(() => ({}));
+
+    // Supabase leave-request triggers enqueue notifications through this authenticated endpoint.
+    if (String(cronBody.kind || "") === "war_leave_notice") {
+      const requestType = String(cronBody.request_type || "");
+      const requestId = String(cronBody.request_id || "");
+      if (!["event", "future"].includes(requestType) || !/^[0-9a-f-]{36}$/i.test(requestId)) {
+        return jsonResponse({ success: false, error: "Invalid war leave notification payload" }, 400);
+      }
+      const { data: sentAlready, error: sentCheckError } = await admin.from("discord_embed_messages")
+        .select("message_id").eq("event_key", "war_leave_notice").eq("record_id", requestId).eq("message_type", "primary").maybeSingle();
+      if (sentCheckError) return jsonResponse({ success: false, error: sentCheckError.message }, 500);
+      if (sentAlready?.message_id) return jsonResponse({ success: true, already_sent: true, message_id: sentAlready.message_id });
+
+      let leave: any = null;
+      let event: any = null;
+      let member: any = null;
+      if (requestType === "future") {
+        const q = await admin.from("war_leave_future_requests")
+          .select("id,member_id,event_date,registration_type,reason,created_at,cancelled_at")
+          .eq("id", requestId).maybeSingle();
+        if (q.error || !q.data || q.data.cancelled_at) return jsonResponse({ success: false, error: q.error?.message || "Future leave request not found or cancelled" }, 404);
+        leave = q.data;
+        const m = await admin.from("guild_members").select("character_name,nickname").eq("user_id", leave.member_id).maybeSingle();
+        if (m.error || !m.data) return jsonResponse({ success: false, error: m.error?.message || "Guild member not found" }, 404);
+        member = m.data;
+      } else {
+        const q = await admin.from("war_leave_requests")
+          .select("id,member_id,event_id,reason,status,created_at,withdrawn_at")
+          .eq("id", requestId).maybeSingle();
+        if (q.error || !q.data || q.data.withdrawn_at) return jsonResponse({ success: false, error: q.error?.message || "War leave request not found or withdrawn" }, 404);
+        leave = q.data;
+        const [e, m] = await Promise.all([
+          admin.from("war_events").select("event_name,event_date,registration_type,start_time").eq("id", leave.event_id).maybeSingle(),
+          admin.from("guild_members").select("character_name,nickname").eq("user_id", leave.member_id).maybeSingle()
+        ]);
+        if (e.error || !e.data || m.error || !m.data) return jsonResponse({ success: false, error: e.error?.message || m.error?.message || "Leave event/member not found" }, 404);
+        event = e.data;
+        member = m.data;
+      }
+
+      const channelId = "1577369859275104307";
+      const dateValue = requestType === "future" ? leave.event_date : event.event_date;
+      const dateLabel = String(dateValue || "").split("-").reverse().join("/");
+      const registrationType = requestType === "future" ? leave.registration_type : event.registration_type;
+      const activityLabel = registrationType === "practice" ? "SCRIM" : "GUILD WAR";
+      const memberName = String(member.character_name || member.nickname || "สมาชิก 4AM");
+      const noticePayload = {
+        embeds: [{
+          title: requestType === "future" ? "4AM GUILD · แจ้งลาวอร์ล่วงหน้า" : "4AM GUILD · แจ้งลาวอร์",
+          description: "**" + memberName.slice(0, 100) + "**\n" + activityLabel + " · " + dateLabel +
+            (event?.event_name ? "\nกิจกรรม: " + String(event.event_name).slice(0, 150) : ""),
+          color: 0xD92D45,
+          fields: [{ name: "เหตุผล", value: String(leave.reason || "ไม่ได้ระบุ").slice(0, 1000), inline: false }],
+          footer: { text: "4AM GUILD · War Leave Notifications" },
+          timestamp: new Date().toISOString()
+        }],
+        allowed_mentions: { parse: [] }
+      };
+      const posted = await fetch("https://discord.com/api/v10/channels/" + channelId + "/messages", {
+        method: "POST",
+        headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" },
+        body: JSON.stringify(noticePayload)
+      });
+      if (!posted.ok) return jsonResponse({ success: false, error: "Discord leave notification failed (" + posted.status + "): " + (await posted.text()).slice(0, 400) }, 502);
+      const message = await posted.json();
+      const saved = await admin.from("discord_embed_messages").upsert({
+        event_key: "war_leave_notice", record_id: requestId, message_type: "primary",
+        channel_id: channelId, message_id: String(message.id), source: "automation",
+        last_payload: message, linked_by: null, linked_at: new Date().toISOString(), updated_at: new Date().toISOString()
+      }, { onConflict: "event_key,record_id,message_type" });
+      if (saved.error) return jsonResponse({ success: false, error: "ส่งแจ้งเตือนแล้วแต่บันทึก Message ID ไม่สำเร็จ: " + saved.error.message, message_id: String(message.id) }, 500);
+      return jsonResponse({ success: true, message_id: String(message.id), channel_id: channelId, request_type: requestType });
+    }
+
     const forcedEventId = String(cronBody.event_id || "");
     if (forcedEventId && !/^[0-9a-f-]{36}$/i.test(forcedEventId)) {
       return jsonResponse({ success: false, error: "Invalid event_id" }, 400);
@@ -619,6 +716,150 @@ Deno.serve(async (request: Request) => {
     const member = await supabase.from("guild_members").select("user_id,character_name,nickname,role,active,membership_status").eq("user_id", link.data.user_id).eq("active", true).eq("membership_status", "active").maybeSingle();
     return member.error ? null : member.data;
   }
+
+  if (interaction.type === 2 && interaction.data?.name === "warleave") {
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD และยืนยันการเชื่อมต่อก่อนใช้งาน /warleave", flags: 64 } });
+    return respond({ type: 4, data: {
+      embeds: [{
+        title: "📝 4AM GUILD · WAR LEAVE",
+        description: "เลือกประเภทการแจ้งลาที่ต้องการ ระบบจะบันทึกข้อมูลร่วมกับเว็บไซต์ 4AM GUILD",
+        color: 0xD92D45,
+        fields: [
+          { name: "แจ้งลาวอร์", value: "เลือก GUILD WAR / SCRIM ที่เปิดอยู่ แล้วระบุเหตุผล", inline: false },
+          { name: "แจ้งล่วงหน้า", value: "แจ้งล่วงหน้าได้ไม่เกิน 14 วัน แม้ยังไม่มี Event เปิดอยู่", inline: false },
+          { name: "แจ้งช่วงเวลาที่ไม่สะดวก", value: "ระบุช่วงวันที่ไม่สามารถเข้าร่วมกิจกรรมได้", inline: false },
+          { name: "คำแจ้งของฉัน", value: "ดูประวัติการแจ้งลาของตัวเอง", inline: false }
+        ],
+        footer: { text: "4AM GUILD · Private Leave Menu" }
+      }],
+      components: [
+        { type: 1, components: [
+          { type: 2, style: 4, label: "แจ้งลาวอร์", custom_id: "warleave_submit", emoji: { name: "📝" } },
+          { type: 2, style: 2, label: "แจ้งล่วงหน้า", custom_id: "warleave_future", emoji: { name: "📅" } }
+        ]},
+        { type: 1, components: [
+          { type: 2, style: 2, label: "แจ้งช่วงไม่สะดวก", custom_id: "warleave_availability", emoji: { name: "⏳" } },
+          { type: 2, style: 2, label: "คำแจ้งของฉัน", custom_id: "warleave_mine", emoji: { name: "📋" } }
+        ]}
+      ],
+      flags: 64
+    }});
+  }
+
+  if (interaction.type === 2 && interaction.data?.name === "refresh-leave-center") {
+    const actor = await linkedMember();
+    const allowedRoles = ["admin", "leader", "developer", "management"];
+    if (!actor || !allowedRoles.includes(String(actor.role || "").toLowerCase())) {
+      return respond({ type: 4, data: { content: "คำสั่งนี้สงวนสิทธิ์สำหรับ Admin, Leader, Developer และ Management ที่เชื่อม Discord กับบัญชี 4AM แล้วเท่านั้น", flags: 64 } });
+    }
+    try {
+      const result = await publishWarLeaveCenterPanel(supabase, botToken);
+      return respond({ type: 4, data: {
+        content: (result.action === "updated" ? "อัปเดต" : "เผยแพร่") + " WAR LEAVE CENTER ในห้อง Discord เดิมเรียบร้อยแล้ว\nMessage ID: " + result.message_id,
+        flags: 64
+      }});
+    } catch (error) {
+      console.error("[WAR LEAVE CENTER] Slash refresh failed:", error instanceof Error ? error.message : String(error));
+      return respond({ type: 4, data: { content: "รีเฟรช WAR LEAVE CENTER ไม่สำเร็จ: " + (error instanceof Error ? error.message : String(error)), flags: 64 } });
+    }
+  }
+
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "") === "warleave_future") {
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อม Discord กับสมาชิก 4AM GUILD ก่อนใช้งาน", flags: 64 } });
+    return respond({ type: 4, data: {
+      content: "เลือกประเภทกิจกรรมที่ต้องการแจ้งลาล่วงหน้า (จำกัด 14 วัน)",
+      flags: 64,
+      components: [{ type: 1, components: [{
+        type: 3, custom_id: "warleave_future_type", placeholder: "เลือก GUILD WAR หรือ SCRIM", min_values: 1, max_values: 1,
+        options: [
+          { label: "GUILD WAR", value: "official", description: "วอร์จริง · วันเสาร์" },
+          { label: "SCRIM", value: "practice", description: "วอร์ซ้อม · ตามกำหนดกิจกรรม" }
+        ]
+      }]}]
+    }});
+  }
+
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "") === "warleave_future_type") {
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อม Discord กับสมาชิก 4AM GUILD ก่อนใช้งาน", flags: 64 } });
+    const registrationType = String(interaction.data?.values?.[0] || "");
+    if (!["official", "practice"].includes(registrationType)) return respond({ type: 4, data: { content: "ประเภทกิจกรรมไม่ถูกต้อง", flags: 64 } });
+    return respond({ type: 9, data: {
+      custom_id: "warleave_future_modal:" + registrationType,
+      title: "แจ้งลาวอร์ล่วงหน้า",
+      components: [
+        { type: 1, components: [{ type: 4, custom_id: "event_date", label: "วันที่กิจกรรม (YYYY-MM-DD)", style: 1, min_length: 10, max_length: 10, required: true, placeholder: "2026-12-12" }] },
+        { type: 1, components: [{ type: 4, custom_id: "reason", label: "เหตุผลในการแจ้งลา", style: 2, min_length: 1, max_length: 1000, required: true, placeholder: "ระบุเหตุผลที่ไม่สามารถเข้าร่วมได้" }] }
+      ]
+    }});
+  }
+
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "") === "warleave_availability") {
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อม Discord กับสมาชิก 4AM GUILD ก่อนใช้งาน", flags: 64 } });
+    return respond({ type: 9, data: {
+      custom_id: "warleave_availability_modal",
+      title: "แจ้งช่วงเวลาที่ไม่สะดวก",
+      components: [
+        { type: 1, components: [{ type: 4, custom_id: "start_date", label: "วันที่เริ่มต้น (YYYY-MM-DD)", style: 1, min_length: 10, max_length: 10, required: true, placeholder: "2026-12-10" }] },
+        { type: 1, components: [{ type: 4, custom_id: "end_date", label: "วันที่สิ้นสุด (YYYY-MM-DD)", style: 1, min_length: 10, max_length: 10, required: true, placeholder: "2026-12-12" }] },
+        { type: 1, components: [{ type: 4, custom_id: "reason", label: "เหตุผล / ช่วงเวลาที่ไม่สะดวก", style: 2, min_length: 1, max_length: 1000, required: true, placeholder: "ระบุรายละเอียดที่ต้องการแจ้ง" }] }
+      ]
+    }});
+  }
+
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "") === "warleave_mine") {
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อม Discord กับสมาชิก 4AM GUILD ก่อนใช้งาน", flags: 64 } });
+    const [eventQ, futureQ, availabilityQ] = await Promise.all([
+      supabase.from("war_leave_requests").select("reason,status,created_at,withdrawn_at,event:war_events(event_name,event_date,registration_type)").eq("member_id", actor.user_id).order("created_at", { ascending: false }).limit(8),
+      supabase.from("war_leave_future_requests").select("event_date,registration_type,reason,created_at,cancelled_at,matched_event_id").eq("member_id", actor.user_id).order("created_at", { ascending: false }).limit(8),
+      supabase.from("war_leave_availability").select("start_date,end_date,reason,created_at,cancelled_at").eq("member_id", actor.user_id).order("created_at", { ascending: false }).limit(8)
+    ]);
+    if (eventQ.error || futureQ.error || availabilityQ.error) return respond({ type: 4, data: { content: "โหลดประวัติคำแจ้งไม่สำเร็จ กรุณาลองอีกครั้ง", flags: 64 } });
+    const lines: string[] = [];
+    for (const row of eventQ.data || []) {
+      const ev: any = row.event || {};
+      const d = String(ev.event_date || "").split("-").reverse().join("/");
+      lines.push("• **" + (ev.registration_type === "practice" ? "SCRIM" : "GUILD WAR") + " · " + d + "** — " + (row.withdrawn_at ? "ถอนคำแจ้งแล้ว" : row.status === "approved" ? "รับทราบแล้ว" : row.status === "rejected" ? "ไม่อนุมัติ" : "รอตรวจสอบ") + "\n  " + String(row.reason || "").slice(0, 180));
+    }
+    for (const row of futureQ.data || []) {
+      const d = String(row.event_date || "").split("-").reverse().join("/");
+      lines.push("• **แจ้งล่วงหน้า · " + (row.registration_type === "practice" ? "SCRIM" : "GUILD WAR") + " · " + d + "** — " + (row.cancelled_at ? "ยกเลิกแล้ว" : row.matched_event_id ? "จับคู่ Event แล้ว" : "รอ Event") + "\n  " + String(row.reason || "").slice(0, 180));
+    }
+    for (const row of availabilityQ.data || []) {
+      const a = String(row.start_date || "").split("-").reverse().join("/");
+      const b = String(row.end_date || "").split("-").reverse().join("/");
+      lines.push("• **ช่วงไม่สะดวก · " + a + "–" + b + "** — " + (row.cancelled_at ? "ยกเลิกแล้ว" : "บันทึกแล้ว") + "\n  " + String(row.reason || "").slice(0, 180));
+    }
+    const description = lines.length ? lines.slice(0, 10).join("\n\n").slice(0, 3900) : "ยังไม่มีประวัติการแจ้งลา";
+    return respond({ type: 4, data: { embeds: [{ title: "📋 คำแจ้งลาของฉัน · " + String(actor.character_name || actor.nickname || "สมาชิก"), description, color: 0xD92D45, footer: { text: "แสดงรายการล่าสุดสูงสุด 10 รายการ" } }], flags: 64 } });
+  }
+
+  if (interaction.type === 5 && String(interaction.data?.custom_id || "").startsWith("warleave_future_modal:")) {
+    const registrationType = String(interaction.data.custom_id).slice("warleave_future_modal:".length);
+    if (!["official", "practice"].includes(registrationType)) return respond({ type: 4, data: { content: "ประเภทกิจกรรมไม่ถูกต้อง", flags: 64 } });
+    const inputs = (interaction.data.components || []).flatMap((row: any) => row.components || []);
+    const eventDate = String(inputs.find((x: any) => x.custom_id === "event_date")?.value || "").trim();
+    const reason = String(inputs.find((x: any) => x.custom_id === "reason")?.value || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate) || !reason) return respond({ type: 4, data: { content: "กรุณาระบุวันที่รูปแบบ YYYY-MM-DD และเหตุผลให้ครบ", flags: 64 } });
+    const saved = await supabase.rpc("submit_future_war_leave_from_discord", { p_event_date: eventDate, p_registration_type: registrationType, p_discord_user_id: discordUserId, p_reason: reason });
+    if (saved.error) return respond({ type: 4, data: { content: "บันทึกแจ้งลาล่วงหน้าไม่สำเร็จ: " + saved.error.message, flags: 64 } });
+    return respond({ type: 4, data: { content: "บันทึกแจ้งลาล่วงหน้าเรียบร้อยแล้ว\nประเภท: **" + (registrationType === "practice" ? "SCRIM" : "GUILD WAR") + "**\nวันที่: **" + eventDate.split("-").reverse().join("/") + "**\nระบบจะจับคู่กับ Event อัตโนมัติเมื่อมีการสร้างกิจกรรมตรงกัน", flags: 64 } });
+  }
+
+  if (interaction.type === 5 && String(interaction.data?.custom_id || "") === "warleave_availability_modal") {
+    const inputs = (interaction.data.components || []).flatMap((row: any) => row.components || []);
+    const startDate = String(inputs.find((x: any) => x.custom_id === "start_date")?.value || "").trim();
+    const endDate = String(inputs.find((x: any) => x.custom_id === "end_date")?.value || "").trim();
+    const reason = String(inputs.find((x: any) => x.custom_id === "reason")?.value || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate) || !reason) return respond({ type: 4, data: { content: "กรุณาระบุวันที่รูปแบบ YYYY-MM-DD และเหตุผลให้ครบ", flags: 64 } });
+    const saved = await supabase.rpc("submit_war_leave_availability_from_discord", { p_start_date: startDate, p_end_date: endDate, p_discord_user_id: discordUserId, p_reason: reason });
+    if (saved.error) return respond({ type: 4, data: { content: "บันทึกช่วงเวลาที่ไม่สะดวกไม่สำเร็จ: " + saved.error.message, flags: 64 } });
+    return respond({ type: 4, data: { content: "บันทึกช่วงเวลาที่ไม่สะดวกเรียบร้อยแล้ว\nวันที่: **" + startDate.split("-").reverse().join("/") + " – " + endDate.split("-").reverse().join("/") + "**", flags: 64 } });
+  }
   async function getRoster(eventId: string) {
     const [eventQ, partiesQ] = await Promise.all([
       supabase.from("war_events").select("id,event_name,event_date,is_published,status,description,registration_type,start_time,signup_closes_at,discord_checkin_channel_id,discord_checkin_message_id").eq("id", eventId).maybeSingle(),
@@ -714,19 +955,32 @@ Deno.serve(async (request: Request) => {
 
       const approved = decision === "approve";
       const reviewedAt = new Date().toISOString();
-      const { data: updatedMember, error: updateError } = await supabase.from("guild_members")
-        .update({
-          membership_status: approved ? "active" : "suspended",
-          active: approved,
-          reviewed_at: reviewedAt,
-          reviewed_by: actor.user_id,
-          suspension_reason: approved ? null : "Registration rejected via Discord",
-          updated_at: reviewedAt
-        })
-        .eq("user_id", targetUserId)
-        .eq("membership_status", "pending_review")
-        .select("user_id,membership_status")
-        .maybeSingle();
+      let updatedMember: any = null;
+      let updateError: any = null;
+      if (approved) {
+        const { data, error } = await supabase.rpc("approve_guild_member_to_4am", {
+          p_target_user_id: targetUserId,
+          p_actor_user_id: actor.user_id
+        });
+        updatedMember = data;
+        updateError = error;
+      } else {
+        const { data, error } = await supabase.from("guild_members")
+          .update({
+            membership_status: "suspended",
+            active: false,
+            reviewed_at: reviewedAt,
+            reviewed_by: actor.user_id,
+            suspension_reason: "Registration rejected via Discord",
+            updated_at: reviewedAt
+          })
+          .eq("user_id", targetUserId)
+          .eq("membership_status", "pending_review")
+          .select("user_id,membership_status")
+          .maybeSingle();
+        updatedMember = data;
+        updateError = error;
+      }
       if (updateError || !updatedMember) {
         console.error("[MEMBER REVIEW] Discord decision save failed", updateError);
         return respond({ type: 4, data: { content: "บันทึกผลการตรวจสอบไม่สำเร็จ กรุณาลองใหม่", flags: 64 } });
@@ -875,7 +1129,7 @@ Deno.serve(async (request: Request) => {
 
 
 
-  if (interaction.type === 3 && String(interaction.data?.custom_id || "") === "war_leave_center_open") {
+  if (interaction.type === 3 && ["war_leave_center_open", "warleave_submit"].includes(String(interaction.data?.custom_id || ""))) {
     const actor = await linkedMember();
     if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD และยืนยันการเชื่อมต่อก่อนแจ้งลา", flags: 64 } });
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -1171,10 +1425,14 @@ Deno.serve(async (request: Request) => {
 
   const customInteractionId = String(interaction.data?.custom_id || "");
   const leaveCenterImmediate = interaction.type === 3 && (
-    customInteractionId === "war_leave_center_open" || customInteractionId === "war_leave_center_event_select"
+    customInteractionId === "war_leave_center_open" ||
+    customInteractionId === "war_leave_center_event_select" ||
+    customInteractionId === "warleave_future_type" ||
+    customInteractionId === "warleave_availability"
   );
   const leaveFormButton = interaction.type === 3 && customInteractionId.startsWith("war_leave_form:");
-  if ((interaction.type === 3 && !leaveFormButton && !leaveCenterImmediate) || interaction.type === 5) {
+  const refreshLeaveDeferred = interaction.type === 2 && interaction.data?.name === "refresh-leave-center";
+  if ((interaction.type === 3 && !leaveFormButton && !leaveCenterImmediate) || interaction.type === 5 || refreshLeaveDeferred) {
     const edgeRuntime = (globalThis as any).EdgeRuntime;
     if (!edgeRuntime || typeof edgeRuntime.waitUntil !== "function") {
       console.error("[DISCORD INTERACTION] EdgeRuntime.waitUntil unavailable");
@@ -1218,7 +1476,7 @@ Deno.serve(async (request: Request) => {
     edgeRuntime.waitUntil(task);
     // Discord receives the deferred acknowledgement immediately; database
     // work and message refresh continue in the Edge Runtime background.
-    return jsonResponse(interaction.type === 5 ? { type: 5, data: { flags: 64 } } : { type: 6 });
+    return jsonResponse(interaction.type === 5 || refreshLeaveDeferred ? { type: 5, data: { flags: 64 } } : { type: 6 });
   }
 
   return await processInteraction();
