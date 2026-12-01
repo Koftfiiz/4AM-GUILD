@@ -429,7 +429,7 @@ Deno.serve(async (request: Request) => {
   async function linkedMember() {
     const link = await supabase.from("discord_accounts").select("user_id,verified,guild_member_verified").eq("discord_user_id", discordUserId).maybeSingle();
     if (link.error || !link.data || link.data.verified !== true || link.data.guild_member_verified !== true) return null;
-    const member = await supabase.from("guild_members").select("user_id,character_name,nickname,role,active").eq("user_id", link.data.user_id).eq("active", true).maybeSingle();
+    const member = await supabase.from("guild_members").select("user_id,character_name,nickname,role,active,membership_status").eq("user_id", link.data.user_id).eq("active", true).eq("membership_status", "active").maybeSingle();
     return member.error ? null : member.data;
   }
   async function getRoster(eventId: string) {
@@ -503,6 +503,91 @@ Deno.serve(async (request: Request) => {
 
   async function refreshWarSignupAnnouncement(eventId: string) {
     return await syncWarSignupViaCanonical(supabaseUrl, serviceRoleKey, eventId);
+  }
+
+  // Management-only approval actions for new member review messages.
+  if (interaction.type === 3) {
+    const reviewMatch = String(interaction.data?.custom_id || "").match(/^member_review_(approve|reject):([0-9a-f-]{36})$/i);
+    if (reviewMatch) {
+      const decision = reviewMatch[1].toLowerCase();
+      const targetUserId = reviewMatch[2];
+      const actor = await linkedMember();
+      if (!actor || !["admin", "leader", "developer", "management"].includes(String(actor.role || "").toLowerCase())) {
+        return respond({ type: 4, data: { content: "ปุ่มนี้สงวนสิทธิ์สำหรับ Admin, Leader, Developer และ Management ที่เชื่อม Discord กับบัญชี 4AM แล้วเท่านั้น", flags: 64 } });
+      }
+
+      const { data: target, error: targetError } = await supabase.from("guild_members")
+        .select("user_id,character_name,membership_status")
+        .eq("user_id", targetUserId)
+        .eq("membership_status", "pending_review")
+        .maybeSingle();
+      if (targetError || !target) {
+        return respond({ type: 4, data: { content: "คำขอนี้ถูกดำเนินการไปแล้ว หรือไม่พบสมาชิกที่รออนุมัติ", flags: 64 } });
+      }
+
+      const approved = decision === "approve";
+      const reviewedAt = new Date().toISOString();
+      const { data: updatedMember, error: updateError } = await supabase.from("guild_members")
+        .update({
+          membership_status: approved ? "active" : "suspended",
+          active: approved,
+          reviewed_at: reviewedAt,
+          reviewed_by: actor.user_id,
+          suspension_reason: approved ? null : "Registration rejected via Discord",
+          updated_at: reviewedAt
+        })
+        .eq("user_id", targetUserId)
+        .eq("membership_status", "pending_review")
+        .select("user_id,membership_status")
+        .maybeSingle();
+      if (updateError || !updatedMember) {
+        console.error("[MEMBER REVIEW] Discord decision save failed", updateError);
+        return respond({ type: 4, data: { content: "บันทึกผลการตรวจสอบไม่สำเร็จ กรุณาลองใหม่", flags: 64 } });
+      }
+
+      const { data: registry, error: registryError } = await supabase.from("discord_embed_messages")
+        .select("channel_id,message_id,last_payload")
+        .eq("event_key", "member_pending_review")
+        .eq("record_id", targetUserId)
+        .eq("message_type", "primary")
+        .maybeSingle();
+      if (registryError || !registry?.message_id) {
+        return respond({ type: 4, data: { content: (approved ? "อนุมัติ" : "ไม่อนุมัติ") + "สมาชิกเรียบร้อยแล้ว แต่ไม่พบข้อความแจ้งเตือนเดิมสำหรับอัปเดต", flags: 64 } });
+      }
+
+      const payload = registry.last_payload && typeof registry.last_payload === "object"
+        ? JSON.parse(JSON.stringify(registry.last_payload))
+        : {};
+      const embeds = Array.isArray(payload.embeds) ? payload.embeds : [];
+      const embed = embeds[0] || { title: "🆕 คำขอสมัครสมาชิก 4AM GUILD", fields: [] };
+      const fields = Array.isArray(embed.fields) ? embed.fields : [];
+      const statusLabel = approved ? "✅ อนุมัติแล้ว" : "❌ ไม่อนุมัติ";
+      const statusField = fields.find((field: any) => field.name === "สถานะ");
+      if (statusField) statusField.value = statusLabel;
+      else fields.push({ name: "สถานะ", value: statusLabel, inline: true });
+      embed.fields = fields;
+      embed.description = "คำขอสมัครสมาชิกนี้ได้รับการตรวจสอบแล้วโดย " + String(actor.character_name || actor.nickname || "ทีมงาน");
+      embed.color = approved ? 0x248046 : 0xD92D45;
+      embed.footer = { text: "4AM GUILD · Membership Review · " + statusLabel };
+      const components = [{
+        type: 1,
+        components: [{
+          type: 2,
+          style: approved ? 3 : 4,
+          label: approved ? "อนุมัติแล้ว" : "ไม่อนุมัติแล้ว",
+          custom_id: "member_review_done:" + targetUserId,
+          disabled: true
+        }]
+      }];
+      const updatedPayload = { embeds: [embed], components, allowed_mentions: { parse: [] } };
+      const { error: registryUpdateError } = await supabase.from("discord_embed_messages")
+        .update({ last_payload: updatedPayload, updated_at: reviewedAt })
+        .eq("event_key", "member_pending_review")
+        .eq("record_id", targetUserId)
+        .eq("message_type", "primary");
+      if (registryUpdateError) console.warn("[MEMBER REVIEW] Could not update Discord message registry", registryUpdateError);
+      return respond({ type: 7, data: updatedPayload });
+    }
   }
 
   // Slash command: /reward-open title:<name> signup_closes_at:<ISO timestamp> (uses the latest published Guild War)
