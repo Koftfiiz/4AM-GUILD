@@ -165,7 +165,6 @@ async function publishWarLeaveCenterPanel(admin: any, botToken: string) {
 
   const gifUrl = "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/leave-war-4am.gif";
   const payload = {
-    content: gifUrl,
     embeds: [{
       title: "4AM GUILD · WAR LEAVE CENTER",
       description: "ศูนย์แจ้งลาวอร์ของ 4AM GUILD\n\nกดปุ่มด้านล่างเพื่อเลือกกิจกรรมที่ต้องการลา ระบบจะบันทึกคำขอไว้ในฐานข้อมูลกลางและใช้ข้อมูลเดียวกับเว็บไซต์",
@@ -175,7 +174,8 @@ async function publishWarLeaveCenterPanel(admin: any, botToken: string) {
         { name: "⏰ กำหนดเวลา", value: "GUILD WAR: วันเสาร์ของ Event นั้น เวลา 14:00 น.\nSCRIM: ตามเวลาปิดรับสมัครของ Event", inline: false },
         { name: "🔄 จัดการคำขอ", value: "การแจ้งลาผ่าน Discord และเว็บไซต์ใช้ข้อมูลชุดเดียวกัน\nใช้คำสั่ง /warleave เพื่อดูเมนูส่วนตัวและประวัติคำแจ้ง", inline: false }
       ],
-      footer: { text: "4AM GUILD · War Leave Center" }
+      footer: { text: "4AM GUILD · War Leave Center" },
+      image: { url: gifUrl }
     }],
     components: [
       { type: 1, components: [
@@ -809,7 +809,7 @@ Deno.serve(async (request: Request) => {
       content: "เลือกประเภทกิจกรรมที่ต้องการแจ้งลาล่วงหน้า (จำกัด 14 วัน)",
       flags: 64,
       components: [{ type: 1, components: [{
-        type: 3, custom_id: "warleave_future_type", placeholder: "เลือก GUILD WAR หรือ SCRIM", min_values: 1, max_values: 1,
+        type: 3, custom_id: "warleave_future_type", placeholder: "ประเภทวอร์ (วอร์จริง หรือ ซ้อมวอร์)", min_values: 1, max_values: 1,
         options: [
           { label: "GUILD WAR", value: "official", description: "วอร์จริง · วันเสาร์" },
           { label: "SCRIM", value: "practice", description: "วอร์ซ้อม · ตามกำหนดกิจกรรม" }
