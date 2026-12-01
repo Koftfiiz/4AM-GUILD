@@ -115,7 +115,7 @@ Deno.serve(async (request) => {
     const { data: route, error: routeError } = await admin.from("guild_discord_event_routes")
       .select("enabled,channel_id").eq("event_key", eventKey).maybeSingle();
     if (routeError) return json({ success: false, message: "Unable to read Discord event route" }, 503);
-    if (route?.enabled !== true) {
+    if (route?.enabled !== true && !internalSync) {
       return json({ success: true, skipped: true, message: "ปิดการแจ้งเตือน Event นี้ไว้ใน Discord Integration Settings" });
     }
     let channelId = "";
@@ -128,6 +128,9 @@ Deno.serve(async (request) => {
     } else if (integrationSettings.mode === "production" && integrationSettings.production_enabled === true) {
       channelId = String(route.channel_id || "");
     }
+    // Scheduled first publication is allowed when no Discord message exists yet.
+    // The scheduler only selects due events with no stored message ID; after POST,
+    // this function persists the Discord message ID so later cron runs cannot duplicate it.
     if (!/^\d{17,20}$/.test(channelId)) return json({ success: false, message: "No valid destination configured for this Discord event; notification was not sent" }, 503);
     const requesterName = requester?.character_name || requester?.nickname || requester?.discord_name || "ระบบ Guild War";
 
@@ -144,17 +147,6 @@ Deno.serve(async (request) => {
       record = data;
       if (!record.discord_message_id && existingWarMessage?.discord_message_id) record.discord_message_id = existingWarMessage.discord_message_id;
       if (!record.discord_channel_id && existingWarMessage?.discord_channel_id) record.discord_channel_id = existingWarMessage.discord_channel_id;
-      const opensAtMs = record.signup_opens_at ? new Date(record.signup_opens_at).getTime() : NaN;
-      const closesAtMs = record.signup_closes_at ? new Date(record.signup_closes_at).getTime() : NaN;
-      const signupWindowOpen = record.status !== "cancelled"
-        && Number.isFinite(opensAtMs) && Date.now() >= opensAtMs
-        && Number.isFinite(closesAtMs) && Date.now() < closesAtMs;
-      if (internalSync && !record.discord_message_id && !signupWindowOpen) {
-        return json({ success: true, skipped: true, message: "Signup is not within its scheduled opening window" });
-      }
-      if (manualSend && !record.discord_message_id && !signupWindowOpen) {
-        return json({ success: false, message: "ประกาศแรกจะถูกส่งเมื่อถึงเวลาเปิดรับสมัครตามกำหนดเท่านั้น" }, 409);
-      }
       if (!isManager) {
         if (!record.discord_message_id) {
           return json({ success: true, skipped: true, message: "No Discord signup announcement has been published yet" });
@@ -262,7 +254,10 @@ Deno.serve(async (request) => {
         hour: "2-digit", minute: "2-digit", hourCycle: "h23"
       }).format(date).replace(",", "");
     };
-    const signupFields: any[] = [];
+    const signupFields: any[] = [
+      // Keep the total on its own full-width row; queue columns follow directly underneath.
+      { name: "**ผู้ลงชื่อทั้งหมด**", value: String(warSignupRows.length) + " / 80 คน", inline: false }
+    ];
     const roleIcons: Record<string, string> = { Tank: "🛡️", DPS: "⚔️", Bloodstrom: "🩸", Healer: "💚" };
     const roleSummary = ["Tank", "DPS", "Bloodstrom", "Healer"].map((role) => {
       const roleRows = roleGroups.get(role) || [];
@@ -339,20 +334,13 @@ Deno.serve(async (request) => {
       timestamp: record.created_at
     };
 
-    const hasPreviousWarMessage = kind === "war_signup"
-      && Boolean(record.discord_message_id)
-      && String(record.discord_channel_id || "") === channelId;
     const messagePayload: any = { embeds: [embed], allowed_mentions: { parse: [] } };
-    if (kind === "war_signup" && !hasPreviousWarMessage) {
-      // The two guild roles are pinged exactly once, on the first post at signup opening.
-      messagePayload.content = "<@&1482073441501970513> <@&1571418707664568393>";
-      messagePayload.allowed_mentions = {
-        parse: [],
-        roles: ["1482073441501970513", "1571418707664568393"]
-      };
+    // Clear any previous role-mention message content when editing an existing signup post.
+    // Explicitly disable all mention parsing for both Guild War and Practice War.
+    if (kind === "war_signup") {
+      messagePayload.content = "";
+      messagePayload.allowed_mentions = { parse: [] };
     }
-    // PATCH updates omit content so the original role-mention line stays visible
-    // without notifying either role again.
     if (kind === "war_signup") {
       const signupClosed = isSignupClosed || record.status === "cancelled";
       if (signupClosed) {
@@ -397,6 +385,9 @@ Deno.serve(async (request) => {
     }
 
     const discordMessagesUrl = "https://discord.com/api/v10/channels/" + channelId + "/messages";
+    const hasPreviousWarMessage = kind === "war_signup"
+      && Boolean(record.discord_message_id)
+      && String(record.discord_channel_id || "") === channelId;
     let discordResponse = await fetch(
       discordMessagesUrl + (hasPreviousWarMessage ? "/" + record.discord_message_id : ""),
       {
