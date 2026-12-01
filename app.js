@@ -6802,7 +6802,9 @@ async function submitWarLeave(event){
   try{
     const selected=warLeaveEvents.find(item=>item.id===eventId);if(!selected)throw new Error("ไม่พบ Event ที่เลือก");const q=await supabaseClient.rpc("submit_future_war_leave",{p_event_date:selected.event_date,p_registration_type:selected.registration_type,p_reason:reason});
     if(q.error)throw q.error;
-    message.textContent="ส่งคำแจ้งลาวอร์เรียบร้อยแล้ว · ระบบอนุมัติให้อัตโนมัติ";message.className="message success";
+    const discordSync=await syncWarSignupDiscord(eventId);
+    message.textContent="ส่งคำแจ้งลาวอร์เรียบร้อยแล้ว · ระบบอนุมัติให้อัตโนมัติ"+(discordSync.ok?" · ซิงก์ Discord แล้ว": " · บันทึกสำเร็จ แต่ซิงก์ Discord ไม่สำเร็จ");
+    message.className=discordSync.ok?"message success":"message info";
     await loadWarLeavePage();
   }catch(error){message.textContent=error.message||"ส่งคำแจ้งลาไม่สำเร็จ";message.className="message error";}
   finally{button.disabled=false;}
@@ -6832,7 +6834,9 @@ async function submitFutureWarLeave(event){
   try{
     const {data,error}=await supabaseClient.rpc("submit_future_war_leave",{p_event_date:date,p_registration_type:type,p_reason:reason});
     if(error)throw error;
-    showMessage("war-future-leave-message","บันทึกคำแจ้งล่วงหน้าแล้ว · ระบบจะจับคู่ให้อัตโนมัติเมื่อมีการสร้าง Event","success");
+    const matchedEvent=warLeaveEvents.find(item=>item.event_date===date&&item.registration_type===type&&item.status!=="cancelled");
+    const discordSync=matchedEvent?await syncWarSignupDiscord(matchedEvent.id):{ok:true};
+    showMessage("war-future-leave-message","บันทึกคำแจ้งล่วงหน้าแล้ว · ระบบจะจับคู่ให้อัตโนมัติเมื่อมีการสร้าง Event"+(matchedEvent?(discordSync.ok?" · ซิงก์ Discord แล้ว":" · บันทึกสำเร็จ แต่ซิงก์ Discord ไม่สำเร็จ"):""),discordSync.ok?"success":"info");
     $("war-future-leave-form")?.reset();await loadWarLeavePage();
   }catch(error){showMessage("war-future-leave-message",error.message||"บันทึกคำแจ้งลาไม่สำเร็จ","error");}
   finally{button.disabled=false;button.textContent="บันทึกคำแจ้งล่วงหน้า";}
@@ -6855,7 +6859,7 @@ async function manageExistingLeaveFromWebsite(id,action){
   let reason=null;
   if(action==="cancel"&&!confirm("ยืนยันยกเลิกคำแจ้งลานี้หรือไม่?"))return;
   if(action==="edit"){reason=prompt("แก้ไขเหตุผลการแจ้งลา:",row.reason||"");if(reason===null)return;if(!reason.trim())return alert("กรุณาระบุเหตุผล");}
-  try{const {error}=await supabaseClient.rpc("manage_existing_war_leave",{p_leave_request_id:id,p_action:action,p_reason:reason});if(error)throw error;await loadWarLeavePage();}
+  try{const {error}=await supabaseClient.rpc("manage_existing_war_leave",{p_leave_request_id:id,p_action:action,p_reason:reason});if(error)throw error;const sync=await syncWarSignupDiscord(row.event_id);if(!sync.ok)console.warn("Discord war leave sync:",sync.message);await loadWarLeavePage();}
   catch(error){alert(error.message||"จัดการคำแจ้งลาไม่สำเร็จ");}
 }
 async function manageFutureLeaveFromWebsite(id,action){
@@ -6863,7 +6867,7 @@ async function manageFutureLeaveFromWebsite(id,action){
   let reason=null;
   if(action==="cancel"&&!confirm("ยืนยันยกเลิกคำแจ้งล่วงหน้านี้หรือไม่?"))return;
   if(action==="edit"){reason=prompt("แก้ไขเหตุผลการแจ้งลา:",row.reason||"");if(reason===null)return;if(!reason.trim())return alert("กรุณาระบุเหตุผล");}
-  try{const {error}=await supabaseClient.rpc("manage_future_war_leave",{p_request_id:id,p_action:action,p_reason:reason});if(error)throw error;await loadWarLeavePage();}
+  try{const {error}=await supabaseClient.rpc("manage_future_war_leave",{p_request_id:id,p_action:action,p_reason:reason});if(error)throw error;if(row.matched_event_id){const sync=await syncWarSignupDiscord(row.matched_event_id);if(!sync.ok)console.warn("Discord war leave sync:",sync.message);}await loadWarLeavePage();}
   catch(error){alert(error.message||"จัดการคำแจ้งลาไม่สำเร็จ");}
 }
 async function manageAvailabilityFromWebsite(id,action){
