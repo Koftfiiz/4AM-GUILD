@@ -10013,3 +10013,10 @@ body.activity-lightbox-open{overflow:hidden}
 .member-profile-update-notice-title{color:#fff1f2;font-size:19px;font-weight:800;line-height:1.65}
 .member-profile-update-notice-description{color:#f0a3ad;font-size:15px;font-weight:400;line-height:1.7}
 @media(max-width:650px){.member-profile-update-notice{padding:14px 15px;margin-bottom:16px}.member-profile-update-notice-title{font-size:17px;line-height:1.6}.member-profile-update-notice-description{font-size:15px;line-height:1.65}}
+
+/* WAR LEAVE EXTENSIONS */
+.war-leave-date-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.war-leave-inline-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.war-leave-history-row{align-items:flex-start}
+#war-future-management-list,#war-availability-management-list{margin-bottom:18px}
+@media(max-width:650px){.war-leave-date-grid{grid-template-columns:1fr}.war-leave-inline-actions{width:100%}.war-leave-inline-actions .btn{flex:1}}
