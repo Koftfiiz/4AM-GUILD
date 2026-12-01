@@ -580,13 +580,27 @@ Deno.serve(async (request: Request) => {
         }]
       }];
       const updatedPayload = { embeds: [embed], components, allowed_mentions: { parse: [] } };
+      const discordUpdate = await fetch(
+        "https://discord.com/api/v10/channels/" + registry.channel_id + "/messages/" + registry.message_id,
+        {
+          method: "PATCH",
+          headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" },
+          body: JSON.stringify(updatedPayload)
+        }
+      );
+      if (!discordUpdate.ok) {
+        const detail = (await discordUpdate.text()).slice(0, 400);
+        console.error("[MEMBER REVIEW] Discord message update failed after database decision", discordUpdate.status, detail);
+        return respond({ type: 4, data: { content: (approved ? "บันทึกการอนุมัติแล้ว" : "บันทึกผลไม่อนุมัติแล้ว") + " แต่แก้ไขข้อความ Discord ไม่สำเร็จ กรุณาตรวจสอบข้อความในเว็บไซต์", flags: 64 } });
+      }
+      const updatedMessage = await discordUpdate.json();
       const { error: registryUpdateError } = await supabase.from("discord_embed_messages")
-        .update({ last_payload: updatedPayload, updated_at: reviewedAt })
+        .update({ last_payload: updatedMessage, updated_at: reviewedAt })
         .eq("event_key", "member_pending_review")
         .eq("record_id", targetUserId)
         .eq("message_type", "primary");
       if (registryUpdateError) console.warn("[MEMBER REVIEW] Could not update Discord message registry", registryUpdateError);
-      return respond({ type: 7, data: updatedPayload });
+      return respond({ type: 4, data: { content: (approved ? "อนุมัติ" : "ไม่อนุมัติ") + "สมาชิก " + String(target.character_name || "") + " เรียบร้อยแล้ว", flags: 64 } });
     }
   }
 
