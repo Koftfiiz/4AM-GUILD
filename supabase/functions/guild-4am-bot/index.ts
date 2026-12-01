@@ -76,43 +76,43 @@ async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: bool
   if (!appResponse.ok) throw new Error("Could not resolve Discord application (" + appResponse.status + "): " + (await appResponse.text()).slice(0, 300));
   const application = await appResponse.json();
   let applicationId = String(application.id || "");
-  if (!/^\d{17,20}$/.test(applicationId)) {
-    // Discord bot tokens encode the bot/application snowflake in their first segment.
+  if (!/^\\d{17,20}$/.test(applicationId)) {
     try {
       const tokenPrefix = botToken.split(".")[0];
       const decodedId = atob(tokenPrefix.replace(/-/g, "+").replace(/_/g, "/"));
-      if (/^\d{17,20}$/.test(decodedId)) applicationId = decodedId;
+      if (/^\\d{17,20}$/.test(decodedId)) applicationId = decodedId;
     } catch {
-      // Keep the API response as the primary source; the token prefix is a fallback only.
+      // API response remains the primary source.
     }
   }
-  if (!/^\d{17,20}$/.test(applicationId)) {
-    console.error("[DISCORD COMMAND REGISTRATION] Application ID unavailable; API response keys:", Object.keys(application || {}));
-    throw new Error("Discord application ID is unavailable");
-  }
+  if (!/^\\d{17,20}$/.test(applicationId)) throw new Error("Discord application ID is unavailable");
 
   const commandsUrl = "https://discord.com/api/v10/applications/" + applicationId + "/guilds/" + guildId + "/commands";
   const commandsResponse = await fetch(commandsUrl, { headers });
   if (!commandsResponse.ok) throw new Error("Could not read Discord guild commands (" + commandsResponse.status + "): " + (await commandsResponse.text()).slice(0, 300));
   const commands = await commandsResponse.json();
-  const existing = Array.isArray(commands) ? commands.find((command: any) => command.name === "website" && Number(command.type || 1) === 1) : null;
-  const payload = { name: "website", description: "แสดงลิงก์เว็บไซต์ 4AM GUILD", type: 1 };
-
-  if (existing?.id) {
-    const updateResponse = await fetch(commandsUrl + "/" + existing.id, {
-      method: "PATCH", headers, body: JSON.stringify(payload)
-    });
-    if (!updateResponse.ok) throw new Error("Could not update /website command (" + updateResponse.status + "): " + (await updateResponse.text()).slice(0, 300));
-    const updated = await updateResponse.json();
-    return { registered: false, commandId: String(updated.id || existing.id) };
+  const desired = [
+    { name: "website", description: "แสดงลิงก์เว็บไซต์ 4AM GUILD", type: 1 },
+    { name: "h", description: "แสดงคำสั่งทั้งหมดของบอท 4AM GUILD", type: 1 }
+  ];
+  let helpCommandId = "";
+  let changed = false;
+  for (const payload of desired) {
+    const existing = Array.isArray(commands) ? commands.find((command: any) => command.name === payload.name && Number(command.type || 1) === 1) : null;
+    if (existing?.id) {
+      const updateResponse = await fetch(commandsUrl + "/" + existing.id, { method: "PATCH", headers, body: JSON.stringify(payload) });
+      if (!updateResponse.ok) throw new Error("Could not update /" + payload.name + " command (" + updateResponse.status + "): " + (await updateResponse.text()).slice(0, 300));
+      const updated = await updateResponse.json();
+      if (payload.name === "h") helpCommandId = String(updated.id || existing.id);
+    } else {
+      const createResponse = await fetch(commandsUrl, { method: "POST", headers, body: JSON.stringify(payload) });
+      if (!createResponse.ok) throw new Error("Could not create /" + payload.name + " command (" + createResponse.status + "): " + (await createResponse.text()).slice(0, 300));
+      const created = await createResponse.json();
+      changed = true;
+      if (payload.name === "h") helpCommandId = String(created.id || "");
+    }
   }
-
-  const createResponse = await fetch(commandsUrl, {
-    method: "POST", headers, body: JSON.stringify(payload)
-  });
-  if (!createResponse.ok) throw new Error("Could not create /website command (" + createResponse.status + "): " + (await createResponse.text()).slice(0, 300));
-  const created = await createResponse.json();
-  return { registered: true, commandId: String(created.id || "") };
+  return { registered: changed, commandId: helpCommandId || undefined };
 }
 
 function discordMessage(content: string, eventId: string, count: number) {
@@ -551,6 +551,41 @@ Deno.serve(async (request: Request) => {
   const discordUserId = String(interaction.member?.user?.id || interaction.user?.id || "");
   if (!discordUserId) {
     return respond({ type: 4, data: { content: "ไม่พบ Discord User ID", flags: 64 } });
+  }
+
+  if (interaction.type === 2 && interaction.data?.name === "h") {
+    const botToken = Deno.env.get("DISCORD_BOT_TOKEN") || "";
+    const guildId = Deno.env.get("DISCORD_GUILD_ID") || "";
+    if (!botToken || !guildId) return respond({ type: 4, data: { content: "ระบบคำสั่งยังตั้งค่าไม่ครบ", flags: 64 } });
+    try {
+      const appResponse = await fetch("https://discord.com/api/v10/oauth2/applications/@me", { headers: { Authorization: "Bot " + botToken } });
+      if (!appResponse.ok) throw new Error("อ่านข้อมูล Discord Application ไม่สำเร็จ (" + appResponse.status + ")");
+      const app = await appResponse.json();
+      const commandsResponse = await fetch("https://discord.com/api/v10/applications/" + app.id + "/guilds/" + guildId + "/commands", { headers: { Authorization: "Bot " + botToken } });
+      if (!commandsResponse.ok) throw new Error("อ่านรายการคำสั่งไม่สำเร็จ (" + commandsResponse.status + ")");
+      const commands = await commandsResponse.json();
+      const slashCommands = (Array.isArray(commands) ? commands : [])
+        .filter((command: any) => Number(command.type || 1) === 1)
+        .sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+      const lines = slashCommands.map((command: any) => {
+        const options = Array.isArray(command.options) && command.options.length
+          ? "\\n   ตัวเลือก: " + command.options.map((option: any) => String(option.name) + (option.required ? " (จำเป็น)" : "")).join(", ")
+          : "";
+        return "**/" + String(command.name) + "** — " + String(command.description || "ไม่มีคำอธิบาย") + options;
+      });
+      return respond({ type: 4, data: {
+        embeds: [{
+          title: "📖 คำสั่งบอท 4AM GUILD",
+          description: lines.length ? lines.join("\\n") : "ยังไม่มี Slash Commands ที่ลงทะเบียนไว้",
+          color: 0xD92D45,
+          footer: { text: "4AM GUILD · Command Help · " + slashCommands.length + " commands" }
+        }],
+        allowed_mentions: { parse: [] },
+        flags: 64
+      }});
+    } catch (error) {
+      return respond({ type: 4, data: { content: "แสดงรายการคำสั่งไม่สำเร็จ: " + (error instanceof Error ? error.message : String(error)), flags: 64 } });
+    }
   }
 
   if (interaction.type === 2 && interaction.data?.name === "website") {
