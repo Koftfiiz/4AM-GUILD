@@ -10020,3 +10020,5 @@ body.activity-lightbox-open{overflow:hidden}
 .war-leave-history-row{align-items:flex-start}
 #war-future-management-list,#war-availability-management-list{margin-bottom:18px}
 @media(max-width:650px){.war-leave-date-grid{grid-template-columns:1fr}.war-leave-inline-actions{width:100%}.war-leave-inline-actions .btn{flex:1}}
+
+.war-leave-availability-warning{display:block;margin-top:9px;padding:9px 11px;border:1px solid rgba(245,158,11,.32);border-radius:8px;background:rgba(245,158,11,.08);color:#fcd34d;font-size:15px;line-height:1.6}
