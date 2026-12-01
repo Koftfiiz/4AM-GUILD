@@ -281,9 +281,11 @@ Deno.serve(async (request) => {
       { name: "\u200b", value: rosterColumn(rightQueue), inline: true }
     );
     signupFields.push(
-      { name: "✅ เข้าร่วม", value: "**" + signupStatusCounts.joined + " คน**", inline: true },
-      { name: "🟦 ลาวอร์", value: "**" + signupStatusCounts.leave + " คน**", inline: true },
-      { name: "❌ ไม่มีการตอบรับ", value: "**" + signupStatusCounts.noResponse + " คน**", inline: true }
+      {
+        name: "สถานะการตอบรับ",
+        value: "✅ เข้าร่วม **" + signupStatusCounts.joined + " คน**　　🟦 ลาวอร์ **" + signupStatusCounts.leave + " คน**　　❌ ไม่มีการตอบรับ **" + signupStatusCounts.noResponse + " คน**",
+        inline: false
+      }
     );
     const kindLabel = record.registration_type === "practice" ? "SCRIM" : "GUILD WAR";
     const closeLabel = formatDateTime(record.signup_closes_at);
