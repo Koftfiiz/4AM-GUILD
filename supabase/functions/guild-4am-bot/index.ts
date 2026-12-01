@@ -76,16 +76,16 @@ async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: bool
   if (!appResponse.ok) throw new Error("Could not resolve Discord application (" + appResponse.status + "): " + (await appResponse.text()).slice(0, 300));
   const application = await appResponse.json();
   let applicationId = String(application.id || "");
-  if (!/^\\d{17,20}$/.test(applicationId)) {
+  if (!/^\d{17,20}$/.test(applicationId)) {
     try {
       const tokenPrefix = botToken.split(".")[0];
       const decodedId = atob(tokenPrefix.replace(/-/g, "+").replace(/_/g, "/"));
-      if (/^\\d{17,20}$/.test(decodedId)) applicationId = decodedId;
+      if (/^\d{17,20}$/.test(decodedId)) applicationId = decodedId;
     } catch {
       // API response remains the primary source.
     }
   }
-  if (!/^\\d{17,20}$/.test(applicationId)) throw new Error("Discord application ID is unavailable");
+  if (!/^\d{17,20}$/.test(applicationId)) throw new Error("Discord application ID is unavailable");
 
   const commandsUrl = "https://discord.com/api/v10/applications/" + applicationId + "/guilds/" + guildId + "/commands";
   const commandsResponse = await fetch(commandsUrl, { headers });
