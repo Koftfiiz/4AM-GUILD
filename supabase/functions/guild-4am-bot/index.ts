@@ -595,9 +595,9 @@ Deno.serve(async (request: Request) => {
     const actor = await linkedMember();
     if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD และยืนยันการเชื่อมต่อก่อนแจ้งลา", flags: 64 } });
     const { data: leaveEvent, error: leaveEventError } = await supabase.from("war_events")
-      .select("id,event_name,event_date,start_time,registration_type,is_published,status,signup_closes_at")
+      .select("id,event_name,event_date,start_time,registration_type,is_published,status,signup_closes_at,discord_message_id")
       .eq("id", eventId).maybeSingle();
-    if (leaveEventError || !leaveEvent || leaveEvent.is_published !== true || leaveEvent.status === "cancelled") {
+    if (leaveEventError || !leaveEvent || (leaveEvent.is_published !== true && !leaveEvent.discord_message_id) || leaveEvent.status === "cancelled") {
       return respond({ type: 4, data: { content: "ไม่พบ Event ที่เปิดให้แจ้งลา หรือ Event ถูกยกเลิก/ลบแล้ว", flags: 64 } });
     }
     const deadline = leaveEvent.registration_type === "official"
@@ -627,9 +627,9 @@ Deno.serve(async (request: Request) => {
     const reason = String(rows[0]?.components?.[0]?.value || "").trim();
     if (!reason || reason.length > 1000) return respond({ type: 4, data: { content: "กรุณาระบุเหตุผลการแจ้งลา 1–1000 ตัวอักษร", flags: 64 } });
     const { data: leaveEvent, error: leaveEventError } = await supabase.from("war_events")
-      .select("id,event_name,event_date,registration_type,is_published,status,signup_closes_at")
+      .select("id,event_name,event_date,registration_type,is_published,status,signup_closes_at,discord_message_id")
       .eq("id", eventId).maybeSingle();
-    if (leaveEventError || !leaveEvent || leaveEvent.is_published !== true || leaveEvent.status === "cancelled") {
+    if (leaveEventError || !leaveEvent || (leaveEvent.is_published !== true && !leaveEvent.discord_message_id) || leaveEvent.status === "cancelled") {
       return respond({ type: 4, data: { content: "ไม่สามารถส่งคำแจ้งลาได้ เพราะ Event ไม่พบ ถูกยกเลิก หรือยังไม่ได้เผยแพร่", flags: 64 } });
     }
     const deadline = leaveEvent.registration_type === "official"
