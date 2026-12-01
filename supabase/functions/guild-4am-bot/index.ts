@@ -165,18 +165,24 @@ async function publishWarLeaveCenterPanel(admin: any, botToken: string) {
 
   const gifUrl = "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/leave-war-4am.gif";
   const payload = {
-    embeds: [{
-      title: "4AM GUILD · WAR LEAVE CENTER",
-      description: "ศูนย์แจ้งลาวอร์ของ 4AM GUILD\n\nกดปุ่มด้านล่างเพื่อเลือกกิจกรรมที่ต้องการลา ระบบจะบันทึกคำขอไว้ในฐานข้อมูลกลางและใช้ข้อมูลเดียวกับเว็บไซต์",
-      color: 0xD92D45,
-      fields: [
-        { name: "📌 วิธีใช้งาน", value: "1. กด **แจ้งลาวอร์**\n2. เลือก GUILD WAR หรือ SCRIM ที่ต้องการ\n3. ระบุเหตุผลแล้วส่งคำขอ", inline: false },
-        { name: "⏰ กำหนดเวลา", value: "GUILD WAR: วันเสาร์ของ Event นั้น เวลา 14:00 น.\nSCRIM: ตามเวลาปิดรับสมัครของ Event", inline: false },
-        { name: "🔄 จัดการคำขอ", value: "การแจ้งลาผ่าน Discord และเว็บไซต์ใช้ข้อมูลชุดเดียวกัน\nใช้คำสั่ง /warleave เพื่อดูเมนูส่วนตัวและประวัติคำแจ้ง", inline: false }
-      ],
-      footer: { text: "4AM GUILD · War Leave Center" },
-      image: { url: gifUrl }
-    }],
+    // Explicitly clear any legacy URL left in the message content during PATCH.
+    content: "",
+    // Discord renders embed images after text within the same embed. Keep the GIF
+    // in its own first embed so it appears above the main WAR LEAVE CENTER embed.
+    embeds: [
+      { image: { url: gifUrl }, color: 0xD92D45 },
+      {
+        title: "4AM GUILD · WAR LEAVE CENTER",
+        description: "ศูนย์แจ้งลาวอร์ของ 4AM GUILD\\n\\nกดปุ่มด้านล่างเพื่อเลือกกิจกรรมที่ต้องการลา ระบบจะบันทึกคำขอไว้ในฐานข้อมูลกลางและใช้ข้อมูลเดียวกับเว็บไซต์",
+        color: 0xD92D45,
+        fields: [
+          { name: "📌 วิธีใช้งาน", value: "1. กด **แจ้งลาวอร์**\\n2. เลือก GUILD WAR หรือ SCRIM ที่ต้องการ\\n3. ระบุเหตุผลแล้วส่งคำขอ", inline: false },
+          { name: "⏰ กำหนดเวลา", value: "GUILD WAR: วันเสาร์ของ Event นั้น เวลา 14:00 น.\\nSCRIM: ตามเวลาปิดรับสมัครของ Event", inline: false },
+          { name: "🔄 จัดการคำขอ", value: "การแจ้งลาผ่าน Discord และเว็บไซต์ใช้ข้อมูลชุดเดียวกัน\\nใช้คำสั่ง /warleave เพื่อดูเมนูส่วนตัวและประวัติคำแจ้ง", inline: false }
+        ],
+        footer: { text: "4AM GUILD · War Leave Center" }
+      }
+    ],
     components: [
       { type: 1, components: [
         { type: 2, style: 4, label: "แจ้งลาวอร์", custom_id: "warleave_submit", emoji: { name: "📝" } },
