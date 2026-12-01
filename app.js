@@ -2006,6 +2006,14 @@ async function loadMembers(forceRefresh = false) {
     });
   }
 
+  // Attach the current, non-ended guild affiliation to account records too.
+  // Public member and portfolio directories use this to exclude people who
+  // have left both 4AM and 4PM, while management retains the full records.
+  allMembers = allMembers.map(member => ({
+    ...member,
+    guild_code: affiliationByMember.get("account:" + String(member.user_id)) || null
+  }));
+
   directoryMembers = [
     ...allMembers.map(member => ({
       ...member,
@@ -2026,15 +2034,18 @@ async function loadMembers(forceRefresh = false) {
   if ($("portfolio-member-grid")) await renderPortfolioMemberDirectory();
 }
 
+function isCurrentGuildMemberRecord(member) {
+  return member?.active === true &&
+    String(member?.membership_status || "").trim().toLowerCase() === "active" &&
+    ["4AM", "4PM"].includes(String(member?.guild_code || "").trim().toUpperCase());
+}
+
 function renderMembers(members) {
   const container = $("members-list");
   if (!container) return;
-  // Public directory must only contain active members. Suspended accounts and
-  // pending applications remain available to management workflows, but never
-  // appear as public member cards or inflate public directory counts.
-  const isPublicDirectoryMember = member =>
-    member?.active === true &&
-    !["suspended", "pending_review"].includes(String(member?.membership_status || "").trim().toLowerCase());
+  // Public directory is limited to active members with a current 4AM/4PM
+  // affiliation. Suspended, pending, and departed members stay management-only.
+  const isPublicDirectoryMember = isCurrentGuildMemberRecord;
   const source = (Array.isArray(directoryMembers) ? directoryMembers : (Array.isArray(members) ? members : []))
     .filter(isPublicDirectoryMember);
   const visibleMembers = (Array.isArray(members) ? members : source).filter(isPublicDirectoryMember);
@@ -3967,7 +3978,9 @@ function renderPortfolioReviewCenter() {
 async function renderPortfolioMemberDirectory() {
   const container=$("portfolio-member-grid"); if(!container)return;
   const search=String($("portfolio-member-search")?.value||"").trim().toLowerCase();
-  const members=(allMembers||[]).filter(m=>m.active!==false)
+  // The public Portfolio directory must only expose current 4AM/4PM members.
+  // Historical portfolios remain stored and visible in the management review center.
+  const members=(allMembers||[]).filter(isCurrentGuildMemberRecord)
     .filter(m=>portfolioClassFilter==="all"||getMemberClass(m).toLowerCase()===portfolioClassFilter.toLowerCase())
     .filter(m=>!search||[getMemberName(m),m.nickname,m.discord_name,getMemberClass(m)].filter(Boolean).join(" ").toLowerCase().includes(search))
     .sort((a,b)=>getMemberName(a).localeCompare(getMemberName(b),"th"));
@@ -4226,7 +4239,15 @@ async function renderPortfolios() {
   const directory=$("portfolio-member-directory"),detail=$("portfolio-member-detail");
   if(!currentPortfolioMemberId){directory?.classList.remove("hidden");detail?.classList.add("hidden");await renderPortfolioMemberDirectory();return;}
   const selectedMember=allMembers.find(m=>m.user_id===currentPortfolioMemberId);
-  if(!selectedMember){currentPortfolioMemberId=null;await renderPortfolios();return;}
+  // Block direct/stale links to departed members for ordinary members; reviewers
+  // can still inspect historical portfolios from the management review center.
+  if(!selectedMember || (!isCurrentGuildMemberRecord(selectedMember) && !isPortfolioReviewer())){
+    currentPortfolioMemberId=null;
+    directory?.classList.remove("hidden");
+    detail?.classList.add("hidden");
+    await renderPortfolioMemberDirectory();
+    return;
+  }
   directory?.classList.add("hidden");detail?.classList.remove("hidden");
   const memberClass=getMemberClass(selectedMember),memberClassInfo=getClassInfo(memberClass);
   if($("portfolio-member-detail-name"))$("portfolio-member-detail-name").textContent=getMemberName(selectedMember);
