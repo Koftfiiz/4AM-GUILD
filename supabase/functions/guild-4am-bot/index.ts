@@ -75,8 +75,21 @@ async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: bool
   const appResponse = await fetch("https://discord.com/api/v10/oauth2/applications/@me", { headers });
   if (!appResponse.ok) throw new Error("Could not resolve Discord application (" + appResponse.status + "): " + (await appResponse.text()).slice(0, 300));
   const application = await appResponse.json();
-  const applicationId = String(application.id || "");
-  if (!/^\\d{17,20}$/.test(applicationId)) throw new Error("Discord application ID is unavailable");
+  let applicationId = String(application.id || "");
+  if (!/^\\d{17,20}$/.test(applicationId)) {
+    // Discord bot tokens encode the bot/application snowflake in their first segment.
+    try {
+      const tokenPrefix = botToken.split(".")[0];
+      const decodedId = atob(tokenPrefix.replace(/-/g, "+").replace(/_/g, "/"));
+      if (/^\\d{17,20}$/.test(decodedId)) applicationId = decodedId;
+    } catch {
+      // Keep the API response as the primary source; the token prefix is a fallback only.
+    }
+  }
+  if (!/^\\d{17,20}$/.test(applicationId)) {
+    console.error("[DISCORD COMMAND REGISTRATION] Application ID unavailable; API response keys:", Object.keys(application || {}));
+    throw new Error("Discord application ID is unavailable");
+  }
 
   const commandsUrl = "https://discord.com/api/v10/applications/" + applicationId + "/guilds/" + guildId + "/commands";
   const commandsResponse = await fetch(commandsUrl, { headers });
