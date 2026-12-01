@@ -834,7 +834,7 @@ Deno.serve(async (request: Request) => {
       custom_id: "warleave_future_modal:" + registrationType,
       title: "แจ้งลาวอร์ล่วงหน้า",
       components: [
-        { type: 1, components: [{ type: 4, custom_id: "event_date", label: "วันที่กิจกรรม (YYYY-MM-DD)", style: 1, min_length: 10, max_length: 10, required: true, placeholder: "2026-12-12" }] },
+        { type: 1, components: [{ type: 4, custom_id: "event_date", label: registrationType === "official" ? "วันที่วอร์ 🔴 ใส่วันที่ที่เป็นวันเสาร์เท่านั้น" : "วันที่ซ้อมวอร์", style: 1, min_length: 10, max_length: 10, required: true, placeholder: "DD-MM-YYYY" }] },
         { type: 1, components: [{ type: 4, custom_id: "reason", label: "เหตุผลในการแจ้งลา", style: 2, min_length: 1, max_length: 1000, required: true, placeholder: "ระบุเหตุผลที่ไม่สามารถเข้าร่วมได้" }] }
       ]
     }});
@@ -886,12 +886,23 @@ Deno.serve(async (request: Request) => {
     const registrationType = String(interaction.data.custom_id).slice("warleave_future_modal:".length);
     if (!["official", "practice"].includes(registrationType)) return respond({ type: 4, data: { content: "ประเภทกิจกรรมไม่ถูกต้อง", flags: 64 } });
     const inputs = (interaction.data.components || []).flatMap((row: any) => row.components || []);
-    const eventDate = String(inputs.find((x: any) => x.custom_id === "event_date")?.value || "").trim();
+    const dateInput = String(inputs.find((x: any) => x.custom_id === "event_date")?.value || "").trim();
     const reason = String(inputs.find((x: any) => x.custom_id === "reason")?.value || "").trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate) || !reason) return respond({ type: 4, data: { content: "กรุณาระบุวันที่รูปแบบ YYYY-MM-DD และเหตุผลให้ครบ", flags: 64 } });
+    const dateMatch = dateInput.match(/^(\\d{2})-(\\d{2})-(\\d{4})$/);
+    if (!dateMatch || !reason) return respond({ type: 4, data: { content: "กรุณาระบุวันที่รูปแบบ DD-MM-YYYY และเหตุผลให้ครบ", flags: 64 } });
+    const [, dayText, monthText, yearText] = dateMatch;
+    const day = Number(dayText), month = Number(monthText), year = Number(yearText);
+    const parsedDate = new Date(Date.UTC(year, month - 1, day));
+    if (parsedDate.getUTCFullYear() !== year || parsedDate.getUTCMonth() !== month - 1 || parsedDate.getUTCDate() !== day) {
+      return respond({ type: 4, data: { content: "วันที่ไม่ถูกต้อง กรุณาตรวจสอบและกรอกใหม่ในรูปแบบ DD-MM-YYYY", flags: 64 } });
+    }
+    if (registrationType === "official" && parsedDate.getUTCDay() !== 6) {
+      return respond({ type: 4, data: { content: "GUILD WAR ต้องระบุวันที่เป็นวันเสาร์เท่านั้น กรุณาตรวจสอบวันที่อีกครั้ง", flags: 64 } });
+    }
+    const eventDate = yearText + "-" + monthText + "-" + dayText;
     const saved = await supabase.rpc("submit_future_war_leave_from_discord", { p_event_date: eventDate, p_registration_type: registrationType, p_discord_user_id: discordUserId, p_reason: reason });
     if (saved.error) return respond({ type: 4, data: { content: "บันทึกแจ้งลาล่วงหน้าไม่สำเร็จ: " + saved.error.message, flags: 64 } });
-    return respond({ type: 4, data: { content: "บันทึกแจ้งลาล่วงหน้าเรียบร้อยแล้ว\nประเภท: **" + (registrationType === "practice" ? "SCRIM" : "GUILD WAR") + "**\nวันที่: **" + eventDate.split("-").reverse().join("/") + "**\nระบบจะจับคู่กับ Event อัตโนมัติเมื่อมีการสร้างกิจกรรมตรงกัน", flags: 64 } });
+    return respond({ type: 4, data: { content: "บันทึกแจ้งลาล่วงหน้าเรียบร้อยแล้ว\\nประเภท: **" + (registrationType === "practice" ? "SCRIM" : "GUILD WAR") + "**\\nวันที่: **" + dateInput + "**\\nระบบจะจับคู่กับ Event อัตโนมัติเมื่อมีการสร้างกิจกรรมตรงกัน", flags: 64 } });
   }
 
   if (interaction.type === 5 && String(interaction.data?.custom_id || "") === "warleave_availability_modal") {
