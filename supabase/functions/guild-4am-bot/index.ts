@@ -47,7 +47,7 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-async function syncWarSignupViaCanonical(supabaseUrl: string, serviceRoleKey: string, eventId: string) {
+async function syncWarSignupViaCanonical(supabaseUrl: string, serviceRoleKey: string, eventId: string, notifySignupOpen = false) {
   const baseUrl = supabaseUrl.endsWith("/") ? supabaseUrl.slice(0, -1) : supabaseUrl;
   const response = await fetch(baseUrl + "/functions/v1/discord-guild-activity-notify", {
     method: "POST",
@@ -55,7 +55,7 @@ async function syncWarSignupViaCanonical(supabaseUrl: string, serviceRoleKey: st
       "Authorization": "Bearer " + serviceRoleKey,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ kind: "war_signup", event_id: eventId, internal_sync: true }),
+    body: JSON.stringify({ kind: "war_signup", event_id: eventId, internal_sync: true, notify_signup_open: notifySignupOpen }),
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok || result.success !== true || result.skipped === true) {
@@ -358,13 +358,13 @@ Deno.serve(async (request: Request) => {
     if (forcedEventId && !/^[0-9a-f-]{36}$/i.test(forcedEventId)) {
       return jsonResponse({ success: false, error: "Invalid event_id" }, 400);
     }
-    // Publish signup announcements automatically once their scheduled opening time arrives.
-    // Only events without a stored message ID are selected, preventing repeat posts.
+    // Publish/refresh each signup announcement exactly once when its scheduled opening time arrives.
+    // Existing Discord messages are patched so scheduled opening mentions are not lost.
     const dueOpeningsQ = await admin.from("war_events")
       .select("id,event_name,signup_opens_at")
       .eq("status", "open")
-      .eq("registration_type", "practice")
-      .is("discord_message_id", null)
+      .in("registration_type", ["official", "practice"])
+      .is("discord_signup_open_notified_at", null)
       .not("signup_opens_at", "is", null)
       .lte("signup_opens_at", new Date().toISOString());
     let opened = 0;
@@ -374,7 +374,7 @@ Deno.serve(async (request: Request) => {
     } else {
       for (const dueEvent of dueOpeningsQ.data || []) {
         try {
-          await syncWarSignupViaCanonical(supabaseUrl, serviceRoleKey, String(dueEvent.id));
+          await syncWarSignupViaCanonical(supabaseUrl, serviceRoleKey, String(dueEvent.id), true);
           opened++;
         } catch (openingError) {
           const detail = openingError instanceof Error ? openingError.message : String(openingError);
