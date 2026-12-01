@@ -64,6 +64,44 @@ async function syncWarSignupViaCanonical(supabaseUrl: string, serviceRoleKey: st
   return result;
 }
 
+let websiteCommandRegistrationPromise: Promise<{ registered: boolean; commandId?: string }> | null = null;
+
+async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: boolean; commandId?: string }> {
+  const botToken = Deno.env.get("DISCORD_BOT_TOKEN") || "";
+  const guildId = Deno.env.get("DISCORD_GUILD_ID") || "";
+  if (!botToken || !guildId) throw new Error("Discord bot configuration is incomplete");
+
+  const headers = { Authorization: "Bot " + botToken, "Content-Type": "application/json" };
+  const appResponse = await fetch("https://discord.com/api/v10/oauth2/applications/@me", { headers });
+  if (!appResponse.ok) throw new Error("Could not resolve Discord application (" + appResponse.status + "): " + (await appResponse.text()).slice(0, 300));
+  const application = await appResponse.json();
+  const applicationId = String(application.id || "");
+  if (!/^\\d{17,20}$/.test(applicationId)) throw new Error("Discord application ID is unavailable");
+
+  const commandsUrl = "https://discord.com/api/v10/applications/" + applicationId + "/guilds/" + guildId + "/commands";
+  const commandsResponse = await fetch(commandsUrl, { headers });
+  if (!commandsResponse.ok) throw new Error("Could not read Discord guild commands (" + commandsResponse.status + "): " + (await commandsResponse.text()).slice(0, 300));
+  const commands = await commandsResponse.json();
+  const existing = Array.isArray(commands) ? commands.find((command: any) => command.name === "website" && Number(command.type || 1) === 1) : null;
+  const payload = { name: "website", description: "แสดงลิงก์เว็บไซต์ 4AM GUILD", type: 1 };
+
+  if (existing?.id) {
+    const updateResponse = await fetch(commandsUrl + "/" + existing.id, {
+      method: "PATCH", headers, body: JSON.stringify(payload)
+    });
+    if (!updateResponse.ok) throw new Error("Could not update /website command (" + updateResponse.status + "): " + (await updateResponse.text()).slice(0, 300));
+    const updated = await updateResponse.json();
+    return { registered: false, commandId: String(updated.id || existing.id) };
+  }
+
+  const createResponse = await fetch(commandsUrl, {
+    method: "POST", headers, body: JSON.stringify(payload)
+  });
+  if (!createResponse.ok) throw new Error("Could not create /website command (" + createResponse.status + "): " + (await createResponse.text()).slice(0, 300));
+  const created = await createResponse.json();
+  return { registered: true, commandId: String(created.id || "") };
+}
+
 function discordMessage(content: string, eventId: string, count: number) {
   return {
     content,
@@ -86,6 +124,15 @@ function getOption(options: Array<Record<string, unknown>>, name: string): strin
 Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
+  }
+  if (request.method === "GET") {
+    try {
+      const result = await ensureWebsiteSlashCommandRegistered();
+      return jsonResponse({ success: true, command: "/website", ...result });
+    } catch (error) {
+      console.error("[DISCORD COMMAND REGISTRATION] /website failed:", error instanceof Error ? error.message : String(error));
+      return jsonResponse({ success: false, error: error instanceof Error ? error.message : "Command registration failed" }, 502);
+    }
   }
   if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405);
 
@@ -397,6 +444,18 @@ Deno.serve(async (request: Request) => {
     return jsonResponse({ error: "Invalid JSON body" }, 400);
   }
 
+  // Keep the guild-scoped /website command registered without replacing any existing commands.
+  if (!websiteCommandRegistrationPromise) {
+    websiteCommandRegistrationPromise = ensureWebsiteSlashCommandRegistered().catch((error) => {
+      console.error("[DISCORD COMMAND REGISTRATION] /website background registration failed:", error instanceof Error ? error.message : String(error));
+      websiteCommandRegistrationPromise = null;
+      return { registered: false };
+    });
+    const edgeRuntime = (globalThis as any).EdgeRuntime;
+    if (edgeRuntime && typeof edgeRuntime.waitUntil === "function") edgeRuntime.waitUntil(websiteCommandRegistrationPromise);
+    else void websiteCommandRegistrationPromise;
+  }
+
   // Process the interaction separately so component clicks can be acknowledged
   // to Discord before any Supabase reads or writes begin.
   const processInteraction = async (): Promise<Response> => {
@@ -424,6 +483,31 @@ Deno.serve(async (request: Request) => {
   const discordUserId = String(interaction.member?.user?.id || interaction.user?.id || "");
   if (!discordUserId) {
     return respond({ type: 4, data: { content: "ไม่พบ Discord User ID", flags: 64 } });
+  }
+
+  if (interaction.type === 2 && interaction.data?.name === "website") {
+    return respond({
+      type: 4,
+      data: {
+        embeds: [{
+          title: "🌐 4AM GUILD",
+          description: "เว็บไซต์ทางการของ 4AM GUILD\n[เปิดเว็บไซต์ 4AM GUILD](https://4am-guild.vercel.app/)",
+          url: "https://4am-guild.vercel.app/",
+          color: 0xD92D45,
+          footer: { text: "4AM GUILD · Official Website" }
+        }],
+        components: [{
+          type: 1,
+          components: [{
+            type: 2,
+            style: 5,
+            label: "เปิดเว็บไซต์",
+            url: "https://4am-guild.vercel.app/"
+          }]
+        }],
+        allowed_mentions: { parse: [] }
+      }
+    });
   }
 
   async function linkedMember() {
