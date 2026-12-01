@@ -286,6 +286,56 @@ Deno.serve(async (req: Request) => {
       .eq("user_id", user.id);
     if (statusError) console.warn("Could not store initial Discord connection status", statusError);
 
+    // Notify the Management team when a new website registration enters pending review.
+    // Notification failure must never roll back or block the successful registration.
+    const reviewChannelId = "1577255851847323670";
+    try {
+      const discordNotification = await fetch(
+        "https://discord.com/api/v10/channels/" + reviewChannelId + "/messages",
+        {
+          method: "POST",
+          headers: {
+            Authorization: "Bot " + botToken,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            embeds: [{
+              title: "🆕 มีสมาชิกใหม่รออนุมัติ",
+              description: "มีคำขอสมัครสมาชิก 4AM GUILD ใหม่ กรุณาตรวจสอบและอนุมัติในเว็บไซต์",
+              color: 0xD92D45,
+              fields: [
+                { name: "ชื่อตัวละคร", value: characterName, inline: true },
+                { name: "Class", value: gameClass, inline: true },
+                { name: "ชื่อเล่น", value: nickname, inline: true },
+                { name: "Discord", value: discordGlobalName || discordUsername || discordUserId, inline: true },
+                { name: "Game UID", value: gameUID, inline: true },
+                { name: "สถานะ", value: "⏳ รอฝ่ายจัดการอนุมัติ", inline: true },
+              ],
+              url: "https://4am-guild.vercel.app/",
+              footer: { text: "4AM GUILD · Membership Review" },
+              timestamp: new Date().toISOString(),
+            }],
+            components: [{
+              type: 1,
+              components: [{
+                type: 2,
+                style: 5,
+                label: "เปิดเว็บไซต์เพื่ออนุมัติ",
+                url: "https://4am-guild.vercel.app/",
+              }],
+            }],
+            allowed_mentions: { parse: [] },
+          }),
+        },
+      );
+      if (!discordNotification.ok) {
+        const detail = await discordNotification.text();
+        console.error("Pending member Discord notification failed", discordNotification.status, detail);
+      }
+    } catch (notificationError) {
+      console.error("Pending member Discord notification request failed", notificationError);
+    }
+
     return jsonResponse(200, {
       success: true,
       status: "pending_review",
