@@ -165,32 +165,35 @@ async function publishWarLeaveCenterPanel(admin: any, botToken: string) {
 
   const gifUrl = "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/leave-war-4am.gif";
   const payload = {
-    // Explicitly clear any legacy URL left in the message content during PATCH.
+    // Clear any legacy GIF URL from message content; keep one embed with the GIF at its bottom.
     content: "",
-    // Discord renders embed images after text within the same embed. Keep the GIF
-    // in its own first embed so it appears above the main WAR LEAVE CENTER embed.
-    embeds: [
-      { image: { url: gifUrl }, color: 0xD92D45 },
-      {
-        title: "4AM GUILD · WAR LEAVE CENTER",
-        description: "ศูนย์แจ้งลาวอร์ของ 4AM GUILD\\n\\nกดปุ่มด้านล่างเพื่อเลือกกิจกรรมที่ต้องการลา ระบบจะบันทึกคำขอไว้ในฐานข้อมูลกลางและใช้ข้อมูลเดียวกับเว็บไซต์",
-        color: 0xD92D45,
-        fields: [
-          { name: "📌 วิธีใช้งาน", value: "1. กด **แจ้งลาวอร์**\\n2. เลือก GUILD WAR หรือ SCRIM ที่ต้องการ\\n3. ระบุเหตุผลแล้วส่งคำขอ", inline: false },
-          { name: "⏰ กำหนดเวลา", value: "GUILD WAR: วันเสาร์ของ Event นั้น เวลา 14:00 น.\\nSCRIM: ตามเวลาปิดรับสมัครของ Event", inline: false },
-          { name: "🔄 จัดการคำขอ", value: "การแจ้งลาผ่าน Discord และเว็บไซต์ใช้ข้อมูลชุดเดียวกัน\\nใช้คำสั่ง /warleave เพื่อดูเมนูส่วนตัวและประวัติคำแจ้ง", inline: false }
-        ],
-        footer: { text: "4AM GUILD · War Leave Center" }
-      }
-    ],
+    embeds: [{
+      title: "4AM · WAR LEAVE CENTER",
+      description: "ศูนย์กลางแจ้งลาวอร์ 4AM\\n\\nแจ้งลาผ่านปุ่มด้านล่างได้เลย ระบบจะบันทึกข้อมูลและเชื่อมโยงกับเว็บไซต์ 4AM โดยอัตโนมัติ",
+      color: 0xD92D45,
+      fields: [
+        {
+          name: "📌 วิธีแจ้งลา",
+          value: "1. เลือกปุ่ม **แจ้งลา** ที่คุณต้องการ\\n• **แจ้งลาวอร์** — แจ้งลาวอร์ Event ในสัปดาห์นั้นๆ\\n• **แจ้งล่วงหน้า** — แจ้งลาวอร์ Event ในอนาคต\\n• **แจ้งช่วงไม่สะดวก** — แจ้งลาวอร์แบบระบุช่วงเวลาที่ไม่สะดวก\\n2. เลือกประเภทวอร์ ระบุวันที่และเหตุผลให้ครบถ้วน\\n3. ตรวจสอบประวัติคำแจ้งของคุณได้ที่ **คำแจ้งของฉัน**",
+          inline: false
+        },
+        {
+          name: "⏰ กำหนดเวลาการแจ้งลา",
+          value: "• **GUILD WAR:** แจ้งลาได้ก่อนวันเสาร์ เวลา 14:00 น. ของ Event นั้น\\n• **SCRIM:** แจ้งลาได้ถึงช่วงเวลาปิดรับสมัครของกิจกรรม\\n• สามารถแจ้งลาล่วงหน้าได้ เช่น วอร์ของสัปดาห์หน้า\\n• สามารถแจ้งลาช่วงที่ไม่สะดวกได้ เช่น ลาสองอาทิตย์เพราะติดงาน",
+          inline: false
+        }
+      ],
+      footer: { text: "4AM GUILD · War Leave Center" },
+      image: { url: gifUrl }
+    }],
     components: [
       { type: 1, components: [
         { type: 2, style: 4, label: "แจ้งลาวอร์", custom_id: "warleave_submit", emoji: { name: "📝" } },
         { type: 2, style: 2, label: "แจ้งล่วงหน้า", custom_id: "warleave_future", emoji: { name: "📅" } }
       ]},
       { type: 1, components: [
-        { type: 2, style: 2, label: "แจ้งช่วงไม่สะดวก", custom_id: "warleave_availability", emoji: { name: "⏳" } },
-        { type: 2, style: 2, label: "คำแจ้งของฉัน", custom_id: "warleave_mine", emoji: { name: "📋" } }
+        { type: 2, style: 2, label: "แจ้งช่วงไม่สะดวก", custom_id: "warleave_availability", emoji: { name: "📆" } },
+        { type: 2, style: 2, label: "คำแจ้งของฉัน", custom_id: "warleave_mine", emoji: { name: "📂" } }
       ]}
     ],
     allowed_mentions: { parse: [] }
