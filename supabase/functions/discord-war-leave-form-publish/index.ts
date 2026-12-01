@@ -39,7 +39,7 @@ Deno.serve(async (request: Request) => {
     if (!/^\d{17,20}$/.test(channelId)) return json({ success: false, message: "ไม่พบ Channel ID ที่ถูกต้องสำหรับโพสต์แบบฟอร์มแจ้งลา" }, 503);
     // Exact Discord Role IDs supplied by the guild owner (24 Nov 2026).
     // Keep role mentions restricted to these two IDs only.
-    const roleIds = ["1482073441501970513", "1571418707664568393"];
+    const roleIds = ["1482073441501970513", "1571418707664568393", "1486243901684846722"];
     if (roleIds.some((id) => !/^\d{17,20}$/.test(id))) return json({ success: false, message: "Discord Role ID configuration is invalid" }, 500);
     const dateLabel = event.event_date ? String(event.event_date).split("-").reverse().join("/") : "-";
     let timeLabel = String(event.start_time || "").slice(0,5);
