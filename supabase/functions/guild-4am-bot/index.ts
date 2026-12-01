@@ -432,6 +432,100 @@ Deno.serve(async (request: Request) => {
     return respond({ type: 4, data: { content: "ไม่พบ Discord User ID", flags: 64 } });
   }
 
+  if (interaction.type === 3) {
+    const reviewCustomId = String(interaction.data?.custom_id || "");
+    const reviewMatch = reviewCustomId.match(/^member_review_(approve|reject):([0-9a-f-]{36})$/i);
+    if (reviewMatch) {
+      const decision = reviewMatch[1].toLowerCase();
+      const targetUserId = reviewMatch[2];
+      const linkedAccount = await supabase.from("discord_accounts")
+        .select("user_id,verified,guild_member_verified")
+        .eq("discord_user_id", discordUserId).maybeSingle();
+      if (linkedAccount.error || !linkedAccount.data
+        || linkedAccount.data.verified !== true || linkedAccount.data.guild_member_verified !== true) {
+        return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD ที่ยืนยันแล้วก่อน", flags: 64 } });
+      }
+      const reviewerQ = await supabase.from("guild_members")
+        .select("user_id,role,active,membership_status")
+        .eq("user_id", linkedAccount.data.user_id).maybeSingle();
+      const reviewer = reviewerQ.data;
+      const isManagement = reviewer && reviewer.active === true && reviewer.membership_status === "active"
+        && (["admin", "leader", "developer", "management"].includes(String(reviewer.role || "").toLowerCase())
+          || reviewer.user_id === "378b09df-16a0-4d01-8908-2604c2c210a9");
+      if (!isManagement) {
+        return respond({ type: 4, data: { content: "ปุ่มนี้สงวนสิทธิ์เฉพาะทีมงาน 4AM ที่มีสิทธิ์ Management เท่านั้น", flags: 64 } });
+      }
+
+      const now = new Date().toISOString();
+      const reason = decision === "reject" ? "Registration rejected by Management via Discord" : null;
+      const updateQ = await supabase.from("guild_members").update({
+        membership_status: decision === "approve" ? "active" : "suspended",
+        active: decision === "approve",
+        reviewed_at: now,
+        reviewed_by: reviewer.user_id,
+        suspension_reason: reason,
+        updated_at: now,
+      }).eq("user_id", targetUserId).eq("membership_status", "pending_review")
+        .select("user_id,character_name,membership_status").maybeSingle();
+      if (updateQ.error) {
+        console.error("[MEMBER REVIEW] Discord approval update failed", updateQ.error);
+        return respond({ type: 4, data: { content: "บันทึกผลการตรวจสอบไม่สำเร็จ กรุณาลองใหม่", flags: 64 } });
+      }
+      if (!updateQ.data) {
+        const current = await supabase.from("guild_members").select("membership_status").eq("user_id", targetUserId).maybeSingle();
+        const alreadyReviewed = current.data?.membership_status !== "pending_review";
+        return respond({ type: 4, data: { content: alreadyReviewed
+          ? "คำขอนี้ได้รับการตรวจสอบไปแล้ว สถานะปัจจุบัน: " + String(current.data?.membership_status || "ไม่ทราบ")
+          : "ไม่พบคำขอสมาชิกที่รออนุมัติ", flags: 64 } });
+      }
+
+      const approved = decision === "approve";
+      const statusLabel = approved ? "✅ อนุมัติแล้ว" : "❌ ไม่อนุมัติ";
+      const embed = interaction.message?.embeds?.[0]
+        ? JSON.parse(JSON.stringify(interaction.message.embeds[0]))
+        : { title: "🆕 คำขอสมัครสมาชิก 4AM GUILD", fields: [] };
+      const fields = Array.isArray(embed.fields) ? embed.fields : [];
+      const statusField = fields.find((field: any) => field.name === "สถานะ");
+      if (statusField) statusField.value = statusLabel;
+      else fields.push({ name: "สถานะ", value: statusLabel, inline: true });
+      embed.fields = fields;
+      embed.color = approved ? 0x248046 : 0xD92D45;
+      embed.description = "คำขอสมัครสมาชิกนี้ได้รับการตรวจสอบแล้ว";
+      embed.footer = { text: "4AM GUILD · Membership Review · " + statusLabel };
+      const components = [{
+        type: 1,
+        components: [{
+          type: 2,
+          style: approved ? 3 : 4,
+          label: approved ? "อนุมัติแล้ว" : "ไม่อนุมัติแล้ว",
+          custom_id: "member_review_done:" + targetUserId,
+          disabled: true,
+        }],
+      }];
+      const channelId = String(interaction.channel_id || "");
+      const messageId = String(interaction.message?.id || "");
+      if (/^\d{17,20}$/.test(channelId) && /^\d{17,20}$/.test(messageId)) {
+        const registry = await supabase.from("discord_embed_messages").upsert({
+          event_key: "member_pending_review",
+          record_id: targetUserId,
+          message_type: "primary",
+          channel_id: channelId,
+          message_id: messageId,
+          source: "automation",
+          last_payload: { embeds: [embed], components },
+          linked_by: reviewer.user_id,
+          linked_at: now,
+          updated_at: now,
+        }, { onConflict: "event_key,record_id,message_type" });
+        if (registry.error) console.error("[MEMBER REVIEW] Could not sync Discord message registry", registry.error);
+      }
+      return respond({ type: 7, data: { embeds: [embed], components, allowed_mentions: { parse: [] } } });
+    }
+    if (reviewCustomId.startsWith("member_review_done:")) {
+      return respond({ type: 4, data: { content: "คำขอนี้ได้รับการตรวจสอบแล้ว", flags: 64 } });
+    }
+  }
+
   async function linkedMember() {
     const link = await supabase.from("discord_accounts").select("user_id,verified,guild_member_verified").eq("discord_user_id", discordUserId).maybeSingle();
     if (link.error || !link.data || link.data.verified !== true || link.data.guild_member_verified !== true) return null;
