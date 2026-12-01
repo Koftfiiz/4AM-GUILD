@@ -87,6 +87,71 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
+    if (action === "sync_review_status") {
+      const { data: canReview, error: permissionError } = await userClient.rpc("is_guild_admin");
+      if (permissionError || canReview !== true) {
+        return jsonResponse(403, { success: false, message: "ต้องเป็นทีมงาน 4AM ที่มีสิทธิ์ Management เท่านั้น" });
+      }
+      const targetUserId = String(body.target_user_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(targetUserId)) {
+        return jsonResponse(400, { success: false, message: "ไม่พบสมาชิกที่ต้องการซิงก์สถานะ" });
+      }
+      const [memberQ, registryQ] = await Promise.all([
+        admin.from("guild_members").select("character_name,membership_status,reviewed_at").eq("user_id", targetUserId).maybeSingle(),
+        admin.from("discord_embed_messages").select("channel_id,message_id,last_payload").eq("event_key", "member_pending_review").eq("record_id", targetUserId).eq("message_type", "primary").maybeSingle()
+      ]);
+      if (memberQ.error || !memberQ.data) return jsonResponse(404, { success: false, message: "ไม่พบข้อมูลสมาชิกที่ต้องการซิงก์" });
+      if (memberQ.data.membership_status === "pending_review") {
+        return jsonResponse(409, { success: false, message: "สมาชิกยังอยู่ระหว่างรออนุมัติ" });
+      }
+      if (registryQ.error || !registryQ.data?.channel_id || !registryQ.data?.message_id) {
+        return jsonResponse(200, { success: true, skipped: true, message: "ไม่พบข้อความแจ้งเตือน Discord เดิม" });
+      }
+      const payload = registryQ.data.last_payload && typeof registryQ.data.last_payload === "object"
+        ? JSON.parse(JSON.stringify(registryQ.data.last_payload))
+        : {};
+      const embeds = Array.isArray(payload.embeds) ? payload.embeds : [];
+      const embed = embeds[0] || { title: "🆕 คำขอสมัครสมาชิก 4AM GUILD", fields: [] };
+      const statusLabel = memberQ.data.membership_status === "active" ? "✅ อนุมัติแล้ว" : "❌ ไม่อนุมัติ";
+      const fields = Array.isArray(embed.fields) ? embed.fields : [];
+      const statusField = fields.find((field: any) => field.name === "สถานะ");
+      if (statusField) statusField.value = statusLabel;
+      else fields.push({ name: "สถานะ", value: statusLabel, inline: true });
+      embed.fields = fields;
+      embed.color = memberQ.data.membership_status === "active" ? 0x248046 : 0xD92D45;
+      embed.description = "คำขอสมัครสมาชิกนี้ได้รับการตรวจสอบแล้ว";
+      embed.footer = { text: "4AM GUILD · Membership Review · " + statusLabel };
+      const components = [{
+        type: 1,
+        components: [{
+          type: 2,
+          style: memberQ.data.membership_status === "active" ? 3 : 4,
+          label: memberQ.data.membership_status === "active" ? "อนุมัติแล้ว" : "ไม่อนุมัติแล้ว",
+          custom_id: "member_review_done:" + targetUserId,
+          disabled: true
+        }]
+      }];
+      const discordResponse = await fetch(
+        "https://discord.com/api/v10/channels/" + registryQ.data.channel_id + "/messages/" + registryQ.data.message_id,
+        {
+          method: "PATCH",
+          headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" },
+          body: JSON.stringify({ embeds: [embed], components, allowed_mentions: { parse: [] } })
+        }
+      );
+      if (!discordResponse.ok) {
+        const detail = (await discordResponse.text()).slice(0, 400);
+        console.error("Could not sync reviewed member notification to Discord", discordResponse.status, detail);
+        return jsonResponse(502, { success: false, message: "อัปเดตสถานะบนเว็บแล้ว แต่ซิงก์ข้อความ Discord ไม่สำเร็จ" });
+      }
+      const updatedMessage = await discordResponse.json();
+      await admin.from("discord_embed_messages").update({
+        last_payload: updatedMessage,
+        updated_at: new Date().toISOString()
+      }).eq("event_key", "member_pending_review").eq("record_id", targetUserId).eq("message_type", "primary");
+      return jsonResponse(200, { success: true, status: memberQ.data.membership_status });
+    }
+
     if (action === "sync_membership") {
       const { data: memberRow, error: memberReadError } = await admin
         .from("guild_members")
@@ -290,6 +355,33 @@ Deno.serve(async (req: Request) => {
     // Notification failure must never roll back or block the successful registration.
     const reviewChannelId = "1577255851847323670";
     try {
+      const notificationPayload = {
+        embeds: [{
+          title: "🆕 มีสมาชิกใหม่รออนุมัติ",
+          description: "มีคำขอสมัครสมาชิก 4AM GUILD ใหม่ กรุณาตรวจสอบข้อมูลก่อนอนุมัติ",
+          color: 0xD92D45,
+          fields: [
+            { name: "ชื่อตัวละคร", value: characterName, inline: true },
+            { name: "Class", value: gameClass, inline: true },
+            { name: "ชื่อเล่น", value: nickname, inline: true },
+            { name: "Discord", value: discordGlobalName || discordUsername || discordUserId, inline: true },
+            { name: "Game UID", value: gameUID, inline: true },
+            { name: "สถานะ", value: "⏳ รอฝ่ายจัดการอนุมัติ", inline: true },
+          ],
+          url: "https://4am-guild.vercel.app/",
+          footer: { text: "4AM GUILD · Membership Review" },
+          timestamp: new Date().toISOString(),
+        }],
+        components: [{
+          type: 1,
+          components: [
+            { type: 2, style: 3, label: "✓ อนุมัติ", custom_id: "member_review_approve:" + user.id },
+            { type: 2, style: 4, label: "✕ ไม่อนุมัติ", custom_id: "member_review_reject:" + user.id },
+            { type: 2, style: 5, label: "เปิดเว็บไซต์", url: "https://4am-guild.vercel.app/" },
+          ],
+        }],
+        allowed_mentions: { parse: [] },
+      };
       const discordNotification = await fetch(
         "https://discord.com/api/v10/channels/" + reviewChannelId + "/messages",
         {
@@ -298,39 +390,27 @@ Deno.serve(async (req: Request) => {
             Authorization: "Bot " + botToken,
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            embeds: [{
-              title: "🆕 มีสมาชิกใหม่รออนุมัติ",
-              description: "มีคำขอสมัครสมาชิก 4AM GUILD ใหม่ กรุณาตรวจสอบและอนุมัติในเว็บไซต์",
-              color: 0xD92D45,
-              fields: [
-                { name: "ชื่อตัวละคร", value: characterName, inline: true },
-                { name: "Class", value: gameClass, inline: true },
-                { name: "ชื่อเล่น", value: nickname, inline: true },
-                { name: "Discord", value: discordGlobalName || discordUsername || discordUserId, inline: true },
-                { name: "Game UID", value: gameUID, inline: true },
-                { name: "สถานะ", value: "⏳ รอฝ่ายจัดการอนุมัติ", inline: true },
-              ],
-              url: "https://4am-guild.vercel.app/",
-              footer: { text: "4AM GUILD · Membership Review" },
-              timestamp: new Date().toISOString(),
-            }],
-            components: [{
-              type: 1,
-              components: [{
-                type: 2,
-                style: 5,
-                label: "เปิดเว็บไซต์เพื่ออนุมัติ",
-                url: "https://4am-guild.vercel.app/",
-              }],
-            }],
-            allowed_mentions: { parse: [] },
-          }),
+          body: JSON.stringify(notificationPayload),
         },
       );
       if (!discordNotification.ok) {
         const detail = await discordNotification.text();
         console.error("Pending member Discord notification failed", discordNotification.status, detail);
+      } else {
+        const sentMessage = await discordNotification.json();
+        const { error: registryError } = await admin.from("discord_embed_messages").upsert({
+          event_key: "member_pending_review",
+          record_id: user.id,
+          message_type: "primary",
+          channel_id: reviewChannelId,
+          message_id: String(sentMessage.id),
+          source: "automation",
+          last_payload: sentMessage,
+          linked_by: null,
+          linked_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        }, { onConflict: "event_key,record_id,message_type" });
+        if (registryError) console.error("Pending member Discord message registry failed", registryError);
       }
     } catch (notificationError) {
       console.error("Pending member Discord notification request failed", notificationError);
