@@ -888,7 +888,7 @@ Deno.serve(async (request: Request) => {
     const inputs = (interaction.data.components || []).flatMap((row: any) => row.components || []);
     const dateInput = String(inputs.find((x: any) => x.custom_id === "event_date")?.value || "").trim();
     const reason = String(inputs.find((x: any) => x.custom_id === "reason")?.value || "").trim();
-    const dateMatch = dateInput.match(/^(\\d{2})-(\\d{2})-(\\d{4})$/);
+    const dateMatch = dateInput.match(/^(\d{2})-(\d{2})-(\d{4})$/);
     if (!dateMatch || !reason) return respond({ type: 4, data: { content: "กรุณาระบุวันที่รูปแบบ DD-MM-YYYY และเหตุผลให้ครบ", flags: 64 } });
     const [, dayText, monthText, yearText] = dateMatch;
     const day = Number(dayText), month = Number(monthText), year = Number(yearText);
@@ -902,7 +902,7 @@ Deno.serve(async (request: Request) => {
     const eventDate = yearText + "-" + monthText + "-" + dayText;
     const saved = await supabase.rpc("submit_future_war_leave_from_discord", { p_event_date: eventDate, p_registration_type: registrationType, p_discord_user_id: discordUserId, p_reason: reason });
     if (saved.error) return respond({ type: 4, data: { content: "บันทึกแจ้งลาล่วงหน้าไม่สำเร็จ: " + saved.error.message, flags: 64 } });
-    return respond({ type: 4, data: { content: "บันทึกแจ้งลาล่วงหน้าเรียบร้อยแล้ว\\nประเภท: **" + (registrationType === "practice" ? "SCRIM" : "GUILD WAR") + "**\\nวันที่: **" + dateInput + "**\\nระบบจะจับคู่กับ Event อัตโนมัติเมื่อมีการสร้างกิจกรรมตรงกัน", flags: 64 } });
+    return respond({ type: 4, data: { content: "บันทึกแจ้งลาล่วงหน้าเรียบร้อยแล้ว\nประเภท: **" + (registrationType === "practice" ? "SCRIM" : "GUILD WAR") + "**\nวันที่: **" + dateInput + "**\nระบบจะจับคู่กับ Event อัตโนมัติเมื่อมีการสร้างกิจกรรมตรงกัน", flags: 64 } });
   }
 
   if (interaction.type === 5 && String(interaction.data?.custom_id || "") === "warleave_availability_modal") {
