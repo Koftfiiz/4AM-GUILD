@@ -76,17 +76,17 @@ async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: bool
   if (!appResponse.ok) throw new Error("Could not resolve Discord application (" + appResponse.status + "): " + (await appResponse.text()).slice(0, 300));
   const application = await appResponse.json();
   let applicationId = String(application.id || "");
-  if (!/^\\d{17,20}$/.test(applicationId)) {
+  if (!/^\d{17,20}$/.test(applicationId)) {
     // Discord bot tokens encode the bot/application snowflake in their first segment.
     try {
       const tokenPrefix = botToken.split(".")[0];
       const decodedId = atob(tokenPrefix.replace(/-/g, "+").replace(/_/g, "/"));
-      if (/^\\d{17,20}$/.test(decodedId)) applicationId = decodedId;
+      if (/^\d{17,20}$/.test(decodedId)) applicationId = decodedId;
     } catch {
       // Keep the API response as the primary source; the token prefix is a fallback only.
     }
   }
-  if (!/^\\d{17,20}$/.test(applicationId)) {
+  if (!/^\d{17,20}$/.test(applicationId)) {
     console.error("[DISCORD COMMAND REGISTRATION] Application ID unavailable; API response keys:", Object.keys(application || {}));
     throw new Error("Discord application ID is unavailable");
   }
@@ -988,7 +988,7 @@ Deno.serve(async (request: Request) => {
     try {
       const data = await getRoster(eventId);
       const channelId = String(data.event.discord_checkin_channel_id || "");
-      if (!/^\\d{17,20}$/.test(channelId)) return respond({ type: 4, data: { content: "กิจกรรมนี้ยังไม่ได้กำหนด Discord Check-in Channel ID บนเว็บไซต์ กรุณาเปิดกิจกรรมในหน้า จัดตี้วอร์ แล้วบันทึก Channel ID ก่อน", flags: 64 } });
+      if (!/^\d{17,20}$/.test(channelId)) return respond({ type: 4, data: { content: "กิจกรรมนี้ยังไม่ได้กำหนด Discord Check-in Channel ID บนเว็บไซต์ กรุณาเปิดกิจกรรมในหน้า จัดตี้วอร์ แล้วบันทึก Channel ID ก่อน", flags: 64 } });
       const botToken = Deno.env.get("DISCORD_BOT_TOKEN") || "";
       if (!botToken) return respond({ type: 4, data: { content: "ไม่พบ DISCORD_BOT_TOKEN ในระบบบอท", flags: 64 } });
       const existingMessageId = String(data.event.discord_checkin_message_id || "");
