@@ -189,9 +189,7 @@ async function publishWarLeaveCenterPanel(admin: any, botToken: string) {
     components: [
       { type: 1, components: [
         { type: 2, style: 4, label: "แจ้งลาวอร์", custom_id: "warleave_submit", emoji: { name: "📝" } },
-        { type: 2, style: 2, label: "แจ้งล่วงหน้า", custom_id: "warleave_future", emoji: { name: "📅" } }
-      ]},
-      { type: 1, components: [
+        { type: 2, style: 2, label: "แจ้งล่วงหน้า", custom_id: "warleave_future", emoji: { name: "📅" } },
         { type: 2, style: 2, label: "แจ้งช่วงไม่สะดวก", custom_id: "warleave_availability", emoji: { name: "📆" } },
         { type: 2, style: 2, label: "คำแจ้งของฉัน", custom_id: "warleave_mine", emoji: { name: "📂" } }
       ]}
