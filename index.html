@@ -742,6 +742,38 @@
       <div class="war-leave-form-actions"><button id="war-leave-submit" class="btn btn-primary" type="submit">ยืนยันแจ้งลาวอร์</button></div>
     </form>
   </section>
+  <section class="panel war-leave-submit-panel">
+    <div class="panel-heading"><div><span class="panel-kicker">FUTURE LEAVE · 14 DAYS</span><h3>แจ้งลาล่วงหน้า</h3></div></div>
+    <p class="muted">แจ้งได้ล่วงหน้าไม่เกิน 14 วัน แม้ยังไม่มี Event ระบบจะจับคู่คำแจ้งลาให้อัตโนมัติเมื่อมีการสร้าง Event ในวันและประเภทเดียวกัน</p>
+    <form id="war-future-leave-form" class="war-leave-form">
+      <div class="form-group"><label for="war-future-leave-type">ประเภทกิจกรรม</label><select id="war-future-leave-type" required><option value="official">GUILD WAR</option><option value="practice">SCRIM</option></select></div>
+      <div class="form-group"><label for="war-future-leave-date">วันที่ต้องการลา</label><input id="war-future-leave-date" type="date" required></div>
+      <div class="form-group"><label for="war-future-leave-reason">เหตุผลการแจ้งลา</label><textarea id="war-future-leave-reason" rows="3" maxlength="1000" required placeholder="ระบุเหตุผลที่ไม่สามารถเข้าร่วมได้"></textarea></div>
+      <div id="war-future-leave-message" class="message hidden" role="status"></div>
+      <button id="war-future-leave-submit" class="btn btn-primary" type="submit">บันทึกคำแจ้งล่วงหน้า</button>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><div><span class="panel-kicker">MY FUTURE LEAVE</span><h3>คำแจ้งล่วงหน้าของฉัน</h3></div></div>
+    <div id="war-future-my-list"><p class="muted">กำลังโหลด...</p></div>
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><div><span class="panel-kicker">AVAILABILITY NOTICE</span><h3>แจ้งช่วงวันที่ไม่สะดวก</h3></div></div>
+    <p class="muted">ใช้แจ้งให้ฝ่ายจัดการทราบว่าช่วงใดอาจไม่สะดวก ระบบจะแสดงคำเตือนใน Event ที่ทับซ้อนเท่านั้น และจะไม่สร้างคำแจ้งลาให้อัตโนมัติ</p>
+    <form id="war-availability-form" class="war-leave-form">
+      <div class="war-leave-date-grid">
+        <div class="form-group"><label for="war-availability-start">วันที่เริ่มต้น</label><input id="war-availability-start" type="date" required></div>
+        <div class="form-group"><label for="war-availability-end">วันที่สิ้นสุด</label><input id="war-availability-end" type="date" required></div>
+      </div>
+      <div class="form-group"><label for="war-availability-reason">รายละเอียด / เหตุผล</label><textarea id="war-availability-reason" rows="3" maxlength="1000" required placeholder="เช่น ช่วงนี้งานเยอะ ต้องเคลียร์งานก่อนสิ้นปี"></textarea></div>
+      <div id="war-availability-message" class="message hidden" role="status"></div>
+      <button id="war-availability-submit" class="btn btn-primary" type="submit">บันทึกช่วงวันที่ไม่สะดวก</button>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><div><span class="panel-kicker">MY AVAILABILITY</span><h3>ช่วงวันที่ไม่สะดวกของฉัน</h3></div></div>
+    <div id="war-availability-my-list"><p class="muted">กำลังโหลด...</p></div>
+  </section>
   <section class="panel">
     <div class="panel-heading"><div><span class="panel-kicker">MY LEAVE HISTORY</span><h3>ประวัติการแจ้งลาของฉัน</h3></div><button id="war-leave-refresh" class="btn btn-outline btn-sm" type="button">รีเฟรช</button></div>
     <div id="war-leave-my-list"><p class="muted">กำลังโหลด...</p></div>
@@ -749,6 +781,10 @@
   <section id="war-leave-management" class="panel hidden">
     <div class="panel-heading"><div><span class="panel-kicker">MANAGEMENT REVIEW</span><h3>ตรวจสอบคำแจ้งลาของสมาชิก</h3></div></div>
     <div id="war-leave-management-list"><p class="muted">กำลังโหลด...</p></div>
+    <div class="panel-heading"><div><span class="panel-kicker">FUTURE LEAVE REQUESTS</span><h3>คำแจ้งล่วงหน้าที่ยังรอ / จับคู่แล้ว</h3></div></div>
+    <div id="war-future-management-list"></div>
+    <div class="panel-heading"><div><span class="panel-kicker">AVAILABILITY WARNINGS</span><h3>ช่วงวันที่สมาชิกไม่สะดวก</h3></div></div>
+    <div id="war-availability-management-list"></div>
   </section>
 </section>
 <section id="page-war-stats" class="war-center-panel hidden"><div class="page-intro"><span class="section-kicker">WAR PERFORMANCE</span><h1>ผลการแข่งขัน</h1><p>แยกบันทึกผล สถิติ และประวัติซ้อมวอร์กับวอร์จริงอย่างชัดเจน</p></div>
