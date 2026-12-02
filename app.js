@@ -166,6 +166,7 @@ const PAGE_TITLES = {
   "developer-tools": "Developer Tools",
   "system-management": "System Management",
   "discord-integration": "Discord Integration Settings",
+  "personal-announcement": "ระบบประกาศส่วนตัว",
   appearance: "Appearance"
 };
 
@@ -9659,6 +9660,7 @@ const GUILD_URL_ROUTES = Object.freeze({
   "/feedback": { page: "feedback" },
   "/system-management": { page: "system-management" },
   "/discord-integration": { page: "discord-integration" },
+  "/personal-announcement": { page: "personal-announcement" },
   "/developer-tools": { page: "developer-tools" },
   "/appearance": { page: "appearance" },
   "/settings": { page: "settings" }
@@ -9686,6 +9688,7 @@ const GUILD_MAIN_ROUTE_PATHS = Object.freeze({
   feedback: "/feedback",
   "system-management": "/system-management",
   "discord-integration": "/discord-integration",
+  "personal-announcement": "/personal-announcement",
   "developer-tools": "/developer-tools",
   appearance: "/appearance",
   settings: "/settings"
