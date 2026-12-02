@@ -10070,3 +10070,31 @@ body.activity-lightbox-open{overflow:hidden}
   .war-leave-management-filters{grid-template-columns:1fr}
   .war-leave-management-filters label:first-child{grid-column:auto}
 }
+
+
+/* POST-WAR REPORT · bulk attendance workflow */
+#page-war-attendance-stats .war-report-bulk-toolbar{display:flex;align-items:flex-end;gap:9px;flex-wrap:wrap;margin:12px 0 9px;padding:12px;border:1px solid rgba(232,51,63,.24);border-radius:10px;background:rgba(35,12,17,.42)}
+#page-war-attendance-stats .war-report-bulk-toolbar>div{display:flex;flex-direction:column;gap:5px;min-width:190px;flex:1}
+#page-war-attendance-stats .war-report-bulk-toolbar label{color:#d7c6ca}
+#page-war-attendance-stats .war-report-bulk-toolbar select{min-height:40px;padding:7px 10px;border:1px solid rgba(232,51,63,.32);border-radius:8px;background:#100d0e;color:#fff}
+#page-war-attendance-stats .war-report-selection-hint{margin:0 0 14px;color:#bcaeb1;line-height:1.6}
+#page-war-attendance-stats .war-report-raid-group{margin-top:14px}
+#page-war-attendance-stats .war-report-raid-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border:1px solid rgba(232,51,63,.24);border-radius:8px;background:rgba(179,32,46,.12);color:#fff}
+#page-war-attendance-stats .war-report-raid-heading label,#page-war-attendance-stats .war-report-party-heading label{display:flex;align-items:center;gap:8px;cursor:pointer}
+#page-war-attendance-stats .war-report-raid-heading input,#page-war-attendance-stats .war-report-party-heading input,#page-war-attendance-stats .war-report-member-check input{width:17px;height:17px;accent-color:#e04455;cursor:pointer}
+#page-war-attendance-stats .war-report-raid-heading>span,#page-war-attendance-stats .war-report-party-heading>span{color:#bcaeb1}
+#page-war-attendance-stats .war-report-party-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+#page-war-attendance-stats .war-report-party-card{min-width:0;padding:11px;border:1px solid rgba(232,51,63,.2);border-radius:9px;background:#100d0e}
+#page-war-attendance-stats .war-report-party-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:9px;border-bottom:1px solid rgba(255,255,255,.08);color:#fff}
+#page-war-attendance-stats .war-report-member-list{display:flex;flex-direction:column;gap:7px;padding-top:8px}
+#page-war-attendance-stats .war-report-member-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.055)}
+#page-war-attendance-stats .war-report-member-row:last-child{border-bottom:0}
+#page-war-attendance-stats .war-report-member-check{display:flex;align-items:center;gap:8px;min-width:0;cursor:pointer}
+#page-war-attendance-stats .war-report-member-check span{display:flex;flex-direction:column;min-width:0}
+#page-war-attendance-stats .war-report-member-check strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+#page-war-attendance-stats .war-report-member-check small{color:#aaa}
+#page-war-attendance-stats .war-report-member-row select{min-width:132px;min-height:38px;padding:6px 8px;border:1px solid rgba(232,51,63,.3);border-radius:7px;background:#090809;color:#fff}
+#page-war-attendance-stats .war-report-bulk-toolbar button{min-height:40px}
+#page-war-attendance-stats .war-report-raid-heading input:disabled,#page-war-attendance-stats .war-report-party-heading input:disabled,#page-war-attendance-stats .war-report-member-check input:disabled{cursor:not-allowed;opacity:.5}
+@media(max-width:900px){#page-war-attendance-stats .war-report-party-grid{grid-template-columns:1fr}}
+@media(max-width:560px){#page-war-attendance-stats .war-report-bulk-toolbar{align-items:stretch;flex-direction:column}#page-war-attendance-stats .war-report-bulk-toolbar>div{min-width:0}#page-war-attendance-stats .war-report-bulk-toolbar button{width:100%}#page-war-attendance-stats .war-report-member-row{grid-template-columns:minmax(0,1fr)}#page-war-attendance-stats .war-report-member-row select{width:100%}}
