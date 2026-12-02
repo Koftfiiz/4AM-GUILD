@@ -6329,7 +6329,7 @@ async function loadWarAttendanceEditor(){
     const raids=[...new Set(partyGroups.map(p=>p.raid))].sort();
     const groupsMarkup=raids.map(raid=>{
       const raidParties=partyGroups.filter(p=>p.raid===raid).sort((a,b)=>Number(a.party_number)-Number(b.party_number));
-      return '<section class="war-report-raid-group"><div class="war-report-raid-heading"><strong>Raid '+escapeHTML(raid)+'</strong><span>'+raidParties.reduce((n,p)=>n+p.members.length,0)+' คน</span></div><div class="war-report-party-grid">'+raidParties.map(p=>{
+      return '<section class="war-report-raid-group"><div class="war-report-raid-heading"><label><input type="checkbox" data-report-select-raid="'+round+'" data-raid="'+escapeHTML(raid)+'" '+(locked?'disabled':'')+'> <strong>Raid '+escapeHTML(raid)+'</strong></label><span>'+raidParties.reduce((n,p)=>n+p.members.length,0)+' คน</span></div><div class="war-report-party-grid">'+raidParties.map(p=>{
         const partyLabel=escapeHTML(p.party_name||('Party '+p.raid+p.party_number));
         return '<article class="war-report-party-card"><div class="war-report-party-heading"><label><input type="checkbox" data-report-select-group="'+round+'" data-party-id="'+escapeHTML(p.id)+'" '+(locked?'disabled':'')+'> <strong>'+partyLabel+'</strong></label><span>'+p.members.length+' คน</span></div><div class="war-report-member-list">'+p.members.map(m=>{
           const record=recordMap.get(round+":"+m.user_id);
@@ -6346,6 +6346,17 @@ async function loadWarAttendanceEditor(){
   box.innerHTML='<div class="war-attendance-report-status"><span>สถานะรายงาน</span><strong class="'+(locked?"is-finalized":"is-draft")+'">'+(locked?"FINALIZED":"DRAFT / ยังไม่ปิดรายงาน")+'</strong><small>สถานะเริ่มต้นเป็น “เข้าร่วมวอร์” เฉพาะค่าแบบร่างบนหน้านี้ ต้องตรวจสอบและบันทึกก่อนปิดรายงาน</small></div>'+
     '<div class="war-attendance-round-grid">'+roundMarkup(1)+roundMarkup(2)+'</div>'+
     '<p class="war-attendance-save-hint">ตรวจสอบผู้ลากะทันหันและผู้ขาดวอร์ให้ครบทั้งสองรอบ · บันทึกแบบร่างได้หลายครั้ง · หลังปิดรายงาน การแก้ไขต้องดำเนินการโดยผู้มีสิทธิ์และมีประวัติ Audit</p>';
+  box.querySelectorAll("[data-report-select-raid]").forEach(input=>input.addEventListener("change",()=>{
+    const round=input.dataset.reportSelectRaid,raid=input.dataset.raid;
+    box.querySelectorAll('[data-report-select-member="'+round+'"][data-party-id]').forEach(member=>{
+      const party=parties.find(p=>p.id===member.dataset.partyId);
+      if(party?.raid===raid)member.checked=input.checked;
+    });
+    box.querySelectorAll('[data-report-select-group="'+round+'"][data-party-id]').forEach(group=>{
+      const party=parties.find(p=>p.id===group.dataset.partyId);
+      if(party?.raid===raid)group.checked=input.checked;
+    });
+  }));
   box.querySelectorAll("[data-report-select-group]").forEach(input=>input.addEventListener("change",()=>{
     box.querySelectorAll('[data-report-select-member="'+input.dataset.reportSelectGroup+'"][data-party-id="'+input.dataset.partyId+'"]').forEach(member=>{member.checked=input.checked;});
   }));
