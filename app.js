@@ -6310,7 +6310,7 @@ async function loadWarAttendanceEditor(){
   warAttendanceEditEventId=id;
   box.innerHTML='<p class="muted">กำลังโหลด Planned Roster และรายงานหลังวอร์...</p>';
   const [partyResult,recordResult,reportResult,memberResult]=await Promise.all([
-    supabaseClient.from("war_parties").select("id,raid,party_number,war_party_members(member_id,position)").eq("event_id",id).order("party_number",{ascending:true}),
+    supabaseClient.from("war_parties").select("id,raid,party_number,party_name,war_party_members(member_id,position)").eq("event_id",id).order("party_number",{ascending:true}),
     supabaseClient.from("war_attendance_round_records").select("*").eq("event_id",id),
     supabaseClient.from("war_attendance_reports").select("*").eq("event_id",id).maybeSingle(),
     supabaseClient.from("guild_members").select("user_id,character_name,nickname,game_class,active").eq("active",true).order("character_name")
@@ -6318,18 +6318,55 @@ async function loadWarAttendanceEditor(){
   const failure=partyResult.error||recordResult.error||reportResult.error||memberResult.error;
   if(failure){box.innerHTML='<div class="system-role-error">โหลดข้อมูลไม่สำเร็จ: '+escapeHTML(failure.message)+'<br>ตรวจสอบสิทธิ์ RLS และโครงสร้างตารางที่ติดตั้ง</div>';if(save)save.disabled=true;if(finalize)finalize.disabled=true;return;}
   const parties=partyResult.data||[],members=memberResult.data||[],memberMap=new Map(members.map(m=>[m.user_id,m]));
-  const planned=[...new Set(parties.flatMap(p=>(p.war_party_members||[]).map(x=>x.member_id)))].map(id=>memberMap.get(id)).filter(Boolean).sort((a,b)=>getMemberName(a).localeCompare(getMemberName(b),"th"));
+  const plannedIds=[...new Set(parties.flatMap(p=>(p.war_party_members||[]).map(x=>x.member_id)))];
+  const planned=plannedIds.map(memberId=>memberMap.get(memberId)).filter(Boolean).sort((a,b)=>getMemberName(a).localeCompare(getMemberName(b),"th"));
+  const plannedSet=new Set(planned.map(m=>m.user_id));
   const recordMap=new Map((recordResult.data||[]).map(r=>[r.round_number+":"+r.member_id,r]));
-  const report=reportResult.data;
+  const report=reportResult.data,locked=report?.report_status==="finalized";
   const statusOptions=[["attended","เข้าร่วมวอร์"],["emergency_leave","ลากะทันหัน"],["absent","ขาดวอร์"]];
-  const roundMarkup=round=>'<section class="war-attendance-round-panel"><div class="war-attendance-round-heading"><div><span class="panel-kicker">WAR ROUND 0'+round+'</span><h3>Round 0'+round+'</h3></div><span class="war-attendance-round-count">'+planned.length+' คนใน Planned Roster</span></div>'+
-    (planned.length?'<div class="war-record-table-wrap"><table class="war-record-table war-attendance-member-table"><thead><tr><th>สมาชิก / Planned Roster</th><th>สถานะจริง</th></tr></thead><tbody>'+planned.map(m=>{const r=recordMap.get(round+":"+m.user_id),v=r?.attendance_status||"";return '<tr><td><strong>'+escapeHTML(getMemberName(m))+'</strong><small class="war-attendance-class">'+escapeHTML(m.game_class||"ไม่ระบุอาชีพ")+'</small></td><td><select data-attendance-round="'+round+'" data-attendance-member="'+escapeHTML(m.user_id)+'"><option value="">รอระบุสถานะ</option>'+statusOptions.map(([value,label])=>'<option value="'+value+'" '+(v===value?"selected":"")+'>'+label+'</option>').join("")+'</select></td></tr>';}).join("")+'</tbody></table></div>':'<div class="empty-state"><h3>ยังไม่มีสมาชิกใน Planned Roster</h3><p>กรุณาจัดตี้และ Publish รายชื่อก่อน</p></div>')+'</section>';
-  box.innerHTML='<div class="war-attendance-report-status"><span>สถานะรายงาน</span><strong class="'+(report?.report_status==="finalized"?"is-finalized":"is-draft")+'">'+(report?.report_status==="finalized"?"FINALIZED":"DRAFT / ยังไม่ปิดรายงาน")+'</strong><small>Planned Roster จะไม่ถูกเขียนทับจากผลการเข้าร่วมจริง</small></div>'+
+  const roundMarkup=round=>{
+    const partyGroups=parties.map(p=>({...p,members:(p.war_party_members||[]).map(x=>memberMap.get(x.member_id)).filter(m=>m&&plannedSet.has(m.user_id))})).filter(p=>p.members.length);
+    const raids=[...new Set(partyGroups.map(p=>p.raid))].sort();
+    const groupsMarkup=raids.map(raid=>{
+      const raidParties=partyGroups.filter(p=>p.raid===raid).sort((a,b)=>Number(a.party_number)-Number(b.party_number));
+      return '<section class="war-report-raid-group"><div class="war-report-raid-heading"><strong>Raid '+escapeHTML(raid)+'</strong><span>'+raidParties.reduce((n,p)=>n+p.members.length,0)+' คน</span></div><div class="war-report-party-grid">'+raidParties.map(p=>{
+        const partyLabel=escapeHTML(p.party_name||('Party '+p.raid+p.party_number));
+        return '<article class="war-report-party-card"><div class="war-report-party-heading"><label><input type="checkbox" data-report-select-group="'+round+'" data-party-id="'+escapeHTML(p.id)+'" '+(locked?'disabled':'')+'> <strong>'+partyLabel+'</strong></label><span>'+p.members.length+' คน</span></div><div class="war-report-member-list">'+p.members.map(m=>{
+          const record=recordMap.get(round+":"+m.user_id);
+          const value=record?.attendance_status||"attended";
+          return '<div class="war-report-member-row"><label class="war-report-member-check"><input type="checkbox" data-report-select-member="'+round+'" data-party-id="'+escapeHTML(p.id)+'" data-member-id="'+escapeHTML(m.user_id)+'" '+(locked?'disabled':'')+'><span><strong>'+escapeHTML(getMemberName(m))+'</strong><small>'+escapeHTML(m.game_class||"ไม่ระบุอาชีพ")+'</small></span></label><select aria-label="สถานะ '+escapeHTML(getMemberName(m))+'" data-attendance-round="'+round+'" data-attendance-member="'+escapeHTML(m.user_id)+'" '+(locked?'disabled':'')+'>'+statusOptions.map(([v,label])=>'<option value="'+v+'" '+(value===v?"selected":"")+'>'+label+'</option>').join("")+'</select></div>';
+        }).join("")+'</div></article>';
+      }).join("")+'</div></section>';
+    }).join("");
+    return '<section class="war-attendance-round-panel"><div class="war-attendance-round-heading"><div><span class="panel-kicker">WAR ROUND 0'+round+'</span><h3>Round 0'+round+'</h3></div><span class="war-attendance-round-count">'+planned.length+' คนใน Planned Roster</span></div>'+
+      '<div class="war-report-bulk-toolbar"><div><label for="war-report-bulk-status-'+round+'">กำหนดสถานะให้สมาชิกที่เลือก</label><select id="war-report-bulk-status-'+round+'" data-report-bulk-status="'+round+'" '+(locked?'disabled':'')+'>'+statusOptions.map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join("")+'</select></div><button type="button" class="btn btn-outline btn-sm" data-report-apply-selected="'+round+'" '+(locked?'disabled':'')+'>ใช้กับที่เลือก</button><button type="button" class="btn btn-outline btn-sm" data-report-all-attended="'+round+'" '+(locked?'disabled':'')+'>ตั้งทุกคนเป็นเข้าร่วม</button></div>'+
+      '<div class="war-report-selection-hint">เลือกสมาชิกเป็นรายคนหรือเลือกทั้ง Party แล้วเปลี่ยนสถานะพร้อมกันได้ · ค่าเริ่มต้นของรายการใหม่คือ “เข้าร่วมวอร์” เพื่อให้แก้เฉพาะข้อยกเว้น</div>'+
+      (groupsMarkup||'<div class="empty-state"><h3>ยังไม่มีสมาชิกใน Planned Roster</h3><p>กรุณาจัดตี้และ Publish รายชื่อก่อน</p></div>')+'</section>';
+  };
+  box.innerHTML='<div class="war-attendance-report-status"><span>สถานะรายงาน</span><strong class="'+(locked?"is-finalized":"is-draft")+'">'+(locked?"FINALIZED":"DRAFT / ยังไม่ปิดรายงาน")+'</strong><small>สถานะเริ่มต้นเป็น “เข้าร่วมวอร์” เฉพาะค่าแบบร่างบนหน้านี้ ต้องตรวจสอบและบันทึกก่อนปิดรายงาน</small></div>'+
     '<div class="war-attendance-round-grid">'+roundMarkup(1)+roundMarkup(2)+'</div>'+
-    '<p class="war-attendance-save-hint">บันทึกแบบร่างได้หลายครั้ง · ต้องระบุสถานะให้ครบทั้งสองรอบก่อนปิดรายงาน · หลังปิดรายงาน การแก้ไขต้องดำเนินการโดยผู้มีสิทธิ์และมีประวัติ Audit</p>';
-  const locked=report?.report_status==="finalized";
-  if(save){save.disabled=!planned.length||locked;save.textContent=locked?"รายงานปิดแล้ว":"บันทึกแบบร่าง";}
-  if(finalize){finalize.disabled=!planned.length||locked;finalize.textContent=locked?"ปิดรายงานแล้ว":"ยืนยันปิดรายงานทั้ง 2 รอบ";}
+    '<p class="war-attendance-save-hint">ตรวจสอบผู้ลากะทันหันและผู้ขาดวอร์ให้ครบทั้งสองรอบ · บันทึกแบบร่างได้หลายครั้ง · หลังปิดรายงาน การแก้ไขต้องดำเนินการโดยผู้มีสิทธิ์และมีประวัติ Audit</p>';
+  box.querySelectorAll("[data-report-select-group]").forEach(input=>input.addEventListener("change",()=>{
+    box.querySelectorAll('[data-report-select-member="'+input.dataset.reportSelectGroup+'"][data-party-id="'+input.dataset.partyId+'"]').forEach(member=>{member.checked=input.checked;});
+  }));
+  box.querySelectorAll("[data-report-apply-selected]").forEach(button=>button.addEventListener("click",()=>{
+    const round=button.dataset.reportApplySelected;
+    const value=box.querySelector('[data-report-bulk-status="'+round+'"]')?.value;
+    const selected=Array.from(box.querySelectorAll('[data-report-select-member="'+round+'"]:checked'));
+    if(!selected.length){alert("กรุณาเลือกสมาชิกหรือ Party ที่ต้องการเปลี่ยนสถานะก่อน");return;}
+    selected.forEach(input=>{
+      const select=box.querySelector('[data-attendance-round="'+round+'"][data-attendance-member="'+input.dataset.memberId+'"]');
+      if(select)select.value=value;
+    });
+  }));
+  box.querySelectorAll("[data-report-all-attended]").forEach(button=>button.addEventListener("click",()=>{
+    const round=button.dataset.reportAllAttended;
+    if(!confirm("ตั้งสมาชิก Planned Roster ทั้ง Round 0"+round+" เป็น “เข้าร่วมวอร์” ใช่หรือไม่?"))return;
+    box.querySelectorAll('[data-attendance-round="'+round+'"][data-attendance-member]').forEach(select=>{select.value="attended";});
+  }));
+  const plannedCount=planned.length;
+  if(save){save.disabled=!plannedCount||locked;save.textContent=locked?"รายงานปิดแล้ว":"บันทึกแบบร่าง";}
+  if(finalize){finalize.disabled=!plannedCount||locked;finalize.textContent=locked?"ปิดรายงานแล้ว":"ยืนยันปิดรายงานทั้ง 2 รอบ";}
 }
 async function saveWarAttendanceStatistics(){
   if(!isManagement()||isRolePreviewActive()||!warAttendanceEditEventId)return;
