@@ -10047,7 +10047,7 @@ body.activity-lightbox-open{overflow:hidden}
 .war-leave-management-section-heading{display:flex;align-items:center;justify-content:space-between;margin:8px 0 12px}
 .war-leave-management-section-heading h4{margin:0;color:#fff;font-size:17px}
 .war-leave-management-section-heading p{margin:4px 0 0;color:#a99ca0;font-size:15px}
-.war-leave-kind{display:inline-flex;align-items:center;padding:2px 7px;border-radius:5px;font-size:13px;font-weight:850;font-style:normal}
+.war-leave-kind{display:inline-flex;align-items:center;padding:2px 7px;border-radius:5px;font-size:14px;font-weight:850;font-style:normal}
 .war-leave-kind.is-official{color:#ff9aa7;background:rgba(190,35,57,.15);border:1px solid rgba(220,45,65,.35)}
 .war-leave-kind.is-practice{color:#91caff;background:rgba(52,136,216,.14);border:1px solid rgba(52,136,216,.35)}
 .war-leave-status.withdrawn{color:#aaa;border-color:rgba(160,160,160,.28)}
