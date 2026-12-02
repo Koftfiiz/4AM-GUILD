@@ -10098,3 +10098,54 @@ body.activity-lightbox-open{overflow:hidden}
 #page-war-attendance-stats .war-report-raid-heading input:disabled,#page-war-attendance-stats .war-report-party-heading input:disabled,#page-war-attendance-stats .war-report-member-check input:disabled{cursor:not-allowed;opacity:.5}
 @media(max-width:900px){#page-war-attendance-stats .war-report-party-grid{grid-template-columns:1fr}}
 @media(max-width:560px){#page-war-attendance-stats .war-report-bulk-toolbar{align-items:stretch;flex-direction:column}#page-war-attendance-stats .war-report-bulk-toolbar>div{min-width:0}#page-war-attendance-stats .war-report-bulk-toolbar button{width:100%}#page-war-attendance-stats .war-report-member-row{grid-template-columns:minmax(0,1fr)}#page-war-attendance-stats .war-report-member-row select{width:100%}}
+
+
+/* PERSONAL ANNOUNCEMENT CENTER · 4AM */
+#page-personal-announcement .personal-announcement-security{display:flex;align-items:center;gap:14px;border:1px solid rgba(220,55,72,.3);background:linear-gradient(120deg,rgba(105,17,31,.2),rgba(10,8,9,.92))}
+#page-personal-announcement .personal-announcement-security-icon{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border-radius:10px;background:rgba(220,55,72,.15);color:#f06a79}
+#page-personal-announcement .personal-announcement-security p{margin:5px 0 0;color:#b9a6aa}
+#page-personal-announcement .personal-announcement-panel{margin-top:16px}
+#page-personal-announcement .personal-announcement-all{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid rgba(220,55,72,.34);border-radius:9px;background:rgba(160,25,44,.1);cursor:pointer}
+#page-personal-announcement .personal-announcement-all input,#page-personal-announcement .personal-announcement-role-option input{width:18px;height:18px;accent-color:#e04455;flex:0 0 auto}
+#page-personal-announcement .personal-announcement-all span{display:flex;flex-direction:column;gap:3px}
+#page-personal-announcement .personal-announcement-all small{color:#b9a6aa}
+#page-personal-announcement .personal-announcement-roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+#page-personal-announcement .personal-announcement-role-option{display:flex;align-items:center;gap:9px;min-width:0;padding:10px;border:1px solid rgba(255,255,255,.09);border-radius:8px;background:#100d0e;color:#fff;cursor:pointer}
+#page-personal-announcement .personal-announcement-role-option:hover{border-color:rgba(232,51,63,.55);background:#1a1013}
+#page-personal-announcement .personal-announcement-role-option strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#page-personal-announcement .personal-announcement-role-dot{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:var(--role-color)}
+#page-personal-announcement .personal-announcement-target-actions{display:flex;flex-wrap:wrap;gap:8px}
+#page-personal-announcement .personal-announcement-recipient-preview{margin-top:12px;padding:12px;border-left:3px solid #d93648;border-radius:5px;background:rgba(179,32,46,.08);color:#e9dfe1}
+#page-personal-announcement .personal-announcement-field{display:flex;flex-direction:column;gap:7px;margin:14px 0}
+#page-personal-announcement .personal-announcement-field>span{font-weight:700;color:#f3e9eb}
+#page-personal-announcement .personal-announcement-field input,#page-personal-announcement .personal-announcement-field textarea,#page-personal-announcement .personal-announcement-field select{width:100%;min-height:43px;padding:10px 12px;border:1px solid rgba(220,55,72,.3);border-radius:8px;background:#0d0b0c;color:#fff;font:inherit}
+#page-personal-announcement .personal-announcement-field textarea{min-height:150px;resize:vertical;line-height:1.65}
+#page-personal-announcement .personal-announcement-field small{color:#aaa}
+#page-personal-announcement .personal-announcement-preview-wrap{margin-top:18px;padding:13px;border:1px solid rgba(220,55,72,.2);border-radius:10px;background:#0d0b0c}
+#page-personal-announcement .personal-announcement-preview-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:#fff}
+#page-personal-announcement .personal-announcement-preview-heading span{color:#e36a78;letter-spacing:.08em}
+#page-personal-announcement .personal-announcement-live-preview{padding:14px;border-left:4px solid #d93648;border-radius:6px;background:#171214;color:#fff;white-space:pre-wrap}
+#page-personal-announcement .personal-announcement-live-preview p{margin:10px 0;line-height:1.7;color:#e4dadd}
+#page-personal-announcement .personal-announcement-live-preview small{color:#a99da0}
+#page-personal-announcement .personal-announcement-send-row{display:flex;justify-content:flex-end;margin-top:16px}
+#page-personal-announcement .personal-announcement-send-results{margin-top:14px}
+#page-personal-announcement .personal-announcement-result-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+#page-personal-announcement .personal-announcement-result-grid>div{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid rgba(255,255,255,.09);border-radius:8px;background:#100d0e}
+#page-personal-announcement .personal-announcement-result-grid strong{font-size:22px;color:#fff}
+#page-personal-announcement .personal-announcement-result-grid span{color:#b9a6aa}
+#page-personal-announcement .personal-announcement-result-grid .is-success strong{color:#6bd49a}
+#page-personal-announcement .personal-announcement-result-grid .is-error strong{color:#ff7180}
+#page-personal-announcement .personal-announcement-failures,#page-personal-announcement .personal-announcement-history-item details{margin-top:12px;padding:10px;border:1px solid rgba(220,55,72,.2);border-radius:8px;color:#e8dfe1}
+#page-personal-announcement .personal-announcement-failures summary,#page-personal-announcement .personal-announcement-history-item summary{cursor:pointer}
+#page-personal-announcement .personal-announcement-history-list{display:flex;flex-direction:column;gap:9px}
+#page-personal-announcement .personal-announcement-history-item{padding:13px;border:1px solid rgba(255,255,255,.09);border-radius:9px;background:#100d0e}
+#page-personal-announcement .personal-announcement-history-main{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#page-personal-announcement .personal-announcement-history-main>div:first-child{display:flex;flex-direction:column;gap:5px;min-width:0}
+#page-personal-announcement .personal-announcement-history-main>div:first-child strong{color:#fff}
+#page-personal-announcement .personal-announcement-history-main small{color:#a99da0}
+#page-personal-announcement .personal-announcement-history-counts{display:flex;flex-wrap:wrap;gap:9px;color:#c8bfc1}
+#page-personal-announcement .personal-announcement-history-counts .is-success{color:#6bd49a}
+#page-personal-announcement .personal-announcement-history-counts .is-error{color:#ff7180}
+#page-personal-announcement :where(p,span,label,small,strong,button,input,textarea,select,option,li,summary){font-size:15px}
+@media(max-width:900px){#page-personal-announcement .personal-announcement-roles{grid-template-columns:repeat(2,minmax(0,1fr))}#page-personal-announcement .personal-announcement-result-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#page-personal-announcement .personal-announcement-roles{grid-template-columns:1fr}#page-personal-announcement .personal-announcement-target-actions>*{width:100%}#page-personal-announcement .personal-announcement-send-row>*{width:100%}#page-personal-announcement .personal-announcement-history-main{align-items:flex-start;flex-direction:column}}
