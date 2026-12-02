@@ -1960,6 +1960,7 @@ function compareGuildDirectoryMembers(a, b) {
 }
 
 async function loadMembers(forceRefresh = false) {
+  subscribeToMemberReviewRealtime();
   const container = $("members-list");
   if (!forceRefresh && Date.now() < memberDirectoryCacheExpiresAt) {
     renderMembers(directoryMembers);
@@ -2433,17 +2434,32 @@ let memberReviewRealtimeChannel = null;
 let memberReviewRealtimeUserId = null;
 
 function subscribeToMemberReviewRealtime() {
-  if (!currentUser?.id || !isManagement() || isRolePreviewActive()) return;
+  if (!currentUser?.id) return;
   if (memberReviewRealtimeChannel && memberReviewRealtimeUserId === currentUser.id) return;
   if (memberReviewRealtimeChannel) void supabaseClient.removeChannel(memberReviewRealtimeChannel);
   memberReviewRealtimeUserId = currentUser.id;
-  memberReviewRealtimeChannel = supabaseClient
-    .channel("guild-member-review-live-" + currentUser.id)
-    .on("postgres_changes", { event: "*", schema: "public", table: "guild_members" }, () => {
-      const page = $("page-member-management");
-      if (!page || page.classList.contains("hidden") || !isManagement() || isRolePreviewActive()) return;
+
+  const refreshMemberProfileViews = () => {
+    const managementPage = $("page-member-management");
+    if (managementPage && !managementPage.classList.contains("hidden") && isManagement() && !isRolePreviewActive()) {
       void loadManualMemberManagement();
-    })
+      return;
+    }
+
+    const memberDirectory = $("members-list");
+    const portfolioDirectory = $("portfolio-member-grid");
+    const directoryVisible = (memberDirectory && memberDirectory.getClientRects().length > 0) ||
+      (portfolioDirectory && portfolioDirectory.getClientRects().length > 0);
+    if (directoryVisible) {
+      memberDirectoryCacheExpiresAt = 0;
+      void loadMembers(true);
+    }
+  };
+
+  memberReviewRealtimeChannel = supabaseClient
+    .channel("guild-member-profile-live-" + currentUser.id)
+    .on("postgres_changes", { event: "*", schema: "public", table: "guild_members" }, refreshMemberProfileViews)
+    .on("postgres_changes", { event: "*", schema: "public", table: "guild_member_affiliations" }, refreshMemberProfileViews)
     .subscribe();
 }
 
