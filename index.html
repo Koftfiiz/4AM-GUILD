@@ -244,6 +244,10 @@
           <svg class="icon"><use href="#i-discord"/></svg>
           <span>Discord Integration Settings</span>
         </button>
+        <button class="nav-item management-only is-role-hidden" data-page="personal-announcement" data-management-only aria-hidden="true">
+          <svg class="icon"><use href="#i-bell"/></svg>
+          <span>ประกาศส่วนตัว</span>
+        </button>
         <button class="nav-item developer-only is-role-hidden" data-page="developer-tools" data-developer-only data-owner-only aria-hidden="true">
           <svg class="icon"><use href="#i-gear"/></svg>
           <span>Developer Tools</span>
@@ -1430,6 +1434,41 @@
             <button type="button" class="btn btn-primary" id="discord-war-leave-center-update">Update WAR LEAVE CENTER</button>
           </div>
           <p id="discord-war-leave-center-status" class="message" aria-live="polite"></p>
+        </section>
+      </section>
+
+      <!-- ============ PERSONAL DISCORD ANNOUNCEMENTS ============ -->
+      <section id="page-personal-announcement" class="page page-padded hidden">
+        <div class="page-intro">
+          <span class="section-kicker">4AM GUILD · COMMUNICATION CENTER</span>
+          <h1>ระบบประกาศส่วนตัว</h1>
+          <p>ส่งประกาศผ่าน DM ให้สมาชิกตาม Discord Role พร้อมโพสต์ประกาศในห้อง Discord ที่เลือก</p>
+        </div>
+        <section class="panel personal-announcement-security">
+          <div class="personal-announcement-security-icon"><svg class="icon"><use href="#i-shield"/></svg></div>
+          <div><strong>MANAGEMENT ACCESS ONLY</strong><p>ใช้ได้เฉพาะ Developer, Leader และ Management ที่ Active เท่านั้น · ระบบจะไม่ส่งข้อความจนกว่าจะกดยืนยัน</p></div>
+        </section>
+        <section class="panel personal-announcement-panel">
+          <div class="panel-heading"><div><span class="panel-kicker">01 · TARGET AUDIENCE</span><h3>เลือกกลุ่มสมาชิกที่ต้องการรับประกาศ</h3></div><button type="button" class="btn btn-outline" id="personal-announcement-refresh">รีเฟรช Role / ห้อง</button></div>
+          <p id="personal-announcement-load-status" class="muted">กำลังโหลด Role และห้อง Discord...</p>
+          <label class="personal-announcement-all"><input type="checkbox" id="personal-announcement-target-all"><span><strong>สมาชิกทั้งหมด</strong><small>ส่งให้สมาชิกที่เชื่อมบัญชีเว็บไซต์กับ Discord และยังเป็นสมาชิก Active ของกิลด์</small></span></label>
+          <div id="personal-announcement-roles" class="personal-announcement-roles"><p class="muted">กำลังโหลด Discord Roles...</p></div>
+          <div class="personal-announcement-target-actions"><button type="button" class="btn btn-outline" id="personal-announcement-select-roles">เลือกทุก Role</button><button type="button" class="btn btn-outline" id="personal-announcement-clear-roles">ล้างการเลือก</button><button type="button" class="btn btn-primary" id="personal-announcement-preview">ตรวจสอบจำนวนผู้รับ</button></div>
+          <div id="personal-announcement-recipient-preview" class="personal-announcement-recipient-preview" aria-live="polite">ยังไม่ได้ตรวจสอบกลุ่มผู้รับ</div>
+        </section>
+        <section class="panel personal-announcement-panel">
+          <div class="panel-heading"><div><span class="panel-kicker">02 · ANNOUNCEMENT CONTENT</span><h3>เขียนประกาศ</h3></div></div>
+          <label class="personal-announcement-field"><span>หัวข้อประกาศ</span><input id="personal-announcement-title" type="text" maxlength="200" placeholder="เช่น ขอความร่วมมืออัปเดตข้อมูลสมาชิก"></label>
+          <label class="personal-announcement-field"><span>รายละเอียดประกาศ</span><textarea id="personal-announcement-message" rows="7" maxlength="3500" placeholder="พิมพ์รายละเอียดประกาศที่ต้องการส่งให้สมาชิก..."></textarea><small>สูงสุด 3,500 ตัวอักษร · ข้อความเดียวกันจะถูกส่งทั้งใน DM และห้องประกาศ</small></label>
+          <label class="personal-announcement-field"><span>ห้อง Discord สำหรับโพสต์ประกาศสาธารณะ</span><select id="personal-announcement-channel"><option value="">เลือกห้อง Discord...</option></select><small>เลือกได้เฉพาะห้องข้อความและห้องประกาศใน Server 4AM</small></label>
+          <div class="personal-announcement-preview-wrap"><div class="personal-announcement-preview-heading"><strong>ตัวอย่างข้อความ</strong><span>PREVIEW</span></div><div id="personal-announcement-live-preview" class="personal-announcement-live-preview"><strong>📢 หัวข้อประกาศ</strong><p>รายละเอียดประกาศจะแสดงตรงนี้</p><small>4AM GUILD · Personal Announcement</small></div></div>
+          <div class="personal-announcement-send-row"><button type="button" class="btn btn-primary" id="personal-announcement-send" disabled>ส่งประกาศส่วนตัว + โพสต์ใน Discord</button></div>
+          <p id="personal-announcement-send-status" class="message" aria-live="polite"></p>
+          <div id="personal-announcement-send-results" class="personal-announcement-send-results" aria-live="polite"></div>
+        </section>
+        <section class="panel personal-announcement-panel">
+          <div class="panel-heading"><div><span class="panel-kicker">03 · ANNOUNCEMENT HISTORY</span><h3>ประวัติการส่งประกาศ</h3></div><button type="button" class="btn btn-outline" id="personal-announcement-history-refresh">รีเฟรชประวัติ</button></div>
+          <div id="personal-announcement-history" class="personal-announcement-history"><p class="muted">กำลังโหลดประวัติ...</p></div>
         </section>
       </section>
 
