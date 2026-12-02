@@ -6876,7 +6876,7 @@ async function submitWarLeave(event){
   if(!eventId||!reason){message.textContent="กรุณาเลือกรอบวอร์และระบุเหตุผล";message.className="message error";return;}
   button.disabled=true;button.textContent="กำลังส่งคำแจ้งลา...";
   try{
-    const selected=warLeaveEvents.find(item=>item.id===eventId);if(!selected)throw new Error("ไม่พบ Event ที่เลือก");const q=await supabaseClient.rpc("submit_future_war_leave",{p_event_date:selected.event_date,p_registration_type:selected.registration_type,p_reason:reason});
+    const selected=warLeaveEvents.find(item=>item.id===eventId);if(!selected)throw new Error("ไม่พบ Event ที่เลือก");const q=await supabaseClient.rpc("submit_war_leave",{p_event_id:eventId,p_reason:reason});
     if(q.error)throw q.error;
     const discordSync=await syncWarSignupDiscord(eventId);
     message.textContent="ส่งคำแจ้งลาวอร์เรียบร้อยแล้ว · ระบบอนุมัติให้อัตโนมัติ"+(discordSync.ok?" · ซิงก์ Discord แล้ว": " · บันทึกสำเร็จ แต่ซิงก์ Discord ไม่สำเร็จ");
