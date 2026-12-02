@@ -10712,7 +10712,7 @@ async function previewPersonalAnnouncementRecipients() {
   if (result) result.textContent = "กำลังตรวจสอบ Role กับสมาชิก Discord ที่เชื่อมบัญชีแล้ว...";
   try {
     const data = await invokePersonalAnnouncement("preview", { role_ids: roleIds, target_all: all });
-    if (result) result.textContent = "พบผู้รับ " + data.recipient_count + " คน · บัญชีที่เชื่อมอยู่ " + data.total_linked + " บัญชี · สมาชิก Discord ใน Server " + data.guild_member_count + " คน";
+    if (result) result.textContent = "พบผู้รับ " + data.recipient_count + " คน จากสมาชิกใน Discord Server ทั้งหมด " + data.total_member_count + " คน (ไม่นับบอท)";
   } catch (error) { if (result) result.textContent = "ตรวจสอบไม่สำเร็จ: " + (error.message || "เกิดข้อผิดพลาด"); }
   finally { if (button) { button.disabled = false; button.textContent = "ตรวจสอบจำนวนผู้รับ"; } updatePersonalAnnouncementPreview(); }
 }
