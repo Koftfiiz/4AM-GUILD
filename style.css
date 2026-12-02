@@ -10022,3 +10022,51 @@ body.activity-lightbox-open{overflow:hidden}
 @media(max-width:650px){.war-leave-date-grid{grid-template-columns:1fr}.war-leave-inline-actions{width:100%}.war-leave-inline-actions .btn{flex:1}}
 
 .war-leave-availability-warning{display:block;margin-top:9px;padding:9px 11px;border:1px solid rgba(245,158,11,.32);border-radius:8px;background:rgba(245,158,11,.08);color:#fcd34d;font-size:15px;line-height:1.6}
+
+
+/* War Leave Center · Smart Toggle management dashboard */
+.war-leave-mode-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  margin:0 0 18px;padding:14px 16px;border:1px solid rgba(220,45,65,.28);
+  border-radius:12px;background:linear-gradient(110deg,rgba(65,13,23,.48),rgba(13,11,13,.96));
+}
+.war-leave-mode-bar>div{display:grid;gap:3px;min-width:0}
+.war-leave-mode-bar strong{color:#fff;font-size:16px;font-weight:850}
+.war-leave-mode-bar span{color:#bfb2b5;font-size:15px;line-height:1.5}
+.war-leave-mode-bar button{flex:0 0 auto;min-height:42px}
+.war-leave-management-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:4px 0 18px}
+.war-leave-management-stat{display:grid;gap:8px;min-width:0;padding:15px;border:1px solid rgba(220,45,65,.24);border-radius:10px;background:rgba(17,12,14,.8)}
+.war-leave-management-stat span{color:#b9aaae;font-size:15px;line-height:1.45}
+.war-leave-management-stat strong{color:#fff;font-size:28px;line-height:1.1;font-weight:900;font-variant-numeric:tabular-nums}
+.war-leave-management-filters{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(150px,1fr));gap:10px;margin:0 0 18px}
+.war-leave-management-filters label{display:grid;gap:6px;color:#d8cbd0;font-size:15px;font-weight:700}
+.war-leave-management-filters input,.war-leave-management-filters select{
+  width:100%;min-height:43px;padding:9px 12px;border:1px solid rgba(190,45,60,.45);
+  border-radius:8px;background:#10090c;color:#f3ebe6;font:inherit;font-size:15px;
+}
+.war-leave-management-section-heading{display:flex;align-items:center;justify-content:space-between;margin:8px 0 12px}
+.war-leave-management-section-heading h4{margin:0;color:#fff;font-size:17px}
+.war-leave-management-section-heading p{margin:4px 0 0;color:#a99ca0;font-size:15px}
+.war-leave-kind{display:inline-flex;align-items:center;padding:2px 7px;border-radius:5px;font-size:13px;font-weight:850;font-style:normal}
+.war-leave-kind.is-official{color:#ff9aa7;background:rgba(190,35,57,.15);border:1px solid rgba(220,45,65,.35)}
+.war-leave-kind.is-practice{color:#91caff;background:rgba(52,136,216,.14);border:1px solid rgba(52,136,216,.35)}
+.war-leave-status.withdrawn{color:#aaa;border-color:rgba(160,160,160,.28)}
+.war-leave-management-details{margin-top:12px;border:1px solid rgba(190,45,60,.22);border-radius:10px;background:rgba(12,9,10,.58);overflow:hidden}
+.war-leave-management-details summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;padding:12px 15px;color:#f4e8ea;font-size:15px;font-weight:800;cursor:pointer;list-style:none}
+.war-leave-management-details summary::-webkit-details-marker{display:none}
+.war-leave-management-details summary:after{content:"＋";color:#ff8993;font-size:18px}
+.war-leave-management-details[open] summary:after{content:"−"}
+.war-leave-management-details summary span{color:#9f9296;font-size:14px;font-weight:600}
+.war-leave-management-details>div{padding:0 12px 12px}
+@media(max-width:760px){
+  .war-leave-mode-bar{align-items:stretch;flex-direction:column}
+  .war-leave-mode-bar button{width:100%}
+  .war-leave-management-stat-grid{grid-template-columns:1fr 1fr}
+  .war-leave-management-filters{grid-template-columns:1fr 1fr}
+  .war-leave-management-filters label:first-child{grid-column:1/-1}
+}
+@media(max-width:480px){
+  .war-leave-management-stat-grid{grid-template-columns:1fr}
+  .war-leave-management-filters{grid-template-columns:1fr}
+  .war-leave-management-filters label:first-child{grid-column:auto}
+}
