@@ -10755,8 +10755,8 @@ function registerPersonalAnnouncementEvents() {
   $("personal-announcement-history-refresh")?.addEventListener("click", () => void loadPersonalAnnouncementHistory());
   $("personal-announcement-preview")?.addEventListener("click", () => void previewPersonalAnnouncementRecipients());
   $("personal-announcement-send")?.addEventListener("click", () => void sendPersonalAnnouncement());
-  $("personal-announcement-select-roles")?.addEventListener("click", () => { document.querySelectorAll("[data-personal-announcement-role]").forEach(input => input.checked = true); $("personal-announcement-target-all").checked = false; updatePersonalAnnouncementPreview(); });
-  $("personal-announcement-clear-roles")?.addEventListener("click", () => { document.querySelectorAll("[data-personal-announcement-role]").forEach(input => input.checked = false); $("personal-announcement-target-all").checked = false; updatePersonalAnnouncementPreview(); });
+  $("personal-announcement-select-roles")?.addEventListener("click", () => { document.querySelectorAll("[data-personal-announcement-role]").forEach(input => { input.checked = true; input.disabled = false; }); $("personal-announcement-target-all").checked = false; updatePersonalAnnouncementPreview(); });
+  $("personal-announcement-clear-roles")?.addEventListener("click", () => { document.querySelectorAll("[data-personal-announcement-role]").forEach(input => { input.checked = false; input.disabled = false; }); $("personal-announcement-target-all").checked = false; updatePersonalAnnouncementPreview(); });
   $("personal-announcement-roles")?.addEventListener("change", () => { $("personal-announcement-target-all").checked = false; updatePersonalAnnouncementPreview(); });
   $("personal-announcement-target-all")?.addEventListener("change", () => { document.querySelectorAll("[data-personal-announcement-role]").forEach(input => input.disabled = $("personal-announcement-target-all").checked); updatePersonalAnnouncementPreview(); });
   $("personal-announcement-title")?.addEventListener("input", updatePersonalAnnouncementPreview);
