@@ -6002,7 +6002,7 @@ async function captureWarDomElement(element,filename,event=null){
       normalizeWarCaptureCloneColors(clonedDocument);
       const exportTarget=clonedDocument.querySelector('[data-war-export-capture-target="true"]');
       const raid=element.dataset?.raidSection;
-      const clonedSection=raid?clonedDocument.querySelector('[data-raid-section="'+raid+'"]'):null;
+      const clonedSection=raid&&exportTarget?.matches("[data-raid-section]")?exportTarget:null;
       const clonedGrid=clonedSection?.querySelector(".raid-grid");
       if(exportTarget&&!raid&&exportTarget.classList.contains("party-card")){
         const card=exportTarget;
@@ -6110,8 +6110,7 @@ async function captureWarDomElement(element,filename,event=null){
         clonedSection.classList.add("war-export-capture");
         clonedGrid.querySelectorAll(".war-member-slot").forEach(memberCard=>{
           const color=clonedDocument.defaultView.getComputedStyle(memberCard).getPropertyValue("--class-color").trim()||memberCard.style.getPropertyValue("--class-color").trim();
-          const glow=toClassRgba(color,.42);
-          memberCard.style.setProperty("display","flex","important");
+           memberCard.style.setProperty("display","flex","important");
           memberCard.style.setProperty("box-sizing","border-box","important");
           memberCard.style.setProperty("align-items","center","important");
           memberCard.style.setProperty("gap","13px","important");
@@ -6119,11 +6118,11 @@ async function captureWarDomElement(element,filename,event=null){
           memberCard.style.setProperty("min-height","108px","important");
           memberCard.style.setProperty("height","108px","important");
           memberCard.style.setProperty("padding","12px 10px","important");
-          memberCard.style.setProperty("border","1px solid "+toClassRgba(color,.96),"important");
-          memberCard.style.setProperty("border-radius","11px","important");
-          memberCard.style.setProperty("background","linear-gradient(112deg,"+toClassRgba(color,.24)+",rgba(18,17,30,.42))","important");
-          memberCard.style.setProperty("border-width","2px","important");
-          memberCard.style.setProperty("box-shadow","0 0 7px "+toClassRgba(color,.95)+",0 0 18px "+toClassRgba(color,.72)+",0 0 34px "+toClassRgba(color,.42)+",inset 0 0 20px "+toClassRgba(color,.2)+",inset 0 1px 0 rgba(255,255,255,.12)","important");
+          memberCard.style.setProperty("border","1px solid rgba(255,255,255,.075)","important");
+          memberCard.style.setProperty("border-left","3px solid "+toClassRgba(color,.62),"important");
+          memberCard.style.setProperty("border-radius","10px","important");
+          memberCard.style.setProperty("background","linear-gradient(112deg,"+toClassRgba(color,.095)+",rgba(20,19,25,.88) 58%)","important");
+           memberCard.style.setProperty("box-shadow","none","important");
           const classIcon=memberCard.querySelector(".war-slot-class-icon");
           if(classIcon){classIcon.style.setProperty("display","block","important");classIcon.style.setProperty("width","58px","important");classIcon.style.setProperty("height","58px","important");classIcon.style.setProperty("flex","0 0 58px","important");classIcon.style.setProperty("object-fit","contain","important");}
           const identity=memberCard.querySelector(".war-member-identity");
@@ -6143,7 +6142,9 @@ async function captureWarDomElement(element,filename,event=null){
         clonedSection.style.setProperty("display","block","important");
         clonedSection.style.setProperty("box-sizing","border-box","important");
         clonedSection.style.setProperty("padding","56px","important");
-        clonedSection.style.setProperty("background","#09090d","important");
+        clonedSection.style.setProperty("background","radial-gradient(ellipse at 12% 0%,rgba(120,28,42,.16),transparent 42%),linear-gradient(145deg,#15151a 0%,#0d0d11 58%,#151116 100%)","important");
+        clonedSection.style.setProperty("border","1px solid rgba(225,75,91,.30)","important");
+        clonedSection.style.setProperty("box-shadow","0 18px 48px rgba(0,0,0,.34)","important");
         clonedSection.style.setProperty("border-radius","22px","important");
         clonedSection.style.setProperty("width",(width+capturePadding*2)+"px","important");
         clonedSection.style.setProperty("min-width",(width+capturePadding*2)+"px","important");
@@ -6176,6 +6177,10 @@ async function captureWarDomElement(element,filename,event=null){
         header.append(identity,details);
         const raidTitle=clonedSection.querySelector(".raid-title");
         clonedSection.insertBefore(header,raidTitle||clonedGrid);
+        const footer=clonedDocument.createElement("div");
+        footer.textContent="4AM GUILD  ·  TIDE BORN DREAMS";
+        footer.style.cssText="margin:30px 4px 0;padding-top:14px;border-top:1px solid rgba(255,255,255,.075);text-align:right;font-size:11px;font-weight:800;letter-spacing:2px;color:rgba(220,210,218,.42);";
+        clonedSection.appendChild(footer);
       }
     },
     ignoreElements:node=>node?.classList?.contains("war-raid-image-button")||node?.classList?.contains("war-party-image-button")
