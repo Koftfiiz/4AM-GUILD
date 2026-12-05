@@ -5983,7 +5983,11 @@ async function captureWarDomElement(element,filename,event=null){
   const eventType=event?.registration_type==="practice"?"ซ้อมวอร์":"Guild War";
   const eventTime=event?.start_time?formatTime(event.start_time)+" น.":"ไม่ระบุเวลา";
   const eventDate=event?.event_date?formatDate(event.event_date):"";
-  const canvas=await html2canvas(element,{
+  // Mark only the export target so the export-only styling can be applied to its cloned DOM.
+  element.dataset.warExportCaptureTarget="true";
+  let canvas;
+  try {
+    canvas=await html2canvas(element,{
     scale:2,
     useCORS:true,
     allowTaint:false,
@@ -5996,9 +6000,94 @@ async function captureWarDomElement(element,filename,event=null){
     scrollY:-window.scrollY,
     onclone:clonedDocument=>{
       normalizeWarCaptureCloneColors(clonedDocument);
+      const exportTarget=clonedDocument.querySelector('[data-war-export-capture-target="true"]');
       const raid=element.dataset?.raidSection;
       const clonedSection=raid?clonedDocument.querySelector('[data-raid-section="'+raid+'"]'):null;
       const clonedGrid=clonedSection?.querySelector(".raid-grid");
+      if(exportTarget&&!raid&&exportTarget.classList.contains("party-card")){
+        const card=exportTarget;
+        const heading=clonedDocument.createElement("div");
+        heading.className="war-export-party-heading";
+        heading.style.cssText="display:flex;flex-direction:column;gap:8px;margin:0 0 22px;padding:0 2px 18px;border-bottom:1px solid rgba(225,55,76,.42);";
+        const brand=clonedDocument.createElement("strong");
+        brand.textContent="◥◣④AM◥◣";
+        brand.style.cssText="font-size:30px;line-height:1.1;font-weight:950;letter-spacing:2px;color:#ff6375;text-shadow:0 0 18px rgba(220,40,65,.28);";
+        const subtitle=clonedDocument.createElement("span");
+        subtitle.textContent=(event?.registration_type==="practice"?"SCRIM":"GUILD WAR")+"  /  "+(event?.event_name||"WAR ROSTER");
+        subtitle.style.cssText="font-size:13px;font-weight:800;letter-spacing:2.2px;color:#b8aeb5;";
+        const meta=clonedDocument.createElement("span");
+        meta.textContent=(event?.event_date?formatDate(event.event_date)+"  ·  ":"")+"เวลา "+(event?.start_time?formatTime(event.start_time)+" น.":"ไม่ระบุเวลา");
+        meta.style.cssText="font-size:15px;font-weight:700;color:#eee5e8;";
+        heading.append(brand,subtitle,meta);
+        const partyHeader=card.querySelector(".party-header");
+        card.insertBefore(heading,partyHeader||card.firstChild);
+        card.style.setProperty("display","block","important");
+        card.style.setProperty("box-sizing","border-box","important");
+        card.style.setProperty("width","540px","important");
+        card.style.setProperty("min-width","540px","important");
+        card.style.setProperty("max-width","540px","important");
+        card.style.setProperty("padding","30px","important");
+        card.style.setProperty("border","1px solid rgba(255,92,112,.20)","important");
+        card.style.setProperty("border-radius","22px","important");
+        card.style.setProperty("background","radial-gradient(ellipse at 8% 0%,rgba(190,35,55,.22),transparent 42%),radial-gradient(ellipse at 100% 100%,rgba(105,35,65,.15),transparent 38%),linear-gradient(145deg,#191920 0%,#101016 58%,#171118 100%)","important");
+        card.style.setProperty("box-shadow","0 18px 48px rgba(0,0,0,.38)","important");
+        card.style.setProperty("overflow","hidden","important");
+        const partyTitle=card.querySelector(".party-header h3");
+        if(partyTitle){
+          partyTitle.style.setProperty("font-size","21px","important");
+          partyTitle.style.setProperty("font-weight","950","important");
+          partyTitle.style.setProperty("letter-spacing","1.5px","important");
+          partyTitle.style.setProperty("color","#fff","important");
+        }
+        const slots=card.querySelector(".party-slots");
+        if(slots){
+          slots.style.setProperty("grid-template-rows","repeat(6,104px)","important");
+          slots.style.setProperty("gap","8px","important");
+        }
+        card.querySelectorAll(".war-member-slot").forEach(memberCard=>{
+          const color=clonedDocument.defaultView.getComputedStyle(memberCard).getPropertyValue("--class-color").trim()||memberCard.style.getPropertyValue("--class-color").trim()||"#a43b4c";
+          const toRgba=(value,alpha)=>{
+            const hex=value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+            if(hex){
+              const full=hex[1].length===3?hex[1].split("").map(c=>c+c).join(""):hex[1];
+              return "rgba("+parseInt(full.slice(0,2),16)+","+parseInt(full.slice(2,4),16)+","+parseInt(full.slice(4,6),16)+","+alpha+")";
+            }
+            const rgb=value.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+            return rgb?"rgba("+rgb[1]+","+rgb[2]+","+rgb[3]+","+alpha+")":"rgba(170,170,170,"+alpha+")";
+          };
+          memberCard.style.setProperty("box-sizing","border-box","important");
+          memberCard.style.setProperty("display","flex","important");
+          memberCard.style.setProperty("align-items","center","important");
+          memberCard.style.setProperty("gap","14px","important");
+          memberCard.style.setProperty("height","104px","important");
+          memberCard.style.setProperty("min-height","104px","important");
+          memberCard.style.setProperty("padding","11px 14px","important");
+          memberCard.style.setProperty("border","1px solid "+toRgba(color,.68),"important");
+          memberCard.style.setProperty("border-radius","13px","important");
+          memberCard.style.setProperty("background","linear-gradient(105deg,"+toRgba(color,.16)+",rgba(24,23,31,.88) 72%)","important");
+          memberCard.style.setProperty("box-shadow","0 7px 20px rgba(0,0,0,.24)","important");
+          memberCard.style.setProperty("backdrop-filter","none","important");
+          const classIcon=memberCard.querySelector(".war-slot-class-icon");
+          if(classIcon){classIcon.style.setProperty("width","54px","important");classIcon.style.setProperty("height","54px","important");classIcon.style.setProperty("flex","0 0 54px","important");}
+          const name=memberCard.querySelector(".slot-member-name");
+          if(name){name.style.setProperty("font-size","16px","important");name.style.setProperty("font-weight","900","important");}
+          const memberClass=memberCard.querySelector(".war-member-class");
+          if(memberClass){memberClass.style.setProperty("font-size","13px","important");memberClass.style.setProperty("font-weight","900","important");memberClass.style.setProperty("letter-spacing","1.2px","important");}
+          const skills=memberCard.querySelector(".war-member-skills");
+          if(skills){skills.style.setProperty("display","flex","important");skills.style.setProperty("gap","5px","important");skills.style.setProperty("max-width","190px","important");}
+          memberCard.querySelectorAll(".war-member-skill-icon").forEach(icon=>{icon.style.setProperty("width","40px","important");icon.style.setProperty("height","40px","important");icon.style.setProperty("flex","0 0 40px","important");});
+        });
+        card.querySelectorAll(".party-slot:not(.war-member-slot)").forEach(empty=>{
+          empty.style.setProperty("border","1px dashed rgba(210,195,205,.18)","important");
+          empty.style.setProperty("border-radius","12px","important");
+          empty.style.setProperty("background","rgba(255,255,255,.018)","important");
+          empty.style.setProperty("box-shadow","none","important");
+        });
+        const footer=clonedDocument.createElement("div");
+        footer.textContent="4AM GUILD  ·  TIDE BORN DREAMS";
+        footer.style.cssText="margin-top:20px;padding-top:13px;border-top:1px solid rgba(255,255,255,.08);text-align:right;font-size:11px;font-weight:800;letter-spacing:2px;color:rgba(220,210,218,.42);";
+        card.appendChild(footer);
+      }
       if(clonedSection&&clonedGrid){
         const cards=[...clonedGrid.children];
         // Recreate the live War page's class-colored member-card treatment in
@@ -6090,7 +6179,10 @@ async function captureWarDomElement(element,filename,event=null){
       }
     },
     ignoreElements:node=>node?.classList?.contains("war-raid-image-button")||node?.classList?.contains("war-party-image-button")
-  });
+    });
+  } finally {
+    delete element.dataset.warExportCaptureTarget;
+  }
   const blob=await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error("สร้างไฟล์ PNG ไม่สำเร็จ")),"image/png"));
   deliverWarPng(blob,filename);
 }
