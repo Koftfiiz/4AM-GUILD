@@ -1504,8 +1504,22 @@
                   <label>สี Embed<input id="embed-studio-color" type="color" value="#D92D45"></label>
                   <label>Footer<input id="embed-studio-footer" maxlength="2048" type="text"></label>
                 </div>
-                <label>Thumbnail URL<input id="embed-studio-thumbnail" type="url" placeholder="https://..."></label>
-                <label>Main Image URL<input id="embed-studio-image" type="url" placeholder="https://..."></label>
+                <div class="discord-embed-studio-image-field">
+                  <label>Thumbnail URL<input id="embed-studio-thumbnail" type="url" placeholder="https://..."></label>
+                  <div class="discord-embed-studio-upload-row">
+                    <button type="button" class="btn btn-outline" data-embed-image-upload="thumbnail">เลือกรูปจากเครื่อง</button>
+                    <input id="embed-studio-thumbnail-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                    <small id="embed-studio-thumbnail-upload-status">รองรับ JPG, PNG, WEBP, GIF · ไม่เกิน 8 MB</small>
+                  </div>
+                </div>
+                <div class="discord-embed-studio-image-field">
+                  <label>Main Image URL<input id="embed-studio-image" type="url" placeholder="https://..."></label>
+                  <div class="discord-embed-studio-upload-row">
+                    <button type="button" class="btn btn-outline" data-embed-image-upload="image">เลือกรูปจากเครื่อง</button>
+                    <input id="embed-studio-image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                    <small id="embed-studio-image-upload-status">รองรับ JPG, PNG, WEBP, GIF · ไม่เกิน 8 MB</small>
+                  </div>
+                </div>
                 <label>Timestamp<input id="embed-studio-timestamp" type="datetime-local"></label>
                 <div class="discord-embed-studio-fields-head"><h4>Fields</h4><button type="button" class="btn btn-outline" id="embed-studio-add-field">+ เพิ่ม Field</button></div>
                 <div id="embed-studio-fields"></div>
