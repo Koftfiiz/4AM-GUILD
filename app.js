@@ -10855,15 +10855,17 @@ function renderPersonalAnnouncementChannels() {
   ).join("");
 }
 async function watchPersonalAnnouncementQueue(announcementId) {
-  for (let attempt = 0; attempt < 40; attempt++) {
-    await new Promise(resolve => setTimeout(resolve, 2000));
+  for (let attempt = 0; attempt < 24; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 5000));
     try {
-      const data = await invokePersonalAnnouncement("history");
-      const row = (data.history || []).find(item => String(item.id) === String(announcementId));
-      if (!row) return;
-      await loadPersonalAnnouncementHistory();
-      const queue = row.results?.dm_queue || {};
-      if (Number(queue.pending || 0) + Number(queue.processing || 0) === 0) return;
+      const progress = await invokePersonalAnnouncement("progress", { announcement_id:announcementId });
+      const status = $("personal-announcement-send-status");
+      if (status) status.textContent = "กำลังส่ง DM เบื้องหลัง · สำเร็จ " + progress.sent + "/" + progress.recipient_count + " · ไม่สำเร็จ " + progress.failed + " · ไม่ทราบผล " + progress.unknown;
+      if (progress.finished) {
+        await loadPersonalAnnouncementHistory();
+        if (status) status.textContent = "ส่ง DM เสร็จแล้ว · สำเร็จ " + progress.sent + "/" + progress.recipient_count + " · ไม่สำเร็จ " + progress.failed + " · ไม่ทราบผล " + progress.unknown;
+        return;
+      }
     } catch (error) { console.warn("ติดตามคิว DM ไม่สำเร็จ:", error); }
   }
 }
