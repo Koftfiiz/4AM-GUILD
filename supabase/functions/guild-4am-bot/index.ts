@@ -853,7 +853,7 @@ Deno.serve(async (request: Request) => {
     const date = parts.length === 3 ? parts[2] + "/" + parts[1] + "/" + parts[0] : String(event.event_date || "");
     const type = event.registration_type === "practice" ? "SCRIM" : "GUILD WAR";
     return respond({ type: 4, data: {
-      embeds: [{ title: "⚔️ " + type + " · " + String(event.event_name || ""), description: date + (event.start_time ? " เวลา " + String(event.start_time).slice(0,5) : "") + "\\nกดปุ่มด้านล่างเพื่อลงชื่อหรือถอนชื่อ ระบบจะตรวจสอบกำหนดปิดรับสมัครให้อัตโนมัติ", color: 0xD92D45 }],
+      embeds: [{ title: "⚔️ " + type + " · " + String(event.event_name || ""), description: date + (event.start_time ? " เวลา " + String(event.start_time).slice(0,5) : "") + "\nกดปุ่มด้านล่างเพื่อลงชื่อหรือถอนชื่อ ระบบจะตรวจสอบกำหนดปิดรับสมัครให้อัตโนมัติ", color: 0xD92D45 }],
       components: [{ type: 1, components: [
         { type: 2, style: 3, label: "ลงชื่อเข้าร่วม", custom_id: "war_signup_join:" + eventId },
         { type: 2, style: 4, label: "ถอนชื่อออก", custom_id: "war_signup_withdraw:" + eventId }
@@ -893,7 +893,7 @@ Deno.serve(async (request: Request) => {
       const signupLabel = mine ? "ลงชื่อแล้ว" + (mine.raid ? " · Raid " + mine.raid : "") : "ยังไม่ได้ลงชื่อ";
       return {
         name: typeLabel + " · " + String(event.event_name || "ไม่ระบุชื่อ"),
-        value: dateLabel(event.event_date) + (timeLabel ? " เวลา " + timeLabel : "") + "\\n" + signupLabel + " · ผู้ลงชื่อ " + (countByEvent.get(String(event.id)) || 0) + " คน",
+        value: dateLabel(event.event_date) + (timeLabel ? " เวลา " + timeLabel : "") + "\n" + signupLabel + " · ผู้ลงชื่อ " + (countByEvent.get(String(event.id)) || 0) + " คน",
         inline: false
       };
     });
@@ -926,7 +926,7 @@ Deno.serve(async (request: Request) => {
         fields: [
           { name: "รอบปัจจุบัน", value: String(roundQ.data.round_name || "รอบส่งแฟ้ม"), inline: true },
           { name: "กำหนดปิดรับ", value: closeAt, inline: true },
-          { name: "รายการที่ส่งแล้ว", value: categories.length ? categories.map((key) => "• " + key).join("\\n") : "ยังไม่มีรายการส่งในรอบนี้", inline: false }
+          { name: "รายการที่ส่งแล้ว", value: categories.length ? categories.map((key) => "• " + key).join("\n") : "ยังไม่มีรายการส่งในรอบนี้", inline: false }
         ],
         description: "ตรวจสอบรายการที่บันทึกไว้ในรอบปัจจุบัน หากต้องการเพิ่มหรือแก้ไขแฟ้ม ให้เปิดเว็บไซต์ 4AM GUILD",
         footer: { text: "ข้อมูลจากระบบ Portfolio เดิม" }
@@ -949,7 +949,7 @@ Deno.serve(async (request: Request) => {
       const key = String(row.game_class || "ไม่ระบุอาชีพ");
       classCounts.set(key, (classCounts.get(key) || 0) + 1);
     }
-    const classSummary = [...classCounts.entries()].sort((a,b) => b[1]-a[1]).map(([name,count]) => "• " + name + ": " + count + " คน").join("\\n");
+    const classSummary = [...classCounts.entries()].sort((a,b) => b[1]-a[1]).map(([name,count]) => "• " + name + ": " + count + " คน").join("\n");
     return respond({ type: 4, data: {
       embeds: [{
         title: "🏰 ภาพรวม 4AM GUILD",
