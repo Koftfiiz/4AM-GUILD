@@ -10763,6 +10763,8 @@ async function sendDiscordIntegrationTest() {
 
 let personalAnnouncementRoles = [];
 let personalAnnouncementChannels = [];
+let personalAnnouncementHistoryRows = [];
+let editingPersonalAnnouncementId = null;
 
 async function invokePersonalAnnouncement(action, payload = {}) {
   const { data, error } = await supabaseClient.functions.invoke("discord-personal-announcement", { body: { action, ...payload } });
@@ -10833,7 +10835,8 @@ function updatePersonalAnnouncementPreview() {
     if (imageUrl) { const img = document.createElement("img"); img.src = imageUrl; img.alt = "Announcement main image preview"; img.loading = "lazy"; img.onerror = () => img.remove(); images.append(img); }
     preview.replaceChildren(heading, paragraph, ...(images.childElementCount ? [images] : []), footer);
   }
-  const target = $("personal-announcement-target-all")?.checked || getPersonalAnnouncementSelectedRoles().length > 0;
+  const targetNone = $("personal-announcement-target-none")?.checked === true;
+  const target = targetNone || $("personal-announcement-target-all")?.checked || getPersonalAnnouncementSelectedRoles().length > 0;
   const send = $("personal-announcement-send");
   if (send) send.disabled = !title || !message || !target || !$("personal-announcement-channel")?.value || personalAnnouncementImageUploadsPending > 0;
 }
@@ -10856,13 +10859,15 @@ async function loadPersonalAnnouncementHistory() {
   box.innerHTML = '<p class="muted">กำลังโหลดประวัติ...</p>';
   try {
     const data = await invokePersonalAnnouncement("history"), rows = Array.isArray(data.history) ? data.history : [];
+    personalAnnouncementHistoryRows = rows;
     if (!rows.length) { box.innerHTML = '<div class="empty-state"><h3>ยังไม่มีประวัติการส่งประกาศ</h3><p>เมื่อมีการโพสต์ ระบบจะเก็บผลการส่งไว้ที่นี่</p></div>'; return; }
     box.innerHTML = '<div class="personal-announcement-history-list">' + rows.map(row => {
       const date = row.created_at ? new Intl.DateTimeFormat("th-TH", { timeZone:"Asia/Bangkok", dateStyle:"short", timeStyle:"short", hourCycle:"h23" }).format(new Date(row.created_at)) : "-";
-      const target = row.target_all ? "สมาชิกทั้งหมด" : (Array.isArray(row.selected_role_names) && row.selected_role_names.length ? row.selected_role_names.join(", ") : "กลุ่มสมาชิก");
+      const target = row.results?.target_none ? "โหมดทดสอบ · ไม่ส่ง DM" : (row.target_all ? "สมาชิกทั้งหมด" : (Array.isArray(row.selected_role_names) && row.selected_role_names.length ? row.selected_role_names.join(", ") : "กลุ่มสมาชิก"));
       const failures = Array.isArray(row.results?.failures) ? row.results.failures : [];
       return '<article class="personal-announcement-history-item"><div class="personal-announcement-history-main"><div><strong>' + escapeHTML(row.title || "ประกาศ") + '</strong><small>' + escapeHTML(date) + ' · ' + escapeHTML(target) + ' · #' + escapeHTML(row.channel_name || "Discord") + '</small></div><div class="personal-announcement-history-counts"><span class="is-success">DM สำเร็จ ' + Number(row.dm_sent || 0) + '</span><span class="' + (Number(row.dm_failed || 0) ? "is-error" : "") + '">ไม่สำเร็จ ' + Number(row.dm_failed || 0) + '</span></div></div>' +
-      (failures.length ? '<details><summary>ดูรายชื่อที่ส่งไม่สำเร็จ (' + failures.length + ')</summary><ul>' + failures.map(item => '<li>' + escapeHTML(item.character_name || item.discord_user_id || "สมาชิก") + ' — ' + escapeHTML(item.reason || "ไม่ทราบสาเหตุ") + '</li>').join("") + '</ul></details>' : '') + '</article>';
+      (failures.length ? '<details><summary>ดูรายชื่อที่ส่งไม่สำเร็จ (' + failures.length + ')</summary><ul>' + failures.map(item => '<li>' + escapeHTML(item.character_name || item.discord_user_id || "สมาชิก") + ' — ' + escapeHTML(item.reason || "ไม่ทราบสาเหตุ") + '</li>').join("") + '</ul></details>' : '') +
+      '<div class="personal-announcement-history-actions"><button type="button" class="btn btn-outline" data-personal-announcement-edit="' + escapeHTML(row.id) + '">แก้ไขประกาศ</button><button type="button" class="btn btn-outline" data-personal-announcement-delete="' + escapeHTML(row.id) + '">ลบประวัติ</button></div></article>';
     }).join("") + '</div>';
   } catch (error) { box.innerHTML = '<p class="message error">โหลดประวัติไม่สำเร็จ: ' + escapeHTML(error.message || "เกิดข้อผิดพลาด") + '</p>'; }
 }
@@ -10892,38 +10897,107 @@ async function loadPersonalAnnouncementCenter() {
 async function sendPersonalAnnouncement() {
   if (!canManageDiscordIntegration()) { alert("ไม่มีสิทธิ์ส่งประกาศ"); return; }
   const title = String($("personal-announcement-title")?.value || "").trim(), message = String($("personal-announcement-message")?.value || "").trim();
-  const channelId = String($("personal-announcement-channel")?.value || ""), targetAll = $("personal-announcement-target-all")?.checked === true, roleIds = getPersonalAnnouncementSelectedRoles();
-  if (!title || !message || !channelId || (!targetAll && !roleIds.length)) { alert("กรุณากรอกหัวข้อ เนื้อหา เลือกห้องประกาศ และเลือกกลุ่มสมาชิกให้ครบ"); return; }
-  if (personalAnnouncementImageUploadsPending > 0) { alert("กรุณารอให้อัปโหลดรูปภาพเสร็จก่อนส่งประกาศ"); return; }
+  const channelId = String($("personal-announcement-channel")?.value || ""), targetAll = $("personal-announcement-target-all")?.checked === true, targetNone = $("personal-announcement-target-none")?.checked === true, roleIds = getPersonalAnnouncementSelectedRoles();
+  if (!title || !message || !channelId || (!editingPersonalAnnouncementId && !targetNone && !targetAll && !roleIds.length)) { alert("กรุณากรอกหัวข้อ เนื้อหา เลือกห้องประกาศ และเลือกกลุ่มสมาชิก หรือเลือกโหมดทดสอบ"); return; }
+  if (personalAnnouncementImageUploadsPending > 0) { alert("กรุณารอให้อัปโหลดรูปภาพเสร็จก่อนดำเนินการ"); return; }
   const thumbnailUrl = String($("personal-announcement-thumbnail")?.value || "").trim();
   const imageUrl = String($("personal-announcement-image")?.value || "").trim();
   const button = $("personal-announcement-send"), status = $("personal-announcement-send-status"), results = $("personal-announcement-send-results");
-  if (button) { button.disabled = true; button.textContent = "กำลังตรวจสอบผู้รับ..."; }
-  if (status) status.textContent = "กำลังตรวจสอบจำนวนสมาชิกเป้าหมายก่อนส่ง...";
+  if (button) { button.disabled = true; button.textContent = editingPersonalAnnouncementId ? "กำลังบันทึกการแก้ไข..." : "กำลังตรวจสอบผู้รับ..."; }
   try {
-    const preview = await invokePersonalAnnouncement("preview", { role_ids: roleIds, target_all: targetAll });
-    if (!preview.recipient_count) throw new Error("ไม่พบสมาชิกที่ตรงกับกลุ่มเป้าหมายและมีบัญชี Discord ที่เชื่อมอยู่");
-    const channel = personalAnnouncementChannels.find(item => item.id === channelId), targetLabel = targetAll ? "สมาชิกทั้งหมด" : roleIds.length + " Roles";
-    if (!confirm("ยืนยันส่งประกาศนี้หรือไม่?\n\nหัวข้อ: " + title + "\nกลุ่มเป้าหมาย: " + targetLabel + "\nจำนวน DM: " + preview.recipient_count + " คน\nโพสต์สาธารณะ: #" + (channel?.name || channelId) + "\n\nข้อความที่ส่งไปแล้วไม่สามารถเรียกคืนได้")) return;
+    if (editingPersonalAnnouncementId) {
+      if (!confirm("ยืนยันแก้ไขประกาศเดิมหรือไม่?\n\nระบบจะแก้ไขข้อความในห้อง Discord และ DM ที่ระบบมี Message ID บันทึกไว้ โดยไม่ส่งประกาศใหม่")) return;
+      const data = await invokePersonalAnnouncement("edit", { announcement_id:editingPersonalAnnouncementId, title, message, thumbnail_url:thumbnailUrl, image_url:imageUrl });
+      if (status) status.textContent = data.message || "แก้ไขประกาศเรียบร้อยแล้ว";
+      cancelPersonalAnnouncementEdit();
+      await loadPersonalAnnouncementHistory();
+      return;
+    }
+    let recipientCount = 0;
+    if (!targetNone) {
+      const preview = await invokePersonalAnnouncement("preview", { role_ids: roleIds, target_all: targetAll });
+      recipientCount = Number(preview.recipient_count || 0);
+      if (!recipientCount) throw new Error("ไม่พบสมาชิกที่ตรงกับกลุ่มเป้าหมายและมีบัญชี Discord ที่เชื่อมอยู่");
+    }
+    const channel = personalAnnouncementChannels.find(item => item.id === channelId), targetLabel = targetNone ? "โหมดทดสอบ · ไม่ส่ง DM" : (targetAll ? "สมาชิกทั้งหมด" : roleIds.length + " Roles");
+    if (!confirm("ยืนยันส่งประกาศนี้หรือไม่?\n\nหัวข้อ: " + title + "\nกลุ่มเป้าหมาย: " + targetLabel + "\nจำนวน DM: " + recipientCount + " คน\nโพสต์สาธารณะ: #" + (channel?.name || channelId) + "\n\nข้อความในห้อง Discord จะถูกโพสต์ และ DM จะส่งตามกลุ่มที่เลือก")) return;
     if (button) button.textContent = "กำลังโพสต์และส่ง DM...";
-    if (status) status.textContent = "กำลังโพสต์ใน Discord และทยอยส่ง DM ให้สมาชิก กรุณาอย่าปิดหน้านี้";
-    const data = await invokePersonalAnnouncement("send", { title, message, channel_id:channelId, role_ids:roleIds, target_all:targetAll, thumbnail_url:thumbnailUrl, image_url:imageUrl, confirm_send:true });
+    if (status) status.textContent = targetNone ? "กำลังโพสต์ข้อความทดสอบใน Discord โดยไม่ส่ง DM..." : "กำลังโพสต์ใน Discord และทยอยส่ง DM ให้สมาชิก กรุณาอย่าปิดหน้านี้";
+    const data = await invokePersonalAnnouncement("send", { title, message, channel_id:channelId, role_ids:roleIds, target_all:targetAll, target_none:targetNone, thumbnail_url:thumbnailUrl, image_url:imageUrl, confirm_send:true });
     if (status) status.textContent = data.message + (data.audit_saved ? " · บันทึกประวัติแล้ว" : " · ส่งแล้วแต่บันทึกประวัติไม่สำเร็จ");
     if (results) results.innerHTML = '<div class="personal-announcement-result-grid"><div><strong>' + data.recipient_count + '</strong><span>ผู้รับเป้าหมาย</span></div><div class="is-success"><strong>' + data.dm_sent + '</strong><span>DM สำเร็จ</span></div><div class="' + (data.dm_failed ? "is-error" : "") + '"><strong>' + data.dm_failed + '</strong><span>DM ไม่สำเร็จ</span></div><div><strong>' + data.dm_skipped + '</strong><span>อยู่นอกกลุ่มที่เลือก</span></div></div>' +
       (data.failures?.length ? '<details class="personal-announcement-failures"><summary>ตรวจสอบ DM ที่ส่งไม่สำเร็จ</summary><ul>' + data.failures.map(item => '<li><strong>' + escapeHTML(item.character_name || item.discord_user_id) + '</strong> — ' + escapeHTML(item.reason) + '</li>').join("") + '</ul></details>' : '');
     await loadPersonalAnnouncementHistory();
-  } catch (error) { if (status) status.textContent = "ส่งประกาศไม่สำเร็จ: " + (error.message || "เกิดข้อผิดพลาด"); }
-  finally { if (button) { button.textContent = "ส่งประกาศส่วนตัว + โพสต์ใน Discord"; updatePersonalAnnouncementPreview(); } }
+  } catch (error) { if (status) status.textContent = (editingPersonalAnnouncementId ? "แก้ไขประกาศไม่สำเร็จ: " : "ส่งประกาศไม่สำเร็จ: ") + (error.message || "เกิดข้อผิดพลาด"); }
+  finally { if (button) { button.textContent = editingPersonalAnnouncementId ? "บันทึกการแก้ไขประกาศ" : "ส่งประกาศส่วนตัว + โพสต์ใน Discord"; updatePersonalAnnouncementPreview(); } }
+}
+function startPersonalAnnouncementEdit(id) {
+  const row = personalAnnouncementHistoryRows.find(item => String(item.id) === String(id));
+  if (!row) return;
+  editingPersonalAnnouncementId = String(row.id);
+  $("personal-announcement-title").value = row.title || "";
+  $("personal-announcement-message").value = row.body || "";
+  $("personal-announcement-thumbnail").value = row.results?.thumbnail_url || "";
+  $("personal-announcement-image").value = row.results?.image_url || "";
+  if ($("personal-announcement-channel")) $("personal-announcement-channel").value = row.channel_id || "";
+  $("personal-announcement-target-none").checked = !!row.results?.target_none;
+  $("personal-announcement-target-all").checked = !!row.target_all;
+  document.querySelectorAll("[data-personal-announcement-role]").forEach(input => { input.checked = (row.selected_role_ids || []).includes(input.value); input.disabled = !!row.target_all || !!row.results?.target_none; });
+  const button = $("personal-announcement-send");
+  if (button) button.textContent = "บันทึกการแก้ไขประกาศ";
+  $("personal-announcement-cancel-edit")?.classList.remove("hidden");
+  $("personal-announcement-send-status").textContent = "กำลังแก้ไขประกาศเดิม · จะไม่สร้างข้อความใหม่";
+  $("personal-announcement-send-results").textContent = "";
+  updatePersonalAnnouncementPreview();
+  $("personal-announcement-title")?.scrollIntoView({ behavior:"smooth", block:"center" });
+}
+function cancelPersonalAnnouncementEdit() {
+  editingPersonalAnnouncementId = null;
+  $("personal-announcement-title").value = "";
+  $("personal-announcement-message").value = "";
+  $("personal-announcement-thumbnail").value = "";
+  $("personal-announcement-image").value = "";
+  if ($("personal-announcement-target-none")) $("personal-announcement-target-none").checked = false;
+  if ($("personal-announcement-target-all")) $("personal-announcement-target-all").checked = false;
+  document.querySelectorAll("[data-personal-announcement-role]").forEach(input => { input.checked = false; input.disabled = false; });
+  $("personal-announcement-cancel-edit")?.classList.add("hidden");
+  const button = $("personal-announcement-send");
+  if (button) button.textContent = "ส่งประกาศส่วนตัว + โพสต์ใน Discord";
+  updatePersonalAnnouncementPreview();
+}
+async function deletePersonalAnnouncementHistory(id) {
+  if (!confirm("ยืนยันลบประวัติรายการนี้หรือไม่?\n\nการลบนี้จะลบเฉพาะรายการประวัติบนเว็บไซต์ ไม่ได้ลบข้อความที่โพสต์ไว้ใน Discord หรือ DM ที่ส่งไปแล้ว")) return;
+  try {
+    await invokePersonalAnnouncement("delete_history", { announcement_id:id });
+    if (editingPersonalAnnouncementId === String(id)) cancelPersonalAnnouncementEdit();
+    await loadPersonalAnnouncementHistory();
+  } catch (error) { alert("ลบประวัติไม่สำเร็จ: " + (error.message || "เกิดข้อผิดพลาด")); }
 }
 function registerPersonalAnnouncementEvents() {
   $("personal-announcement-refresh")?.addEventListener("click", () => void loadPersonalAnnouncementCenter());
   $("personal-announcement-history-refresh")?.addEventListener("click", () => void loadPersonalAnnouncementHistory());
+  $("personal-announcement-cancel-edit")?.addEventListener("click", cancelPersonalAnnouncementEdit);
+  $("personal-announcement-history")?.addEventListener("click", event => {
+    const editButton = event.target.closest("[data-personal-announcement-edit]");
+    const deleteButton = event.target.closest("[data-personal-announcement-delete]");
+    if (editButton) startPersonalAnnouncementEdit(editButton.dataset.personalAnnouncementEdit);
+    if (deleteButton) void deletePersonalAnnouncementHistory(deleteButton.dataset.personalAnnouncementDelete);
+  });
   $("personal-announcement-preview")?.addEventListener("click", () => void previewPersonalAnnouncementRecipients());
   $("personal-announcement-send")?.addEventListener("click", () => void sendPersonalAnnouncement());
   $("personal-announcement-select-roles")?.addEventListener("click", () => { document.querySelectorAll("[data-personal-announcement-role]").forEach(input => { input.checked = true; input.disabled = false; }); $("personal-announcement-target-all").checked = false; updatePersonalAnnouncementPreview(); });
   $("personal-announcement-clear-roles")?.addEventListener("click", () => { document.querySelectorAll("[data-personal-announcement-role]").forEach(input => { input.checked = false; input.disabled = false; }); $("personal-announcement-target-all").checked = false; updatePersonalAnnouncementPreview(); });
   $("personal-announcement-roles")?.addEventListener("change", () => { $("personal-announcement-target-all").checked = false; updatePersonalAnnouncementPreview(); });
-  $("personal-announcement-target-all")?.addEventListener("change", () => { document.querySelectorAll("[data-personal-announcement-role]").forEach(input => input.disabled = $("personal-announcement-target-all").checked); updatePersonalAnnouncementPreview(); });
+  $("personal-announcement-target-all")?.addEventListener("change", () => { if ($("personal-announcement-target-all").checked) $("personal-announcement-target-none").checked = false; document.querySelectorAll("[data-personal-announcement-role]").forEach(input => input.disabled = $("personal-announcement-target-all").checked || $("personal-announcement-target-none").checked); updatePersonalAnnouncementPreview(); });
+  $("personal-announcement-target-none")?.addEventListener("change", () => {
+    if ($("personal-announcement-target-none").checked) {
+      $("personal-announcement-target-all").checked = false;
+      document.querySelectorAll("[data-personal-announcement-role]").forEach(input => { input.checked = false; input.disabled = true; });
+    } else document.querySelectorAll("[data-personal-announcement-role]").forEach(input => input.disabled = $("personal-announcement-target-all").checked);
+    updatePersonalAnnouncementPreview();
+    const result = $("personal-announcement-recipient-preview");
+    if (result) result.textContent = $("personal-announcement-target-none").checked ? "โหมดทดสอบ: จะโพสต์เฉพาะในห้อง Discord และไม่มีการส่ง DM" : "ยังไม่ได้ตรวจสอบกลุ่มผู้รับ";
+  });
   $("personal-announcement-title")?.addEventListener("input", updatePersonalAnnouncementPreview);
   $("personal-announcement-message")?.addEventListener("input", updatePersonalAnnouncementPreview);
   ["thumbnail", "image"].forEach(target => {
