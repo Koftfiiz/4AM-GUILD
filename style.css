@@ -10163,6 +10163,9 @@ body.activity-lightbox-open{overflow:hidden}
 #page-personal-announcement .personal-announcement-history-counts{display:flex;flex-wrap:wrap;gap:9px;color:#c8bfc1}
 #page-personal-announcement .personal-announcement-history-counts .is-success{color:#6bd49a}
 #page-personal-announcement .personal-announcement-history-counts .is-error{color:#ff7180}
+#page-personal-announcement .personal-announcement-history-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#page-personal-announcement .personal-announcement-test-option{border-color:rgba(217,45,69,.35);background:rgba(217,45,69,.06)}
+#page-personal-announcement .personal-announcement-test-option strong{color:#ff9aa5}
 #page-personal-announcement :where(p,span,label,small,strong,button,input,textarea,select,option,li,summary){font-size:15px}
 @media(max-width:900px){#page-personal-announcement .personal-announcement-roles{grid-template-columns:repeat(2,minmax(0,1fr))}#page-personal-announcement .personal-announcement-result-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){#page-personal-announcement .personal-announcement-roles{grid-template-columns:1fr}#page-personal-announcement .personal-announcement-target-actions>*{width:100%}#page-personal-announcement .personal-announcement-send-row>*{width:100%}#page-personal-announcement .personal-announcement-history-main{align-items:flex-start;flex-direction:column}}
