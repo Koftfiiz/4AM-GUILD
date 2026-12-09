@@ -11275,6 +11275,48 @@ async function deleteSelectedDiscordEmbedTemplate() {
   await loadDiscordEmbedStudioTemplates();
   setEmbedStudioStatus("ลบ Template สำเร็จ", "success");
 }
+async function uploadDiscordEmbedStudioImage(file, target) {
+  if (!canManageDiscordIntegration() || !isDeveloper() || isRolePreviewActive() || currentMember?.active !== true) {
+    throw new Error("การอัปโหลดรูป Embed อนุญาตเฉพาะ Developer ที่ Active เท่านั้น");
+  }
+  if (!file) return;
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+  if (!allowedTypes.includes(file.type)) throw new Error("รองรับเฉพาะ JPG, PNG, WEBP และ GIF");
+  if (file.size > 8 * 1024 * 1024) throw new Error("รูปภาพต้องมีขนาดไม่เกิน 8 MB");
+  const input = $("embed-studio-" + target);
+  const status = $("embed-studio-" + target + "-upload-status");
+  const button = document.querySelector('[data-embed-image-upload="' + target + '"]');
+  if (!input) throw new Error("ไม่พบช่องรูปภาพปลายทาง");
+  if (button) { button.disabled = true; button.textContent = "กำลังอัปโหลด..."; }
+  if (status) status.textContent = "กำลังเตรียมรูปภาพ...";
+  try {
+    const uploadFile = file.type === "image/gif"
+      ? file
+      : await prepareStorageImageForUpload(file, { maxDimension: 1920, quality: 0.84, forceWebP: true });
+    const safeName = uploadFile.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-80) || "embed-image.webp";
+    const path = currentUser.id + "/discord-embeds/" + crypto.randomUUID() + "-" + safeName;
+    const { error: uploadError } = await supabaseClient.storage.from("discord-embed-images").upload(path, uploadFile, {
+      contentType: uploadFile.type,
+      cacheControl: "31536000",
+      upsert: false
+    });
+    if (uploadError) throw uploadError;
+    const { data } = supabaseClient.storage.from("discord-embed-images").getPublicUrl(path);
+    if (!data?.publicUrl) throw new Error("อัปโหลดแล้วแต่สร้าง URL รูปภาพไม่สำเร็จ");
+    input.value = data.publicUrl;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    if (status) status.textContent = "อัปโหลดสำเร็จ · " + (uploadFile.type === "image/webp" ? "ปรับเป็น WebP แล้ว" : "พร้อมใช้งาน");
+    setEmbedStudioStatus("อัปโหลดรูปภาพและใส่ URL ในช่อง " + (target === "thumbnail" ? "Thumbnail" : "Main Image") + " เรียบร้อยแล้ว", "success");
+  } catch (error) {
+    if (status) status.textContent = "อัปโหลดไม่สำเร็จ: " + (error.message || "กรุณาลองอีกครั้ง");
+    throw error;
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "เลือกรูปจากเครื่อง"; }
+    const fileInput = $("embed-studio-" + target + "-file");
+    if (fileInput) fileInput.value = "";
+  }
+}
+
 function registerDiscordEmbedStudioEvents() {
   $("discord-integration-routes")?.addEventListener("click", event => {
     const button = event.target.closest("[data-discord-embed-manage]");
@@ -11318,6 +11360,17 @@ function registerDiscordEmbedStudioEvents() {
     }
   });
   ["author","author-icon","author-url","title","description","color","footer","thumbnail","image","timestamp"].forEach(key => $("embed-studio-" + key)?.addEventListener("input", renderEmbedStudioPreview));
+  ["thumbnail", "image"].forEach(target => {
+    document.querySelector('[data-embed-image-upload="' + target + '"]')?.addEventListener("click", () => $("embed-studio-" + target + "-file")?.click());
+    $("embed-studio-" + target + "-file")?.addEventListener("change", event => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      void uploadDiscordEmbedStudioImage(file, target).catch(error => {
+        console.error("Discord Embed image upload:", error);
+        setEmbedStudioStatus(error.message || "อัปโหลดรูปภาพไม่สำเร็จ", "error");
+      });
+    });
+  });
   $("embed-studio-update-existing")?.addEventListener("click", () => void updateDiscordEmbedStudioExisting().catch(error => setEmbedStudioStatus(error.message, "error")));
 $("embed-studio-send-test")?.addEventListener("click", () => void sendDiscordEmbedStudioTest().catch(error => setEmbedStudioStatus(error.message, "error")));
   $("embed-studio-send-new")?.addEventListener("click", () => void sendNewDiscordEmbedStudioMessage().catch(error => setEmbedStudioStatus(error.message, "error")));
