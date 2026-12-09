@@ -95,6 +95,7 @@ async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: bool
     { name: "website", description: "แสดงลิงก์เว็บไซต์ 4AM", type: 1, default_member_permissions: null },
     { name: "profile", description: "ดูข้อมูลสมาชิกของตัวเอง", type: 1 },
     { name: "war", description: "ดูรายการวอร์และสถานะลงชื่อของตัวเอง", type: 1 },
+    { name: "war-signup", description: "เปิดเมนูลงชื่อเข้าร่วม Guild War หรือ SCRIM", type: 1 },
     { name: "portfolio-status", description: "ตรวจสอบสถานะการส่งแฟ้มรอบปัจจุบัน", type: 1 },
     { name: "guild-info", description: "ดูข้อมูลภาพรวม 4AM GUILD", type: 1 },
     { name: "h", description: "แสดงคำสั่งทั้งหมดของบอท 4AM GUILD", type: 1 },
@@ -719,7 +720,7 @@ Deno.serve(async (request: Request) => {
       const slashCommands = (Array.isArray(commands) ? commands : [])
         .filter((command: any) => Number(command.type || 1) === 1)
         .sort((a: any, b: any) => {
-          const commandOrder = ["h", "profile", "edit-profile", "war", "portfolio-status", "guild-info", "war-checkin", "refresh-leave-center", "warleave", "website"];
+          const commandOrder = ["h", "profile", "edit-profile", "war", "war-signup", "portfolio-status", "guild-info", "war-checkin", "refresh-leave-center", "warleave", "website"];
           const aIndex = commandOrder.indexOf(String(a.name));
           const bIndex = commandOrder.indexOf(String(b.name));
           const safeA = aIndex < 0 ? commandOrder.length : aIndex;
@@ -808,7 +809,55 @@ Deno.serve(async (request: Request) => {
         ],
         footer: { text: "ข้อมูลจากฐานข้อมูลกลาง 4AM GUILD" }
       }],
-      components: [{ type: 1, components: [{ type: 2, style: 1, label: "แก้ไขโปรไฟล์", custom_id: "profile_edit_shortcut" }] }],
+      flags: 64,
+      allowed_mentions: { parse: [] }
+    }});
+  }
+
+  if (interaction.type === 2 && interaction.data?.name === "war-signup") {
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD ก่อนลงชื่อวอร์", flags: 64 } });
+    const eventsQ = await supabase.from("war_events")
+      .select("id,event_name,event_date,registration_type,signup_closes_at")
+      .eq("is_published", true).eq("status", "open")
+      .order("event_date", { ascending: true }).limit(25);
+    if (eventsQ.error) return respond({ type: 4, data: { content: "โหลดรายการวอร์ไม่สำเร็จ: " + eventsQ.error.message, flags: 64 } });
+    const events = eventsQ.data || [];
+    if (!events.length) return respond({ type: 4, data: { content: "ยังไม่มีกิจกรรมวอร์ที่เปิดรับสมัคร", flags: 64 } });
+    const options = events.map((event: any) => {
+      const parts = String(event.event_date || "").split("-");
+      const date = parts.length === 3 ? parts[2] + "/" + parts[1] + "/" + parts[0] : String(event.event_date || "");
+      const type = event.registration_type === "practice" ? "SCRIM" : "GUILD WAR";
+      return { label: (type + " · " + String(event.event_name || "ไม่ระบุชื่อ")).slice(0, 100), value: String(event.id), description: date.slice(0, 100) };
+    });
+    return respond({ type: 4, data: {
+      embeds: [{ title: "⚔️ ลงชื่อเข้าร่วมวอร์", description: "เลือกกิจกรรมที่ต้องการลงชื่อ ระบบจะบันทึกลงฐานข้อมูลกลางและอัปเดตประกาศ Discord ให้", color: 0xD92D45 }],
+      components: [{ type: 1, components: [{ type: 3, custom_id: "guild_war_signup_event_select", placeholder: "เลือก GUILD WAR หรือ SCRIM", min_values: 1, max_values: 1, options }] }],
+      flags: 64
+    }});
+  }
+
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "") === "guild_war_signup_event_select") {
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD ก่อนลงชื่อวอร์", flags: 64 } });
+    const eventId = String(interaction.data?.values?.[0] || "");
+    if (!/^[0-9a-f-]{36}$/i.test(eventId)) return respond({ type: 4, data: { content: "รายการกิจกรรมที่เลือกไม่ถูกต้อง", flags: 64 } });
+    const eventQ = await supabase.from("war_events")
+      .select("id,event_name,event_date,start_time,registration_type,signup_closes_at,status,is_published")
+      .eq("id", eventId).maybeSingle();
+    if (eventQ.error || !eventQ.data || eventQ.data.status !== "open" || eventQ.data.is_published !== true) {
+      return respond({ type: 4, data: { content: "กิจกรรมนี้ไม่พร้อมให้ลงชื่อแล้ว กรุณาใช้ /war-signup เพื่อโหลดรายการใหม่", flags: 64 } });
+    }
+    const event = eventQ.data;
+    const parts = String(event.event_date || "").split("-");
+    const date = parts.length === 3 ? parts[2] + "/" + parts[1] + "/" + parts[0] : String(event.event_date || "");
+    const type = event.registration_type === "practice" ? "SCRIM" : "GUILD WAR";
+    return respond({ type: 4, data: {
+      embeds: [{ title: "⚔️ " + type + " · " + String(event.event_name || ""), description: date + (event.start_time ? " เวลา " + String(event.start_time).slice(0,5) : "") + "\\nกดปุ่มด้านล่างเพื่อลงชื่อหรือถอนชื่อ ระบบจะตรวจสอบกำหนดปิดรับสมัครให้อัตโนมัติ", color: 0xD92D45 }],
+      components: [{ type: 1, components: [
+        { type: 2, style: 3, label: "ลงชื่อเข้าร่วม", custom_id: "war_signup_join:" + eventId },
+        { type: 2, style: 4, label: "ถอนชื่อออก", custom_id: "war_signup_withdraw:" + eventId }
+      ]}],
       flags: 64,
       allowed_mentions: { parse: [] }
     }});
@@ -915,10 +964,6 @@ Deno.serve(async (request: Request) => {
       flags: 64,
       allowed_mentions: { parse: [] }
     }});
-  }
-
-  if (interaction.type === 3 && String(interaction.data?.custom_id || "") === "profile_edit_shortcut") {
-    return respond({ type: 4, data: { content: "ใช้คำสั่ง /edit-profile เพื่อเปิดแบบฟอร์มแก้ไขข้อมูลสมาชิก", flags: 64 } });
   }
 
 
