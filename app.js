@@ -10777,6 +10777,47 @@ async function invokePersonalAnnouncement(action, payload = {}) {
 function getPersonalAnnouncementSelectedRoles() {
   return [...document.querySelectorAll("[data-personal-announcement-role]:checked")].map(input => input.value);
 }
+let personalAnnouncementImageUploadsPending = 0;
+async function uploadPersonalAnnouncementImage(file, target) {
+  if (!canManageDiscordIntegration() || !currentUser?.id) throw new Error("ไม่มีสิทธิ์อัปโหลดรูปภาพประกาศ");
+  if (!file) return;
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+  if (!allowedTypes.includes(file.type)) throw new Error("รองรับเฉพาะ JPG, PNG, WEBP และ GIF");
+  if (file.size > 8 * 1024 * 1024) throw new Error("รูปภาพต้องมีขนาดไม่เกิน 8 MB");
+  const input = $("personal-announcement-" + target);
+  const status = $("personal-announcement-" + target + "-upload-status");
+  const button = document.querySelector('[data-personal-announcement-image-upload="' + target + '"]');
+  if (!input) throw new Error("ไม่พบช่อง URL รูปภาพ");
+  personalAnnouncementImageUploadsPending++;
+  updatePersonalAnnouncementPreview();
+  if (button) { button.disabled = true; button.textContent = "กำลังอัปโหลด..."; }
+  if (status) status.textContent = "กำลังอัปโหลดรูปภาพ...";
+  try {
+    const uploadFile = file.type === "image/gif"
+      ? file
+      : await prepareStorageImageForUpload(file, { maxDimension: 1920, quality: 0.84, forceWebP: true });
+    const safeName = uploadFile.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(-80) || "announcement-image.webp";
+    const path = currentUser.id + "/discord-embeds/" + crypto.randomUUID() + "-" + safeName;
+    const { error } = await supabaseClient.storage.from("discord-embed-images").upload(path, uploadFile, {
+      contentType: uploadFile.type, cacheControl: "31536000", upsert: false
+    });
+    if (error) throw error;
+    const { data } = supabaseClient.storage.from("discord-embed-images").getPublicUrl(path);
+    if (!data?.publicUrl) throw new Error("สร้าง URL รูปภาพไม่สำเร็จ");
+    input.value = data.publicUrl;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    if (status) status.textContent = "อัปโหลดสำเร็จ · พร้อมใช้ในประกาศ";
+  } catch (error) {
+    if (status) status.textContent = "อัปโหลดไม่สำเร็จ: " + (error.message || "กรุณาลองใหม่");
+    throw error;
+  } finally {
+    personalAnnouncementImageUploadsPending = Math.max(0, personalAnnouncementImageUploadsPending - 1);
+    if (button) { button.disabled = false; button.textContent = target === "thumbnail" ? "เลือกรูป Thumbnail จากเครื่อง" : "เลือกรูป Main Image จากเครื่อง"; }
+    const fileInput = $("personal-announcement-" + target + "-file");
+    if (fileInput) fileInput.value = "";
+    updatePersonalAnnouncementPreview();
+  }
+}
 function updatePersonalAnnouncementPreview() {
   const title = String($("personal-announcement-title")?.value || "").trim();
   const message = String($("personal-announcement-message")?.value || "").trim();
@@ -10785,11 +10826,16 @@ function updatePersonalAnnouncementPreview() {
     const heading = document.createElement("strong"); heading.textContent = "📢 " + (title || "หัวข้อประกาศ");
     const paragraph = document.createElement("p"); paragraph.textContent = message || "รายละเอียดประกาศจะแสดงตรงนี้";
     const footer = document.createElement("small"); footer.textContent = "4AM GUILD · Personal Announcement";
-    preview.replaceChildren(heading, paragraph, footer);
+    const images = document.createElement("div"); images.className = "personal-announcement-preview-images";
+    const thumbnailUrl = String($("personal-announcement-thumbnail")?.value || "").trim();
+    const imageUrl = String($("personal-announcement-image")?.value || "").trim();
+    if (thumbnailUrl) { const img = document.createElement("img"); img.className = "is-thumbnail"; img.src = thumbnailUrl; img.alt = "Announcement thumbnail preview"; img.loading = "lazy"; img.onerror = () => img.remove(); images.append(img); }
+    if (imageUrl) { const img = document.createElement("img"); img.src = imageUrl; img.alt = "Announcement main image preview"; img.loading = "lazy"; img.onerror = () => img.remove(); images.append(img); }
+    preview.replaceChildren(heading, paragraph, ...(images.childElementCount ? [images] : []), footer);
   }
   const target = $("personal-announcement-target-all")?.checked || getPersonalAnnouncementSelectedRoles().length > 0;
   const send = $("personal-announcement-send");
-  if (send) send.disabled = !title || !message || !target || !$("personal-announcement-channel")?.value;
+  if (send) send.disabled = !title || !message || !target || !$("personal-announcement-channel")?.value || personalAnnouncementImageUploadsPending > 0;
 }
 function renderPersonalAnnouncementRoles() {
   const box = $("personal-announcement-roles"); if (!box) return;
@@ -10848,6 +10894,9 @@ async function sendPersonalAnnouncement() {
   const title = String($("personal-announcement-title")?.value || "").trim(), message = String($("personal-announcement-message")?.value || "").trim();
   const channelId = String($("personal-announcement-channel")?.value || ""), targetAll = $("personal-announcement-target-all")?.checked === true, roleIds = getPersonalAnnouncementSelectedRoles();
   if (!title || !message || !channelId || (!targetAll && !roleIds.length)) { alert("กรุณากรอกหัวข้อ เนื้อหา เลือกห้องประกาศ และเลือกกลุ่มสมาชิกให้ครบ"); return; }
+  if (personalAnnouncementImageUploadsPending > 0) { alert("กรุณารอให้อัปโหลดรูปภาพเสร็จก่อนส่งประกาศ"); return; }
+  const thumbnailUrl = String($("personal-announcement-thumbnail")?.value || "").trim();
+  const imageUrl = String($("personal-announcement-image")?.value || "").trim();
   const button = $("personal-announcement-send"), status = $("personal-announcement-send-status"), results = $("personal-announcement-send-results");
   if (button) { button.disabled = true; button.textContent = "กำลังตรวจสอบผู้รับ..."; }
   if (status) status.textContent = "กำลังตรวจสอบจำนวนสมาชิกเป้าหมายก่อนส่ง...";
@@ -10858,7 +10907,7 @@ async function sendPersonalAnnouncement() {
     if (!confirm("ยืนยันส่งประกาศนี้หรือไม่?\n\nหัวข้อ: " + title + "\nกลุ่มเป้าหมาย: " + targetLabel + "\nจำนวน DM: " + preview.recipient_count + " คน\nโพสต์สาธารณะ: #" + (channel?.name || channelId) + "\n\nข้อความที่ส่งไปแล้วไม่สามารถเรียกคืนได้")) return;
     if (button) button.textContent = "กำลังโพสต์และส่ง DM...";
     if (status) status.textContent = "กำลังโพสต์ใน Discord และทยอยส่ง DM ให้สมาชิก กรุณาอย่าปิดหน้านี้";
-    const data = await invokePersonalAnnouncement("send", { title, message, channel_id:channelId, role_ids:roleIds, target_all:targetAll, confirm_send:true });
+    const data = await invokePersonalAnnouncement("send", { title, message, channel_id:channelId, role_ids:roleIds, target_all:targetAll, thumbnail_url:thumbnailUrl, image_url:imageUrl, confirm_send:true });
     if (status) status.textContent = data.message + (data.audit_saved ? " · บันทึกประวัติแล้ว" : " · ส่งแล้วแต่บันทึกประวัติไม่สำเร็จ");
     if (results) results.innerHTML = '<div class="personal-announcement-result-grid"><div><strong>' + data.recipient_count + '</strong><span>ผู้รับเป้าหมาย</span></div><div class="is-success"><strong>' + data.dm_sent + '</strong><span>DM สำเร็จ</span></div><div class="' + (data.dm_failed ? "is-error" : "") + '"><strong>' + data.dm_failed + '</strong><span>DM ไม่สำเร็จ</span></div><div><strong>' + data.dm_skipped + '</strong><span>อยู่นอกกลุ่มที่เลือก</span></div></div>' +
       (data.failures?.length ? '<details class="personal-announcement-failures"><summary>ตรวจสอบ DM ที่ส่งไม่สำเร็จ</summary><ul>' + data.failures.map(item => '<li><strong>' + escapeHTML(item.character_name || item.discord_user_id) + '</strong> — ' + escapeHTML(item.reason) + '</li>').join("") + '</ul></details>' : '');
@@ -10877,6 +10926,19 @@ function registerPersonalAnnouncementEvents() {
   $("personal-announcement-target-all")?.addEventListener("change", () => { document.querySelectorAll("[data-personal-announcement-role]").forEach(input => input.disabled = $("personal-announcement-target-all").checked); updatePersonalAnnouncementPreview(); });
   $("personal-announcement-title")?.addEventListener("input", updatePersonalAnnouncementPreview);
   $("personal-announcement-message")?.addEventListener("input", updatePersonalAnnouncementPreview);
+  ["thumbnail", "image"].forEach(target => {
+    document.querySelector('[data-personal-announcement-image-upload="' + target + '"]')?.addEventListener("click", () => $("personal-announcement-" + target + "-file")?.click());
+    $("personal-announcement-" + target + "-file")?.addEventListener("change", event => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      void uploadPersonalAnnouncementImage(file, target).catch(error => {
+        console.error("Personal announcement image upload:", error);
+        const status = $("personal-announcement-" + target + "-upload-status");
+        if (status) status.textContent = error.message || "อัปโหลดไม่สำเร็จ";
+      });
+    });
+    $("personal-announcement-" + target)?.addEventListener("input", updatePersonalAnnouncementPreview);
+  });
   $("personal-announcement-channel")?.addEventListener("change", updatePersonalAnnouncementPreview);
 }
 
