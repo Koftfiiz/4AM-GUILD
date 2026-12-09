@@ -10854,6 +10854,19 @@ function renderPersonalAnnouncementChannels() {
     '<option value="' + escapeHTML(channel.id) + '">' + (Number(channel.type) === 5 ? "📣 #" : "#") + escapeHTML(channel.name) + '</option>'
   ).join("");
 }
+async function watchPersonalAnnouncementQueue(announcementId) {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    try {
+      const data = await invokePersonalAnnouncement("history");
+      const row = (data.history || []).find(item => String(item.id) === String(announcementId));
+      if (!row) return;
+      await loadPersonalAnnouncementHistory();
+      const queue = row.results?.dm_queue || {};
+      if (Number(queue.pending || 0) + Number(queue.processing || 0) === 0) return;
+    } catch (error) { console.warn("ติดตามคิว DM ไม่สำเร็จ:", error); }
+  }
+}
 async function loadPersonalAnnouncementHistory() {
   const box = $("personal-announcement-history"); if (!box) return;
   box.innerHTML = '<p class="muted">กำลังโหลดประวัติ...</p>';
@@ -10865,7 +10878,10 @@ async function loadPersonalAnnouncementHistory() {
       const date = row.created_at ? new Intl.DateTimeFormat("th-TH", { timeZone:"Asia/Bangkok", dateStyle:"short", timeStyle:"short", hourCycle:"h23" }).format(new Date(row.created_at)) : "-";
       const target = row.results?.target_none ? "โหมดทดสอบ · ไม่ส่ง DM" : (row.target_all ? "สมาชิกทั้งหมด" : (Array.isArray(row.selected_role_names) && row.selected_role_names.length ? row.selected_role_names.join(", ") : "กลุ่มสมาชิก"));
       const failures = Array.isArray(row.results?.failures) ? row.results.failures : [];
-      return '<article class="personal-announcement-history-item"><div class="personal-announcement-history-main"><div><strong>' + escapeHTML(row.title || "ประกาศ") + '</strong><small>' + escapeHTML(date) + ' · ' + escapeHTML(target) + ' · #' + escapeHTML(row.channel_name || "Discord") + '</small></div><div class="personal-announcement-history-counts"><span class="is-success">DM สำเร็จ ' + Number(row.dm_sent || 0) + '</span><span class="' + (Number(row.dm_failed || 0) ? "is-error" : "") + '">ไม่สำเร็จ ' + Number(row.dm_failed || 0) + '</span></div></div>' +
+      const queue = row.results?.dm_queue || {};
+      const remaining = Number(queue.pending || 0) + Number(queue.processing || 0);
+      const queueStatus = remaining ? '<span class="is-pending">กำลังส่ง ' + Math.max(0, Number(row.dm_sent || 0) + Number(row.dm_failed || 0)) + '/' + Number(row.recipient_count || 0) + '</span>' : (Number(queue.unknown || 0) ? '<span class="is-error">มีรายการไม่ทราบผล ' + Number(queue.unknown || 0) + '</span>' : '');
+      return '<article class="personal-announcement-history-item"><div class="personal-announcement-history-main"><div><strong>' + escapeHTML(row.title || "ประกาศ") + '</strong><small>' + escapeHTML(date) + ' · ' + escapeHTML(target) + ' · #' + escapeHTML(row.channel_name || "Discord") + '</small></div><div class="personal-announcement-history-counts"><span class="is-success">DM สำเร็จ ' + Number(row.dm_sent || 0) + '</span><span class="' + (Number(row.dm_failed || 0) ? "is-error" : "") + '">ไม่สำเร็จ ' + Number(row.dm_failed || 0) + '</span>' + queueStatus + '</div></div>' +
       (failures.length ? '<details><summary>ดูรายชื่อที่ส่งไม่สำเร็จ (' + failures.length + ')</summary><ul>' + failures.map(item => '<li>' + escapeHTML(item.character_name || item.discord_user_id || "สมาชิก") + ' — ' + escapeHTML(item.reason || "ไม่ทราบสาเหตุ") + '</li>').join("") + '</ul></details>' : '') +
       '<div class="personal-announcement-history-actions"><button type="button" class="btn btn-outline" data-personal-announcement-edit="' + escapeHTML(row.id) + '">แก้ไขประกาศ</button><button type="button" class="btn btn-outline" data-personal-announcement-delete="' + escapeHTML(row.id) + '">ลบประวัติ</button></div></article>';
     }).join("") + '</div>';
@@ -10929,6 +10945,7 @@ async function sendPersonalAnnouncement() {
     if (results) results.innerHTML = '<div class="personal-announcement-result-grid"><div><strong>' + data.recipient_count + '</strong><span>ผู้รับเป้าหมาย</span></div><div class="is-success"><strong>' + data.dm_sent + '</strong><span>DM สำเร็จ</span></div><div class="' + (data.dm_failed ? "is-error" : "") + '"><strong>' + data.dm_failed + '</strong><span>DM ไม่สำเร็จ</span></div><div><strong>' + data.dm_skipped + '</strong><span>อยู่นอกกลุ่มที่เลือก</span></div></div>' +
       (data.failures?.length ? '<details class="personal-announcement-failures"><summary>ตรวจสอบ DM ที่ส่งไม่สำเร็จ</summary><ul>' + data.failures.map(item => '<li><strong>' + escapeHTML(item.character_name || item.discord_user_id) + '</strong> — ' + escapeHTML(item.reason) + '</li>').join("") + '</ul></details>' : '');
     await loadPersonalAnnouncementHistory();
+    if (data.queued && data.announcement_id) void watchPersonalAnnouncementQueue(data.announcement_id);
   } catch (error) { if (status) status.textContent = (editingPersonalAnnouncementId ? "แก้ไขประกาศไม่สำเร็จ: " : "ส่งประกาศไม่สำเร็จ: ") + (error.message || "เกิดข้อผิดพลาด"); }
   finally { if (button) { button.textContent = editingPersonalAnnouncementId ? "บันทึกการแก้ไขประกาศ" : "ส่งประกาศส่วนตัว + โพสต์ใน Discord"; updatePersonalAnnouncementPreview(); } }
 }
