@@ -10127,6 +10127,17 @@ body.activity-lightbox-open{overflow:hidden}
 #page-personal-announcement .personal-announcement-field input,#page-personal-announcement .personal-announcement-field textarea,#page-personal-announcement .personal-announcement-field select{width:100%;min-height:43px;padding:10px 12px;border:1px solid rgba(220,55,72,.3);border-radius:8px;background:#0d0b0c;color:#fff;font:inherit}
 #page-personal-announcement .personal-announcement-field textarea{min-height:150px;resize:vertical;line-height:1.65}
 #page-personal-announcement .personal-announcement-field small{color:#aaa}
+#page-personal-announcement .personal-announcement-image-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+#page-personal-announcement .personal-announcement-image-field{min-width:0;padding:12px;border:1px solid rgba(255,255,255,.09);border-radius:9px;background:#100d0e}
+#page-personal-announcement .personal-announcement-image-upload-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:8px}
+#page-personal-announcement .personal-announcement-image-upload-row button{min-height:36px;padding:7px 11px;font-size:13px}
+#page-personal-announcement .personal-announcement-image-upload-row small,#page-personal-announcement .personal-announcement-image-note{font-size:12px;color:#a99da0;line-height:1.5}
+#page-personal-announcement .personal-announcement-image-upload-row button:disabled{opacity:.6;cursor:wait}
+#page-personal-announcement .personal-announcement-image-note{display:block;margin-top:8px}
+#page-personal-announcement .personal-announcement-preview-images{display:grid;gap:9px;margin-top:12px}
+#page-personal-announcement .personal-announcement-preview-images img{display:block;max-width:100%;max-height:260px;object-fit:contain;border-radius:7px;background:#090909}
+#page-personal-announcement .personal-announcement-preview-images img.is-thumbnail{max-width:120px;max-height:120px;object-fit:cover}
+@media(max-width:720px){#page-personal-announcement .personal-announcement-image-fields{grid-template-columns:1fr}#page-personal-announcement .personal-announcement-image-upload-row{align-items:flex-start;flex-direction:column}}
 #page-personal-announcement .personal-announcement-preview-wrap{margin-top:18px;padding:13px;border:1px solid rgba(220,55,72,.2);border-radius:10px;background:#0d0b0c}
 #page-personal-announcement .personal-announcement-preview-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:#fff}
 #page-personal-announcement .personal-announcement-preview-heading span{color:#e36a78;letter-spacing:.08em}
