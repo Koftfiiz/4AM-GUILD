@@ -9705,6 +9705,12 @@ body.gallery-lightbox-open{overflow:hidden}
 .discord-embed-studio-editor,.discord-embed-studio-preview-panel{display:grid;gap:13px;min-width:0;padding:16px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:#171820}
 .discord-embed-studio-editor h3,.discord-embed-studio-preview-panel h3{margin:0;color:#ff8297;font-size:17px}
 .discord-embed-studio-editor textarea{resize:vertical;line-height:1.5}
+.discord-embed-studio-image-field{display:grid;gap:7px;min-width:0}
+.discord-embed-studio-upload-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.discord-embed-studio-upload-row button{min-height:36px;padding:7px 12px;font-size:13px}
+.discord-embed-studio-upload-row small{color:#9ea1ad;font-size:12px;line-height:1.4}
+.discord-embed-studio-upload-row button:disabled{opacity:.6;cursor:wait}
+@media(max-width:720px){.discord-embed-studio-upload-row{align-items:flex-start;flex-direction:column}.discord-embed-studio-upload-row small{font-size:12px}}
 .discord-embed-studio-two{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px}
 .discord-embed-studio-two label{display:grid;gap:7px;color:#d6d7df;font-size:14px}
 .discord-embed-studio-two input[type="color"]{height:42px;padding:4px}
