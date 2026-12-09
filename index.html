@@ -1452,6 +1452,7 @@
           <div class="panel-heading"><div><span class="panel-kicker">01 · TARGET AUDIENCE</span><h3>เลือกกลุ่มสมาชิกที่ต้องการรับประกาศ</h3></div><button type="button" class="btn btn-outline" id="personal-announcement-refresh">รีเฟรช Role / ห้อง</button></div>
           <p id="personal-announcement-load-status" class="muted">กำลังโหลด Role และห้อง Discord...</p>
           <label class="personal-announcement-all"><input type="checkbox" id="personal-announcement-target-all"><span><strong>สมาชิกทั้งหมด</strong><small>ส่งให้สมาชิกที่เชื่อมบัญชีเว็บไซต์กับ Discord และยังเป็นสมาชิก Active ของกิลด์</small></span></label>
+          <label class="personal-announcement-all personal-announcement-test-option"><input type="checkbox" id="personal-announcement-target-none"><span><strong>ไม่ส่ง DM / ไม่เลือก Role (โหมดทดสอบบอท)</strong><small>โพสต์เฉพาะในห้อง Discord ที่เลือก โดยไม่ส่งข้อความส่วนตัวให้สมาชิก</small></span></label>
           <div id="personal-announcement-roles" class="personal-announcement-roles"><p class="muted">กำลังโหลด Discord Roles...</p></div>
           <div class="personal-announcement-target-actions"><button type="button" class="btn btn-outline" id="personal-announcement-select-roles">เลือกทุก Role</button><button type="button" class="btn btn-outline" id="personal-announcement-clear-roles">ล้างการเลือก</button><button type="button" class="btn btn-primary" id="personal-announcement-preview">ตรวจสอบจำนวนผู้รับ</button></div>
           <div id="personal-announcement-recipient-preview" class="personal-announcement-recipient-preview" aria-live="polite">ยังไม่ได้ตรวจสอบกลุ่มผู้รับ</div>
@@ -1481,7 +1482,7 @@
           <small class="personal-announcement-image-note">รูปภาพจะแสดงใน Embed ของประกาศทั้งในห้อง Discord และ DM ของสมาชิก</small>
           <label class="personal-announcement-field"><span>ห้อง Discord สำหรับโพสต์ประกาศสาธารณะ</span><select id="personal-announcement-channel"><option value="">เลือกห้อง Discord...</option></select><small>เลือกได้เฉพาะห้องข้อความและห้องประกาศใน Server 4AM</small></label>
           <div class="personal-announcement-preview-wrap"><div class="personal-announcement-preview-heading"><strong>ตัวอย่างข้อความ</strong><span>PREVIEW</span></div><div id="personal-announcement-live-preview" class="personal-announcement-live-preview"><strong>📢 หัวข้อประกาศ</strong><p>รายละเอียดประกาศจะแสดงตรงนี้</p><small>4AM GUILD · Personal Announcement</small></div></div>
-          <div class="personal-announcement-send-row"><button type="button" class="btn btn-primary" id="personal-announcement-send" disabled>ส่งประกาศส่วนตัว + โพสต์ใน Discord</button></div>
+          <div class="personal-announcement-send-row"><button type="button" class="btn btn-primary" id="personal-announcement-send" disabled>ส่งประกาศส่วนตัว + โพสต์ใน Discord</button><button type="button" class="btn btn-outline hidden" id="personal-announcement-cancel-edit">ยกเลิกการแก้ไข</button></div>
           <p id="personal-announcement-send-status" class="message" aria-live="polite"></p>
           <div id="personal-announcement-send-results" class="personal-announcement-send-results" aria-live="polite"></div>
         </section>
