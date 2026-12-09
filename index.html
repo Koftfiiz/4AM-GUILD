@@ -1460,6 +1460,25 @@
           <div class="panel-heading"><div><span class="panel-kicker">02 · ANNOUNCEMENT CONTENT</span><h3>เขียนประกาศ</h3></div></div>
           <label class="personal-announcement-field"><span>หัวข้อประกาศ</span><input id="personal-announcement-title" type="text" maxlength="200" placeholder="เช่น ขอความร่วมมืออัปเดตข้อมูลสมาชิก"></label>
           <label class="personal-announcement-field"><span>รายละเอียดประกาศ</span><textarea id="personal-announcement-message" rows="7" maxlength="3500" placeholder="พิมพ์รายละเอียดประกาศที่ต้องการส่งให้สมาชิก..."></textarea><small>สูงสุด 3,500 ตัวอักษร · ข้อความเดียวกันจะถูกส่งทั้งใน DM และห้องประกาศ</small></label>
+          <div class="personal-announcement-image-fields">
+            <div class="personal-announcement-image-field">
+              <label class="personal-announcement-field"><span>Thumbnail URL</span><input id="personal-announcement-thumbnail" type="url" placeholder="https://..."></label>
+              <div class="personal-announcement-image-upload-row">
+                <button type="button" class="btn btn-outline" data-personal-announcement-image-upload="thumbnail">เลือกรูป Thumbnail จากเครื่อง</button>
+                <input id="personal-announcement-thumbnail-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                <small id="personal-announcement-thumbnail-upload-status">JPG, PNG, WEBP, GIF · ไม่เกิน 8 MB</small>
+              </div>
+            </div>
+            <div class="personal-announcement-image-field">
+              <label class="personal-announcement-field"><span>Main Image URL</span><input id="personal-announcement-image" type="url" placeholder="https://..."></label>
+              <div class="personal-announcement-image-upload-row">
+                <button type="button" class="btn btn-outline" data-personal-announcement-image-upload="image">เลือกรูป Main Image จากเครื่อง</button>
+                <input id="personal-announcement-image-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                <small id="personal-announcement-image-upload-status">JPG, PNG, WEBP, GIF · ไม่เกิน 8 MB</small>
+              </div>
+            </div>
+          </div>
+          <small class="personal-announcement-image-note">รูปภาพจะแสดงใน Embed ของประกาศทั้งในห้อง Discord และ DM ของสมาชิก</small>
           <label class="personal-announcement-field"><span>ห้อง Discord สำหรับโพสต์ประกาศสาธารณะ</span><select id="personal-announcement-channel"><option value="">เลือกห้อง Discord...</option></select><small>เลือกได้เฉพาะห้องข้อความและห้องประกาศใน Server 4AM</small></label>
           <div class="personal-announcement-preview-wrap"><div class="personal-announcement-preview-heading"><strong>ตัวอย่างข้อความ</strong><span>PREVIEW</span></div><div id="personal-announcement-live-preview" class="personal-announcement-live-preview"><strong>📢 หัวข้อประกาศ</strong><p>รายละเอียดประกาศจะแสดงตรงนี้</p><small>4AM GUILD · Personal Announcement</small></div></div>
           <div class="personal-announcement-send-row"><button type="button" class="btn btn-primary" id="personal-announcement-send" disabled>ส่งประกาศส่วนตัว + โพสต์ใน Discord</button></div>
