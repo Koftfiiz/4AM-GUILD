@@ -92,22 +92,54 @@ async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: bool
   if (!commandsResponse.ok) throw new Error("Could not read Discord guild commands (" + commandsResponse.status + "): " + (await commandsResponse.text()).slice(0, 300));
   const commands = await commandsResponse.json();
   const desired = [
-    { name: "website", description: "แสดงลิงก์เว็บไซต์ 4AM", type: 1, default_member_permissions: "0" },
+    { name: "website", description: "แสดงลิงก์เว็บไซต์ 4AM", type: 1, default_member_permissions: null },
     { name: "h", description: "แสดงคำสั่งทั้งหมดของบอท 4AM GUILD", type: 1 },
     { name: "warleave", description: "เปิดเมนูแจ้งลาวอร์", type: 1, default_member_permissions: "0" },
-    { name: "refresh-leave-center", description: "รีเฟรชประกาศ WAR LEAVE CENTER ในห้องแจ้งลาวอร์", type: 1 }
+    { name: "war-checkin", description: "เลือกอีเวนต์และเปิดระบบยืนยันความพร้อมวอร์", type: 1 },
+    { name: "refresh-leave-center", description: "รีเฟรชประกาศ WAR LEAVE CENTER ในห้องแจ้งลาวอร์", type: 1 },
+    {
+      name: "edit-profile",
+      description: "แก้ไขชื่อตัวละคร อาชีพ และสังกัดของตัวเอง",
+      type: 1,
+      // No slash-command options: /edit-profile opens a prefilled Discord modal.
+      options: []
+    }
   ];
+  async function discordCommandRequest(url: string, init: RequestInit): Promise<Response> {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const response = await fetch(url, init);
+      if (response.status !== 429 || attempt === 3) return response;
+      const rateLimit = await response.clone().json().catch(() => ({}));
+      const retryAfter = Number(rateLimit.retry_after || 1);
+      const waitMs = Math.min(6000, Math.max(250, retryAfter * 1000 + 200));
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+    throw new Error("Discord command request retry limit reached");
+  }
+
   let helpCommandId = "";
   let changed = false;
   for (const payload of desired) {
     const existing = Array.isArray(commands) ? commands.find((command: any) => command.name === payload.name && Number(command.type || 1) === 1) : null;
     if (existing?.id) {
-      const updateResponse = await fetch(commandsUrl + "/" + existing.id, { method: "PATCH", headers, body: JSON.stringify(payload) });
-      if (!updateResponse.ok) throw new Error("Could not update /" + payload.name + " command (" + updateResponse.status + "): " + (await updateResponse.text()).slice(0, 300));
-      const updated = await updateResponse.json();
-      if (payload.name === "h") helpCommandId = String(updated.id || existing.id);
+      const permissionsMatch = String(existing.default_member_permissions ?? "") === String(payload.default_member_permissions ?? "");
+      const optionsMatch = !("options" in payload) || JSON.stringify(existing.options || []) === JSON.stringify(payload.options || []);
+      const needsUpdate =
+        existing.description !== payload.description ||
+        Number(existing.type || 1) !== Number(payload.type || 1) ||
+        !permissionsMatch ||
+        !optionsMatch;
+      if (needsUpdate) {
+        const updateResponse = await discordCommandRequest(commandsUrl + "/" + existing.id, { method: "PATCH", headers, body: JSON.stringify(payload) });
+        if (!updateResponse.ok) throw new Error("Could not update /" + payload.name + " command (" + updateResponse.status + "): " + (await updateResponse.text()).slice(0, 300));
+        const updated = await updateResponse.json();
+        changed = true;
+        if (payload.name === "h") helpCommandId = String(updated.id || existing.id);
+      } else if (payload.name === "h") {
+        helpCommandId = String(existing.id);
+      }
     } else {
-      const createResponse = await fetch(commandsUrl, { method: "POST", headers, body: JSON.stringify(payload) });
+      const createResponse = await discordCommandRequest(commandsUrl, { method: "POST", headers, body: JSON.stringify(payload) });
       if (!createResponse.ok) throw new Error("Could not create /" + payload.name + " command (" + createResponse.status + "): " + (await createResponse.text()).slice(0, 300));
       const created = await createResponse.json();
       changed = true;
@@ -115,24 +147,8 @@ async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: bool
     }
   }
 
-  const rolePermissions: Record<string, string[]> = {
-    website: ["1482073441501970513","1571418707664568393","1486243901684846722","1482056711010517154","1482628986558222440"],
-    warleave: ["1571418707664568393","1486243901684846722","1482056711010517154","1482628986558222440"],
-    "refresh-leave-center": ["1571418707664568393","1486243901684846722","1482056711010517154","1482628986558222440"]
-  };
-  const latestCommandsResponse = await fetch(commandsUrl, { headers });
-  if (!latestCommandsResponse.ok) throw new Error("Could not reload commands for role permissions (" + latestCommandsResponse.status + ")");
-  const latestCommands = await latestCommandsResponse.json();
-  for (const [commandName, roleIds] of Object.entries(rolePermissions)) {
-    const command = Array.isArray(latestCommands) ? latestCommands.find((item: any) => item.name === commandName && Number(item.type || 1) === 1) : null;
-    if (!command?.id) throw new Error("Could not find /" + commandName + " command");
-    const permissionResponse = await fetch("https://discord.com/api/v10/applications/" + applicationId + "/guilds/" + guildId + "/commands/" + command.id + "/permissions", {
-      method: "PUT",
-      headers,
-      body: JSON.stringify({ permissions: roleIds.map((id) => ({ id, type: 1, permission: true })) })
-    });
-    if (!permissionResponse.ok) throw new Error("Could not set /" + commandName + " permissions (" + permissionResponse.status + "): " + (await permissionResponse.text()).slice(0, 300));
-  }
+  // Discord does not allow bot tokens to call the guild command-permissions endpoint.
+  // Keep command registration separate; configure role-specific access in Server Settings > Integrations.
   return { registered: changed, commandId: helpCommandId || undefined };
 }
 
@@ -698,7 +714,14 @@ Deno.serve(async (request: Request) => {
       const commands = await commandsResponse.json();
       const slashCommands = (Array.isArray(commands) ? commands : [])
         .filter((command: any) => Number(command.type || 1) === 1)
-        .sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+        .sort((a: any, b: any) => {
+          const commandOrder = ["h", "edit-profile", "war-checkin", "refresh-leave-center", "warleave", "website"];
+          const aIndex = commandOrder.indexOf(String(a.name));
+          const bIndex = commandOrder.indexOf(String(b.name));
+          const safeA = aIndex < 0 ? commandOrder.length : aIndex;
+          const safeB = bIndex < 0 ? commandOrder.length : bIndex;
+          return safeA - safeB || String(a.name).localeCompare(String(b.name));
+        });
       const lines = slashCommands.map((command: any) => {
         const options = Array.isArray(command.options) && command.options.length
           ? "\n   ตัวเลือก: " + command.options.map((option: any) => String(option.name) + (option.required ? " (จำเป็น)" : "")).join(", ")
@@ -753,8 +776,207 @@ Deno.serve(async (request: Request) => {
   async function linkedMember() {
     const link = await supabase.from("discord_accounts").select("user_id,verified,guild_member_verified").eq("discord_user_id", discordUserId).maybeSingle();
     if (link.error || !link.data || link.data.verified !== true || link.data.guild_member_verified !== true) return null;
-    const member = await supabase.from("guild_members").select("user_id,character_name,nickname,role,active,membership_status").eq("user_id", link.data.user_id).eq("active", true).eq("membership_status", "active").maybeSingle();
+    const member = await supabase.from("guild_members").select("user_id,character_name,nickname,game_class,role,active,membership_status").eq("user_id", link.data.user_id).eq("active", true).eq("membership_status", "active").maybeSingle();
     return member.error ? null : member.data;
+  }
+
+
+  async function auditWarSignupInteraction(args: {
+    eventId?: string | null;
+    action: "join" | "withdraw";
+    actor?: any;
+    outcome: string;
+    responseMessage?: string;
+    errorDetail?: string;
+  }) {
+    try {
+      let interactionCreatedAt: string | null = null;
+      try {
+        const snowflake = BigInt(String(interaction.id || ""));
+        interactionCreatedAt = new Date(Number((snowflake >> 22n) + 1420070400000n)).toISOString();
+      } catch {
+        interactionCreatedAt = null;
+      }
+      const { error } = await supabase.from("war_signup_interaction_audit").insert({
+        interaction_id: String(interaction.id || crypto.randomUUID()),
+        discord_user_id: discordUserId,
+        guild_id: interaction.guild_id ? String(interaction.guild_id) : null,
+        channel_id: interaction.channel_id ? String(interaction.channel_id) : null,
+        event_id: args.eventId || null,
+        member_id: args.actor?.user_id || null,
+        character_name: args.actor?.character_name || null,
+        action: args.action,
+        custom_id: String(interaction.data?.custom_id || ""),
+        outcome: args.outcome,
+        response_message: args.responseMessage ? String(args.responseMessage).slice(0, 1000) : null,
+        error_detail: args.errorDetail ? String(args.errorDetail).slice(0, 2000) : null,
+        interaction_created_at: interactionCreatedAt,
+      });
+      if (error) console.error("[WAR SIGNUP AUDIT] Insert failed:", error.message);
+    } catch (error) {
+      console.error("[WAR SIGNUP AUDIT] Unexpected failure:", error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  if (interaction.type === 2 && interaction.data?.name === "edit-profile") {
+    // A Discord modal must be the initial acknowledgement within 3 seconds.
+    // Do not perform network/database reads before opening it; profile validation
+    // and current-value comparison happen after submission, which is deferred.
+    const classOptions = ["Ironclad", "Bloodstrom", "Celestune", "Numina", "Sylph", "Nightwaker", "Dragonsvelte", "Mystech"];
+    const affiliationChoices = [
+      { label: "4AM", value: "4AM" },
+      { label: "4PM", value: "4PM" },
+      { label: "ยังไม่ระบุสังกัด", value: "unassigned" }
+    ];
+
+    return respond({
+      type: 9,
+      data: {
+        custom_id: "edit_profile_modal",
+        title: "แก้ไขโปรไฟล์สมาชิก",
+        components: [
+          {
+            type: 18,
+            label: "ชื่อตัวละคร",
+            description: "กรอกเฉพาะเมื่อต้องการเปลี่ยนชื่อ (2–40 ตัวอักษร)",
+            component: {
+              type: 4,
+              custom_id: "character_name",
+              style: 1,
+              min_length: 2,
+              max_length: 40,
+              placeholder: "เว้นว่างหากไม่ต้องการเปลี่ยนชื่อ",
+              required: false
+            }
+          },
+          {
+            type: 18,
+            label: "อาชีพ",
+            description: "เลือกเฉพาะเมื่อต้องการเปลี่ยนอาชีพ",
+            component: {
+              type: 3,
+              custom_id: "game_class",
+              placeholder: "ไม่เปลี่ยนอาชีพ",
+              options: classOptions.map((value) => ({ label: value, value })),
+              min_values: 0,
+              max_values: 1,
+              required: false
+            }
+          },
+          {
+            type: 18,
+            label: "สังกัด",
+            description: "เลือกเฉพาะเมื่อต้องการเปลี่ยนสังกัด",
+            component: {
+              type: 3,
+              custom_id: "affiliation",
+              placeholder: "ไม่เปลี่ยนสังกัด",
+              options: affiliationChoices,
+              min_values: 0,
+              max_values: 1,
+              required: false
+            }
+          },
+          {
+            type: 18,
+            label: "เหตุผลในการเปลี่ยนสังกัด",
+            description: "จำเป็นเฉพาะเมื่อเปลี่ยนสังกัด",
+            component: {
+              type: 4,
+              custom_id: "affiliation_reason",
+              style: 2,
+              max_length: 500,
+              placeholder: "ระบุเหตุผล (ถ้ามีการเปลี่ยนสังกัด)",
+              required: false
+            }
+          }
+        ]
+      }
+    });
+  }
+
+  if (interaction.type === 5 && interaction.data?.custom_id === "edit_profile_modal") {
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "ไม่สามารถยืนยันบัญชีสมาชิกได้ กรุณาเชื่อม Discord กับ 4AM GUILD อีกครั้ง", flags: 64 } });
+
+    const findSubmitted = (items: any[], customId: string): any => {
+      for (const item of Array.isArray(items) ? items : []) {
+        if (item?.custom_id === customId) return item;
+        // Discord Components V2 modal fields are wrapped by Label (type 18)
+        // and the submitted field is under "component", not "components".
+        const singleChild = item?.component;
+        if (singleChild) {
+          if (singleChild?.custom_id === customId) return singleChild;
+          const nestedSingle = findSubmitted([singleChild], customId);
+          if (nestedSingle) return nestedSingle;
+        }
+        const nested = findSubmitted(item?.components || [], customId);
+        if (nested) return nested;
+      }
+      return null;
+    };
+    const submitted = interaction.data?.components || [];
+    const characterName = String(findSubmitted(submitted, "character_name")?.value || "").trim();
+    const classValues = findSubmitted(submitted, "game_class")?.values;
+    const affiliationValues = findSubmitted(submitted, "affiliation")?.values;
+    const gameClass = Array.isArray(classValues) && classValues.length ? String(classValues[0]) : "";
+    const affiliation = Array.isArray(affiliationValues) && affiliationValues.length ? String(affiliationValues[0]) : "";
+    const reason = String(findSubmitted(submitted, "affiliation_reason")?.value || "").trim();
+
+    const { data: affiliationRow, error: affiliationError } = await supabase
+      .from("guild_member_affiliations")
+      .select("guild_id")
+      .eq("user_id", actor.user_id)
+      .is("ended_at", null)
+      .maybeSingle();
+    if (affiliationError) return respond({ type: 4, data: { content: "อ่านข้อมูลสังกัดปัจจุบันไม่สำเร็จ: " + affiliationError.message, flags: 64 } });
+    let currentAffiliation = "unassigned";
+    if (affiliationRow?.guild_id) {
+      const { data: guildRow, error: guildError } = await supabase.from("guilds").select("code").eq("id", affiliationRow.guild_id).maybeSingle();
+      if (guildError) return respond({ type: 4, data: { content: "อ่านข้อมูลสังกัดปัจจุบันไม่สำเร็จ: " + guildError.message, flags: 64 } });
+      currentAffiliation = String(guildRow?.code || "unassigned");
+    }
+
+    const normalizedName = characterName || "";
+    const nameChanged = !!normalizedName && normalizedName !== String(actor.character_name || "");
+    const classChanged = !!gameClass && gameClass !== String(actor.game_class || "");
+    const affiliationChanged = !!affiliation && affiliation !== currentAffiliation;
+    if (!nameChanged && !classChanged && !affiliationChanged) {
+      return respond({ type: 4, data: { content: "ไม่มีข้อมูลที่เปลี่ยนแปลง จึงไม่ได้บันทึกข้อมูล", flags: 64 } });
+    }
+    if (affiliationChanged && !reason) {
+      return respond({ type: 4, data: { content: "กรุณาระบุเหตุผลในการเปลี่ยนสังกัดก่อนบันทึก", flags: 64 } });
+    }
+
+    const saved = await supabase.rpc("update_my_guild_profile_from_discord", {
+      p_discord_user_id: discordUserId,
+      p_character_name: nameChanged ? normalizedName : null,
+      p_game_class: classChanged ? gameClass : null,
+      p_guild_code: affiliationChanged ? affiliation : null,
+      p_reason: affiliationChanged ? reason : null
+    });
+    if (saved.error || !saved.data?.success) {
+      return respond({ type: 4, data: { content: "แก้ไขข้อมูลไม่สำเร็จ: " + (saved.error?.message || "กรุณาลองใหม่อีกครั้ง"), flags: 64 } });
+    }
+
+    const changed = saved.data.changed || {};
+    const lines = [];
+    if (changed.character_name) lines.push("**ชื่อตัวละคร:** " + String(changed.character_name));
+    if (changed.game_class) lines.push("**อาชีพ:** " + String(changed.game_class));
+    if (Object.prototype.hasOwnProperty.call(changed, "affiliation")) {
+      const label = changed.affiliation === "unassigned" ? "ยังไม่ระบุสังกัด" : String(changed.affiliation);
+      lines.push("**สังกัด:** " + label);
+    }
+    return respond({ type: 4, data: {
+      embeds: [{
+        title: "✅ แก้ไขข้อมูลสมาชิกเรียบร้อย",
+        description: lines.join("\\n") + "\\n\\nข้อมูลถูกบันทึกลงฐานข้อมูลกลางของ 4AM GUILD แล้ว เว็บไซต์จะอ่านข้อมูลชุดเดียวกันนี้",
+        color: 0xD92D45,
+        footer: { text: "4AM GUILD · Member Profile" }
+      }],
+      flags: 64,
+      allowed_mentions: { parse: [] }
+    }});
   }
 
   if (interaction.type === 2 && interaction.data?.name === "warleave") {
@@ -916,11 +1138,12 @@ Deno.serve(async (request: Request) => {
     return respond({ type: 4, data: { content: "บันทึกช่วงเวลาที่ไม่สะดวกเรียบร้อยแล้ว\nวันที่: **" + startDate.split("-").reverse().join("/") + " – " + endDate.split("-").reverse().join("/") + "**", flags: 64 } });
   }
   async function getRoster(eventId: string) {
-    const [eventQ, partiesQ] = await Promise.all([
-      supabase.from("war_events").select("id,event_name,event_date,is_published,status,description,registration_type,start_time,signup_closes_at,discord_checkin_channel_id,discord_checkin_message_id").eq("id", eventId).maybeSingle(),
-      supabase.from("war_parties").select("id,raid,party_number,war_party_members(member_id)").eq("event_id", eventId).order("raid").order("party_number")
-    ]);
-    if (eventQ.error || !eventQ.data || !eventQ.data.is_published || eventQ.data.status === "cancelled" || partiesQ.error) throw new Error("ไม่พบกิจกรรมวอร์ที่เผยแพร่ หรือกิจกรรมถูกยกเลิกแล้ว");
+    const eventQ = await supabase.from("war_events")
+      .select("id,event_name,event_date,is_published,status,description,registration_type,start_time,signup_closes_at,discord_checkin_channel_id,discord_checkin_message_id")
+      .eq("id", eventId).maybeSingle();
+    if (eventQ.error || !eventQ.data || !eventQ.data.is_published || eventQ.data.status !== "open") {
+      throw new Error("ไม่พบกิจกรรมวอร์ที่เผยแพร่ หรือกิจกรรมไม่ได้อยู่ในสถานะเปิดใช้งาน");
+    }
     const configMatch = String(eventQ.data.description || "").match(/\[\[WAR_CONFIG:(\{.*?\})\]\]/);
     let roundTimes = ["20:00", "20:30"];
     if (configMatch) {
@@ -934,55 +1157,76 @@ Deno.serve(async (request: Request) => {
       }
     }
     const event = { ...eventQ.data, round_times: roundTimes, round_numbers: roundTimes.map((_: string, index: number) => index + 1) };
-    const rows = (partiesQ.data || []).flatMap((party: any) => (party.war_party_members || []).map((slot: any) => ({ member_id: slot.member_id, raid: party.raid, party_number: party.party_number })));
-    const ids = [...new Set(rows.map((x: any) => x.member_id))];
-    if (!ids.length) throw new Error("กิจกรรมนี้ยังไม่มีรายชื่อสมาชิกที่จัดลงตี้");
-    const [membersQ, reservesQ, checkinsQ] = await Promise.all([
-      supabase.from("guild_members").select("user_id,character_name,nickname,active").in("user_id", ids).eq("active", true),
-      supabase.from("war_signups").select("member_id,queue_position,status,available_rounds").eq("event_id", eventId).eq("status", "standby").order("queue_position"),
+    // Read every non-cancelled signup, including members who have not yet been assigned to parties.
+    const signupsQ = await supabase.from("war_signups")
+      .select("member_id,status,queue_position,available_rounds,raid")
+      .eq("event_id", eventId).neq("status", "cancelled")
+      .order("queue_position", { ascending: true, nullsFirst: false });
+    if (signupsQ.error) throw new Error("โหลดรายชื่อผู้ลงชื่อวอร์ไม่สำเร็จ: " + signupsQ.error.message);
+    const signupRows = signupsQ.data || [];
+    const ids = [...new Set(signupRows.map((x: any) => String(x.member_id)))];
+    const [membersQ, checkinsQ] = await Promise.all([
+      ids.length
+        ? supabase.from("guild_members").select("user_id,character_name,nickname,active,membership_status").in("user_id", ids).eq("active", true).eq("membership_status", "active")
+        : Promise.resolve({ data: [], error: null }),
       supabase.from("war_round_checkins").select("member_id,round_number,checked_in_at").eq("event_id", eventId)
     ]);
-    if (membersQ.error || reservesQ.error || checkinsQ.error) throw new Error("โหลดข้อมูลสมาชิก ตัวสำรอง หรือเช็กชื่อไม่สำเร็จ กรุณาตรวจสอบ SQL WAR_ATTENDANCE_CENTER_V2");
-    const reserveIds = (reservesQ.data || []).map((x: any) => x.member_id);
-    const reserveMembersQ = reserveIds.length ? await supabase.from("guild_members").select("user_id,character_name,nickname,active").in("user_id", reserveIds).eq("active", true) : { data: [], error: null };
-    if (reserveMembersQ.error) throw reserveMembersQ.error;
-    const members = new Map((membersQ.data || []).map((m: any) => [m.user_id, m]));
-    const reserveMembers = new Map((reserveMembersQ.data || []).map((m: any) => [m.user_id, m]));
-    const roster = rows.filter((x: any) => members.has(x.member_id)).map((x: any) => ({ ...x, member: members.get(x.member_id) }));
-    const reserves = (reservesQ.data || []).filter((x: any) => reserveMembers.has(x.member_id)).map((x: any) => ({ ...x, available_rounds: Array.isArray(x.available_rounds) ? x.available_rounds.map(Number) : [1, 2], member: reserveMembers.get(x.member_id) }));
-    return { event, roster, reserves, checkins: checkinsQ.data || [] };
-  }
-  function buildMessage(data: any) {
-    const { event, roster, reserves, checkins } = data;
-    const checkMap = new Map(checkins.map((x: any) => [x.round_number + ":" + x.member_id, x]));
-    const fields: any[] = [];
-    const displayName = (x: any) => String(x.member.character_name || x.member.nickname || "สมาชิก");
-    const list = (items: any[], reserve = false) => items.map((x: any) => {
-      const place = reserve ? "สำรอง" : (x.raid + x.party_number);
-      return displayName(x) + " (" + place + ")";
-    }).join("\n").slice(0, 1020) || "—";
-    const rounds = Array.isArray(event.round_numbers) ? event.round_numbers : [1, 2];
-    for (const round of rounds) {
-      const mainDone = roster.filter((x: any) => checkMap.has(round + ":" + x.member_id));
-      const mainPending = roster.filter((x: any) => !checkMap.has(round + ":" + x.member_id));
-      const roundReserves = reserves.filter((x: any) => x.available_rounds.includes(round));
-      const reserveDone = roundReserves.filter((x: any) => checkMap.has(round + ":" + x.member_id));
-      const reservePending = roundReserves.filter((x: any) => !checkMap.has(round + ":" + x.member_id));
-      const roundTime = event.round_times?.[round - 1] || "-";
-      fields.push({ name: "ROUND 0" + round + " · " + roundTime + " · ตัวจริงยืนยันแล้ว " + mainDone.length + "/" + roster.length, value: list(mainDone), inline: false });
-      fields.push({ name: "ROUND 0" + round + " · ตัวจริงยังไม่ยืนยัน " + mainPending.length, value: list(mainPending), inline: false });
-      fields.push({ name: "ROUND 0" + round + " · ตัวสำรองยืนยันแล้ว " + reserveDone.length + "/" + roundReserves.length, value: list(reserveDone, true), inline: false });
-      fields.push({ name: "ROUND 0" + round + " · ตัวสำรองยังไม่ยืนยัน " + reservePending.length, value: list(reservePending, true), inline: false });
+    if (membersQ.error || checkinsQ.error) {
+      throw new Error("โหลดรายชื่อสมาชิกหรือสถานะ READY ไม่สำเร็จ: " + (membersQ.error?.message || checkinsQ.error?.message || "Database error"));
     }
+    const members = new Map((membersQ.data || []).map((m: any) => [m.user_id, m]));
+    const roster = signupRows.filter((x: any) => members.has(x.member_id)).map((x: any) => ({
+      ...x,
+      available_rounds: Array.isArray(x.available_rounds) && x.available_rounds.length ? x.available_rounds.map(Number) : event.round_numbers.slice(),
+      member: members.get(x.member_id)
+    }));
+    return { event, roster, checkins: checkinsQ.data || [] };
+  }
+
+  function buildMessage(data: any) {
+    const { event, roster, checkins } = data;
+    const checkMap = new Map(checkins.map((x: any) => [x.round_number + ":" + x.member_id, x]));
+    const rounds = Array.isArray(event.round_numbers) ? event.round_numbers : [1, 2];
+    const eligible = (round: number) => roster.filter((x: any) => x.available_rounds.includes(round));
+    const readyCount = (round: number) => eligible(round).filter((x: any) => checkMap.has(round + ":" + x.member_id)).length;
+    const lines = roster.map((x: any) => {
+      const name = String(x.member.character_name || x.member.nickname || "สมาชิก").replace(/[\r\n]/g, " ").slice(0, 48);
+      const marks = rounds.map((round: number) => {
+        if (!x.available_rounds.includes(round)) return "—R" + round;
+        return (checkMap.has(round + ":" + x.member_id) ? "✓" : "○") + "R" + round;
+      }).join("  ");
+      const reserve = x.status === "standby" || Number(x.queue_position) > 60 ? " [สำรอง]" : "";
+      return name + reserve + "  " + marks;
+    });
+    const fields: any[] = [];
+    const chunkSize = 12;
+    if (!lines.length) fields.push({ name: "รายชื่อผู้ลงชื่อ", value: "ยังไม่มีสมาชิกลงชื่อเข้าร่วมกิจกรรมนี้", inline: false });
+    else for (let i = 0; i < lines.length; i += chunkSize) {
+      fields.push({
+        name: "รายชื่อผู้ลงชื่อ " + (Math.floor(i / chunkSize) + 1) + "/" + Math.ceil(lines.length / chunkSize),
+        value: lines.slice(i, i + chunkSize).join("\n").slice(0, 1024),
+        inline: false
+      });
+    }
+    const dateLabel = String(event.event_date || "").split("-").reverse().join("/");
+    const summary = rounds.map((round: number) => "R" + round + " READY " + readyCount(round) + "/" + eligible(round).length).join(" · ");
     return {
-      content: "📋 **4AM GUILD — WAR CHECK-IN**\nกิจกรรม: **" + event.event_name + "** · " + event.event_date + "\nสมาชิกกดยืนยันแยกตามรอบ กรุณาตรวจสอบว่ากดยืนยันครบตามความพร้อมจริง",
-      embeds: [{ color: 0xD92D45, title: "WAR READINESS", description: "รายชื่ออ้างอิงจาก Planned Roster และรายชื่อสำรองที่ลงชื่อไว้บนเว็บไซต์ · การกดยืนยันไม่ใช่การยืนยันว่าเข้าตี้ในเกมแล้ว", fields, footer: { text: "4AM GUILD · Discord Check-in" } }],
-      components: [{ type: 1, components: (event.round_numbers || [1, 2]).map((round: number) => ({
-        type: 2, style: 3, label: "✓ ยืนยัน Round 0" + round, custom_id: "war_checkin:" + event.id + ":" + round
+      content: "📋 **4AM GUILD — WAR CHECK-IN**\nกิจกรรม: **" + event.event_name + "** · " + dateLabel +
+        "\nผู้ลงชื่อ " + roster.length + " คน · " + summary,
+      embeds: [{
+        color: 0xD92D45,
+        title: "WAR READINESS",
+        description: "รายชื่อดึงจากผู้ลงชื่อในเว็บไซต์ 4AM GUILD โดยตรง\n**✓ = READY · ○ = ยังไม่ยืนยัน · — = ไม่ได้ลงชื่อรอบนั้น**\nกดปุ่ม READY ด้านล่างเพื่อยืนยัน ระบบจะแสดง ✓ ข้างสถานะรอบของตัวละครทันที",
+        fields,
+        footer: { text: "4AM GUILD · Discord Check-in" }
+      }],
+      components: [{ type: 1, components: rounds.map((round: number) => ({
+        type: 2, style: 3,
+        label: "READY · ROUND 0" + round + " (" + readyCount(round) + "/" + eligible(round).length + ")",
+        custom_id: "war_checkin:" + event.id + ":" + round
       })) }]
     };
   }
-
 
   async function refreshWarSignupAnnouncement(eventId: string) {
     return await syncWarSignupViaCanonical(supabaseUrl, serviceRoleKey, eventId);
@@ -1295,31 +1539,45 @@ Deno.serve(async (request: Request) => {
   if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("war_signup_join:")) {
     const eventId = String(interaction.data.custom_id).slice("war_signup_join:".length);
     if (!/^[0-9a-f-]{36}$/i.test(eventId)) {
+      await auditWarSignupInteraction({ action: "join", outcome: "invalid_event_id", responseMessage: "ปุ่มเข้าร่วมวอร์ไม่ถูกต้อง" });
       return respond({ type: 4, data: { content: "ปุ่มเข้าร่วมวอร์ไม่ถูกต้อง", flags: 64 } });
     }
     const actor = await linkedMember();
     if (!actor) {
+      await auditWarSignupInteraction({ eventId, action: "join", outcome: "unlinked_or_inactive_member", responseMessage: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD และยืนยันการเชื่อมต่อก่อนลงชื่อวอร์" });
       return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD และยืนยันการเชื่อมต่อก่อนลงชื่อวอร์", flags: 64 } });
     }
     const { data: eventRow, error: eventError } = await supabase
       .from("war_events")
       .select("event_name,signup_opens_at,signup_closes_at,status")
       .eq("id", eventId).maybeSingle();
-    if (eventError || !eventRow) return respond({ type: 4, data: { content: "ไม่พบกิจกรรม Guild War นี้", flags: 64 } });
-    if (eventRow.status === "cancelled") return respond({ type: 4, data: { content: "กิจกรรม Guild War นี้ถูกยกเลิกแล้ว", flags: 64 } });
+    if (eventError || !eventRow) {
+      await auditWarSignupInteraction({ eventId, action: "join", actor, outcome: "event_lookup_failed", errorDetail: eventError?.message || "Event not found", responseMessage: "ไม่พบกิจกรรม Guild War นี้" });
+      return respond({ type: 4, data: { content: "ไม่พบกิจกรรม Guild War นี้", flags: 64 } });
+    }
+    if (eventRow.status === "cancelled") {
+      await auditWarSignupInteraction({ eventId, action: "join", actor, outcome: "event_cancelled", responseMessage: "กิจกรรม Guild War นี้ถูกยกเลิกแล้ว" });
+      return respond({ type: 4, data: { content: "กิจกรรม Guild War นี้ถูกยกเลิกแล้ว", flags: 64 } });
+    }
     const now = Date.now();
     const opens = new Date(eventRow.signup_opens_at || 0).getTime();
     const closes = new Date(eventRow.signup_closes_at || 0).getTime();
     if (!Number.isFinite(opens) || now < opens) {
       const label = eventRow.signup_opens_at ? new Date(eventRow.signup_opens_at).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" }) : "ยังไม่กำหนด";
-      return respond({ type: 4, data: { content: "ยังไม่ถึงเวลาเปิดรับสมัคร Guild War · เปิดรับสมัคร " + label + " น.", flags: 64 } });
+      const message = "ยังไม่ถึงเวลาเปิดรับสมัคร Guild War · เปิดรับสมัคร " + label + " น.";
+      await auditWarSignupInteraction({ eventId, action: "join", actor, outcome: "blocked_before_open", responseMessage: message });
+      return respond({ type: 4, data: { content: message, flags: 64 } });
     }
     if (!Number.isFinite(closes) || now >= closes) {
       try {
         await refreshWarSignupAnnouncement(eventId);
-        return respond({ type: 4, data: { content: "กิจกรรมนี้ปิดรับสมัครแล้ว และอัปเดตสถานะประกาศเรียบร้อย", flags: 64 } });
+        const message = "กิจกรรมนี้ปิดรับสมัครแล้ว และอัปเดตสถานะประกาศเรียบร้อย";
+        await auditWarSignupInteraction({ eventId, action: "join", actor, outcome: "blocked_after_close", responseMessage: message });
+        return respond({ type: 4, data: { content: message, flags: 64 } });
       } catch (e) {
-        return respond({ type: 4, data: { content: e instanceof Error ? e.message : "ปิดรับสมัครแล้ว", flags: 64 } });
+        const message = e instanceof Error ? e.message : "ปิดรับสมัครแล้ว";
+        await auditWarSignupInteraction({ eventId, action: "join", actor, outcome: "blocked_after_close_refresh_failed", errorDetail: message, responseMessage: message });
+        return respond({ type: 4, data: { content: message, flags: 64 } });
       }
     }
     const { data: joined, error: joinError } = await supabase.rpc("join_war_signup_from_discord", {
@@ -1327,8 +1585,11 @@ Deno.serve(async (request: Request) => {
       p_discord_user_id: discordUserId
     });
     if (joinError || !joined?.success) {
-      return respond({ type: 4, data: { content: joinError?.message || joined?.message || "ลงชื่อเข้าร่วมวอร์ไม่สำเร็จ", flags: 64 } });
+      const message = joinError?.message || joined?.message || "ลงชื่อเข้าร่วมวอร์ไม่สำเร็จ";
+      await auditWarSignupInteraction({ eventId, action: "join", actor, outcome: "rpc_failed_or_rejected", errorDetail: joinError?.message || joined?.message || "RPC returned success=false", responseMessage: message });
+      return respond({ type: 4, data: { content: message, flags: 64 } });
     }
+    await auditWarSignupInteraction({ eventId, action: "join", actor, outcome: "success", responseMessage: joined.message || "ลงชื่อเข้าร่วมวอร์สำเร็จ" });
     try {
       await refreshWarSignupAnnouncement(eventId);
     } catch (e) {
@@ -1355,15 +1616,23 @@ Deno.serve(async (request: Request) => {
   if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("war_signup_withdraw:")) {
     const eventId = String(interaction.data.custom_id).slice("war_signup_withdraw:".length);
     if (!/^[0-9a-f-]{36}$/i.test(eventId)) {
+      await auditWarSignupInteraction({ action: "withdraw", outcome: "invalid_event_id", responseMessage: "ปุ่มถอนชื่อออกไม่ถูกต้อง" });
       return respond({ type: 4, data: { content: "ปุ่มถอนชื่อออกไม่ถูกต้อง", flags: 64 } });
     }
     const actor = await linkedMember();
-    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD ก่อนถอนชื่อ", flags: 64 } });
+    if (!actor) {
+      await auditWarSignupInteraction({ eventId, action: "withdraw", outcome: "unlinked_or_inactive_member", responseMessage: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD ก่อนถอนชื่อ" });
+      return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD ก่อนถอนชื่อ", flags: 64 } });
+    }
     const { data: eventRow, error: eventError } = await supabase.from("war_events")
       .select("signup_closes_at,status").eq("id", eventId).maybeSingle();
-    if (eventError || !eventRow) return respond({ type: 4, data: { content: "ไม่พบกิจกรรม Guild War นี้", flags: 64 } });
+    if (eventError || !eventRow) {
+      await auditWarSignupInteraction({ eventId, action: "withdraw", actor, outcome: "event_lookup_failed", errorDetail: eventError?.message || "Event not found", responseMessage: "ไม่พบกิจกรรม Guild War นี้" });
+      return respond({ type: 4, data: { content: "ไม่พบกิจกรรม Guild War นี้", flags: 64 } });
+    }
     const deadline = new Date(eventRow.signup_closes_at || "").getTime();
     if (eventRow.status === "cancelled" || !Number.isFinite(deadline) || Date.now() >= deadline) {
+      await auditWarSignupInteraction({ eventId, action: "withdraw", actor, outcome: "blocked_after_close_or_cancelled", responseMessage: "ปิดรับถอนชื่อแล้ว" });
       return respond({ type: 4, data: { content: "ปิดรับถอนชื่อแล้ว", flags: 64 } });
     }
     const { data: cancelled, error: cancelError } = await supabase.rpc("cancel_war_signup_from_discord", {
@@ -1371,8 +1640,11 @@ Deno.serve(async (request: Request) => {
       p_discord_user_id: discordUserId
     });
     if (cancelError || !cancelled?.success) {
-      return respond({ type: 4, data: { content: cancelError?.message || cancelled?.message || "ถอนชื่อออกไม่สำเร็จ", flags: 64 } });
+      const message = cancelError?.message || cancelled?.message || "ถอนชื่อออกไม่สำเร็จ";
+      await auditWarSignupInteraction({ eventId, action: "withdraw", actor, outcome: "rpc_failed_or_rejected", errorDetail: cancelError?.message || cancelled?.message || "RPC returned success=false", responseMessage: message });
+      return respond({ type: 4, data: { content: message, flags: 64 } });
     }
+    await auditWarSignupInteraction({ eventId, action: "withdraw", actor, outcome: "success", responseMessage: "ถอนชื่อออกจาก Guild War เรียบร้อยแล้ว" });
     try {
       await refreshWarSignupAnnouncement(eventId);
     } catch (e) {
@@ -1426,24 +1698,70 @@ Deno.serve(async (request: Request) => {
     if (!actor || !["developer", "leader", "management"].includes(String(actor.role).toLowerCase())) {
       return respond({ type: 4, data: { content: "คำสั่งนี้สงวนสิทธิ์สำหรับ Management ขึ้นไป และต้องเชื่อม Discord กับบัญชี 4AM GUILD แล้ว", flags: 64 } });
     }
-    const eventId = getOption(interaction.data.options || [], "event_id");
-    if (!/^[0-9a-f-]{36}$/i.test(eventId)) return respond({ type: 4, data: { content: "กรุณาระบุ Event ID ที่ถูกต้อง", flags: 64 } });
+    const eventsQ = await supabase.from("war_events").select("id,event_name,event_date,registration_type")
+      .eq("is_published", true).eq("status", "open").order("event_date", { ascending: true }).limit(25);
+    if (eventsQ.error) return respond({ type: 4, data: { content: "โหลดรายการอีเวนต์วอร์ไม่สำเร็จ: " + eventsQ.error.message, flags: 64 } });
+    const events = eventsQ.data || [];
+    if (!events.length) return respond({ type: 4, data: { content: "ยังไม่มีกิจกรรมวอร์ที่เผยแพร่และเปิดใช้งานอยู่", flags: 64 } });
+    const ids = events.map((x: any) => x.id);
+    const signupsQ = await supabase.from("war_signups").select("event_id,status").in("event_id", ids).neq("status", "cancelled");
+    if (signupsQ.error) return respond({ type: 4, data: { content: "โหลดจำนวนผู้ลงชื่อไม่สำเร็จ: " + signupsQ.error.message, flags: 64 } });
+    const counts = new Map<string, number>();
+    for (const row of signupsQ.data || []) counts.set(row.event_id, (counts.get(row.event_id) || 0) + 1);
+    const options = events.map((event: any) => ({
+      label: ((event.registration_type === "practice" ? "SCRIM" : "GUILD WAR") + " · " + event.event_name + " · " + String(event.event_date || "").split("-").reverse().join("/")).slice(0, 100),
+      value: String(event.id),
+      description: "ผู้ลงชื่อ " + (counts.get(event.id) || 0) + " คน"
+    }));
+    return respond({ type: 4, data: {
+      flags: 64,
+      embeds: [{ title: "4AM GUILD · WAR CHECK-IN", description: "เลือกอีเวนต์ที่ต้องการเปิดระบบยืนยันความพร้อม\nระบบจะดึงรายชื่อผู้ลงชื่อจากเว็บไซต์ให้อัตโนมัติ", color: 0xD92D45 }],
+      components: [{ type: 1, components: [{ type: 3, custom_id: "war_checkin_event_select", placeholder: "เลือกอีเวนต์วอร์", min_values: 1, max_values: 1, options }] }]
+    }});
+  }
+
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "") === "war_checkin_event_select") {
+    const actor = await linkedMember();
+    if (!actor || !["developer", "leader", "management"].includes(String(actor.role).toLowerCase())) {
+      return respond({ type: 4, data: { content: "เมนูนี้สงวนสิทธิ์สำหรับ Management ขึ้นไปเท่านั้น", flags: 64 } });
+    }
+    const eventId = String(interaction.data?.values?.[0] || "");
+    if (!/^[0-9a-f-]{36}$/i.test(eventId)) return respond({ type: 4, data: { content: "กรุณาเลือกอีเวนต์วอร์ที่ถูกต้อง", flags: 64 } });
     try {
       const data = await getRoster(eventId);
-      const channelId = String(data.event.discord_checkin_channel_id || "");
-      if (!/^\d{17,20}$/.test(channelId)) return respond({ type: 4, data: { content: "กิจกรรมนี้ยังไม่ได้กำหนด Discord Check-in Channel ID บนเว็บไซต์ กรุณาเปิดกิจกรรมในหน้า จัดตี้วอร์ แล้วบันทึก Channel ID ก่อน", flags: 64 } });
+      const channelId = String(data.event.discord_checkin_channel_id || interaction.channel_id || "");
+      if (!/^\\d{17,20}$/.test(channelId)) throw new Error("ไม่พบ Channel ID กรุณาใช้คำสั่งนี้ภายในห้อง Discord ที่ต้องการใช้เป็นห้องเช็กชื่อ");
       const botToken = Deno.env.get("DISCORD_BOT_TOKEN") || "";
-      if (!botToken) return respond({ type: 4, data: { content: "ไม่พบ DISCORD_BOT_TOKEN ในระบบบอท", flags: 64 } });
-      const existingMessageId = String(data.event.discord_checkin_message_id || "");
-      const endpoint = "https://discord.com/api/v10/channels/" + channelId + "/messages" + (existingMessageId ? "/" + existingMessageId : "");
-      const posted = await fetch(endpoint, {method:existingMessageId?"PATCH":"POST",headers:{Authorization:"Bot "+botToken,"Content-Type":"application/json"},body:JSON.stringify({...buildMessage(data),allowed_mentions:{parse:[]}})});
-      if (!posted.ok) { const detail=(await posted.text()).slice(0,500); return respond({ type: 4, data: { content: "ส่งหรืออัปเดต Embed ใน Discord ไม่สำเร็จ ("+posted.status+"): "+detail, flags: 64 } }); }
-      const message=await posted.json();
-      const saved=await supabase.from("war_events").update({discord_checkin_message_id:String(message.id),discord_checkin_sent_at:new Date().toISOString()}).eq("id",eventId);
-      if(saved.error)return respond({type:4,data:{content:"ส่ง Embed แล้ว แต่บันทึก Message ID ไม่สำเร็จ: "+saved.error.message,flags:64}});
-      return respond({type:4,data:{content:(existingMessageId?"อัปเดต":"ส่ง")+" Embed Check-in ไปยังห้อง Discord ของกิจกรรมนี้เรียบร้อยแล้ว · "+data.event.event_name,flags:64}});
-    } catch (e) {
-      return respond({ type: 4, data: { content: e instanceof Error ? e.message : "เปิดระบบเช็กชื่อไม่สำเร็จ", flags: 64 } });
+      if (!botToken) throw new Error("ไม่พบ DISCORD_BOT_TOKEN ในระบบบอท");
+      const existingId = String(data.event.discord_checkin_message_id || "");
+      let method = existingId ? "PATCH" : "POST";
+      let endpoint = "https://discord.com/api/v10/channels/" + channelId + "/messages" + (existingId ? "/" + existingId : "");
+      let posted = await fetch(endpoint, {
+        method, headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...buildMessage(data), allowed_mentions: { parse: [] } })
+      });
+      if (existingId && posted.status === 404) {
+        method = "POST";
+        endpoint = "https://discord.com/api/v10/channels/" + channelId + "/messages";
+        posted = await fetch(endpoint, {
+          method, headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" },
+          body: JSON.stringify({ ...buildMessage(data), allowed_mentions: { parse: [] } })
+        });
+      }
+      if (!posted.ok) throw new Error("ส่งหรืออัปเดตข้อความ Check-in ไม่สำเร็จ (" + posted.status + "): " + (await posted.text()).slice(0, 500));
+      const message = await posted.json();
+      const saved = await supabase.from("war_events").update({
+        discord_checkin_channel_id: channelId,
+        discord_checkin_message_id: String(message.id),
+        discord_checkin_sent_at: new Date().toISOString()
+      }).eq("id", eventId);
+      if (saved.error) throw new Error("ส่งข้อความแล้ว แต่บันทึกข้อมูลอีเวนต์ไม่สำเร็จ: " + saved.error.message);
+      return respond({ type: 4, data: {
+        flags: 64,
+        content: (method === "PATCH" ? "อัปเดต" : "เผยแพร่") + " WAR CHECK-IN ของ **" + data.event.event_name + "** แล้วในห้อง <#" + channelId + ">\\nรายชื่อผู้ลงชื่อ " + data.roster.length + " คน"
+      }});
+    } catch (error) {
+      return respond({ type: 4, data: { content: error instanceof Error ? error.message : "เปิดระบบเช็กชื่อไม่สำเร็จ", flags: 64 } });
     }
   }
 
@@ -1461,8 +1779,9 @@ Deno.serve(async (request: Request) => {
         return respond({ type: 4, data: { content: "กิจกรรมนี้ไม่มี Round 0" + round, flags: 64 } });
       }
       const rosterMember = data.roster.find((x: any) => x.member_id === actor.user_id);
-      const reserveMember = data.reserves.find((x: any) => x.member_id === actor.user_id && x.available_rounds.includes(round));
-      if (!rosterMember && !reserveMember) return respond({ type: 4, data: { content: "คุณไม่มีรายชื่อเป็นตัวจริงหรือตัวสำรองที่พร้อมสำหรับ Round 0" + round + " จึงไม่สามารถกดยืนยันรอบนี้ได้", flags: 64 } });
+      if (!rosterMember || !rosterMember.available_rounds.includes(round)) {
+        return respond({ type: 4, data: { content: "คุณไม่มีรายชื่อผู้ลงชื่อที่พร้อมสำหรับ Round 0" + round + " ของอีเวนต์นี้ จึงไม่สามารถกด READY ได้", flags: 64 } });
+      }
       const saved = await supabase.from("war_round_checkins").upsert({
         event_id: eventId, round_number: round, member_id: actor.user_id,
         discord_user_id: discordUserId, checked_in_at: new Date().toISOString()
@@ -1487,7 +1806,8 @@ Deno.serve(async (request: Request) => {
   );
   const leaveFormButton = interaction.type === 3 && customInteractionId.startsWith("war_leave_form:");
   const refreshLeaveDeferred = interaction.type === 2 && interaction.data?.name === "refresh-leave-center";
-  if ((interaction.type === 3 && !leaveFormButton && !leaveCenterImmediate) || interaction.type === 5 || refreshLeaveDeferred) {
+  const checkinCommandDeferred = interaction.type === 2 && interaction.data?.name === "war-checkin";
+  if ((interaction.type === 3 && !leaveFormButton && !leaveCenterImmediate) || interaction.type === 5 || refreshLeaveDeferred || checkinCommandDeferred) {
     const edgeRuntime = (globalThis as any).EdgeRuntime;
     if (!edgeRuntime || typeof edgeRuntime.waitUntil !== "function") {
       console.error("[DISCORD INTERACTION] EdgeRuntime.waitUntil unavailable");
@@ -1531,7 +1851,7 @@ Deno.serve(async (request: Request) => {
     edgeRuntime.waitUntil(task);
     // Discord receives the deferred acknowledgement immediately; database
     // work and message refresh continue in the Edge Runtime background.
-    return jsonResponse(interaction.type === 5 || refreshLeaveDeferred ? { type: 5, data: { flags: 64 } } : { type: 6 });
+    return jsonResponse(interaction.type === 5 || refreshLeaveDeferred || checkinCommandDeferred ? { type: 5, data: { flags: 64 } } : { type: 6 });
   }
 
   return await processInteraction();
