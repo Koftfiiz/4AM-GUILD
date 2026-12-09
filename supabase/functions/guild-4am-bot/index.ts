@@ -93,6 +93,10 @@ async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: bool
   const commands = await commandsResponse.json();
   const desired = [
     { name: "website", description: "แสดงลิงก์เว็บไซต์ 4AM", type: 1, default_member_permissions: null },
+    { name: "profile", description: "ดูข้อมูลสมาชิกของตัวเอง", type: 1 },
+    { name: "war", description: "ดูรายการวอร์และสถานะลงชื่อของตัวเอง", type: 1 },
+    { name: "portfolio-status", description: "ตรวจสอบสถานะการส่งแฟ้มรอบปัจจุบัน", type: 1 },
+    { name: "guild-info", description: "ดูข้อมูลภาพรวม 4AM GUILD", type: 1 },
     { name: "h", description: "แสดงคำสั่งทั้งหมดของบอท 4AM GUILD", type: 1 },
     { name: "warleave", description: "เปิดเมนูแจ้งลาวอร์", type: 1, default_member_permissions: "0" },
     { name: "war-checkin", description: "เลือกอีเวนต์และเปิดระบบยืนยันความพร้อมวอร์", type: 1 },
@@ -715,7 +719,7 @@ Deno.serve(async (request: Request) => {
       const slashCommands = (Array.isArray(commands) ? commands : [])
         .filter((command: any) => Number(command.type || 1) === 1)
         .sort((a: any, b: any) => {
-          const commandOrder = ["h", "edit-profile", "war-checkin", "refresh-leave-center", "warleave", "website"];
+          const commandOrder = ["h", "profile", "edit-profile", "war", "portfolio-status", "guild-info", "war-checkin", "refresh-leave-center", "warleave", "website"];
           const aIndex = commandOrder.indexOf(String(a.name));
           const bIndex = commandOrder.indexOf(String(b.name));
           const safeA = aIndex < 0 ? commandOrder.length : aIndex;
@@ -779,6 +783,144 @@ Deno.serve(async (request: Request) => {
     const member = await supabase.from("guild_members").select("user_id,character_name,nickname,game_class,role,active,membership_status").eq("user_id", link.data.user_id).eq("active", true).eq("membership_status", "active").maybeSingle();
     return member.error ? null : member.data;
   }
+
+  if (interaction.type === 2 && interaction.data?.name === "profile") {
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD และยืนยันการเป็นสมาชิกก่อนใช้งาน", flags: 64 } });
+    const affiliationQ = await supabase.from("guild_member_affiliations").select("guild_id").eq("user_id", actor.user_id).is("ended_at", null).maybeSingle();
+    if (affiliationQ.error) return respond({ type: 4, data: { content: "อ่านข้อมูลสังกัดไม่สำเร็จ: " + affiliationQ.error.message, flags: 64 } });
+    let affiliation = "ยังไม่ระบุสังกัด";
+    if (affiliationQ.data?.guild_id) {
+      const guildQ = await supabase.from("guilds").select("code,name").eq("id", affiliationQ.data.guild_id).maybeSingle();
+      if (guildQ.error) return respond({ type: 4, data: { content: "อ่านข้อมูลสังกัดไม่สำเร็จ: " + guildQ.error.message, flags: 64 } });
+      affiliation = String(guildQ.data?.code || guildQ.data?.name || affiliation);
+    }
+    return respond({ type: 4, data: {
+      embeds: [{
+        title: "👤 โปรไฟล์สมาชิก 4AM",
+        color: 0xD92D45,
+        fields: [
+          { name: "ชื่อตัวละคร", value: String(actor.character_name || "—"), inline: true },
+          { name: "อาชีพ", value: String(actor.game_class || "—"), inline: true },
+          { name: "สังกัด", value: affiliation, inline: true },
+          { name: "ชื่อเล่น", value: String(actor.nickname || "—"), inline: true },
+          { name: "สิทธิ์ในเว็บไซต์", value: String(actor.role || "member"), inline: true }
+        ],
+        footer: { text: "ข้อมูลจากฐานข้อมูลกลาง 4AM GUILD" }
+      }],
+      components: [{ type: 1, components: [{ type: 2, style: 1, label: "แก้ไขโปรไฟล์", custom_id: "profile_edit_shortcut" }] }],
+      flags: 64,
+      allowed_mentions: { parse: [] }
+    }});
+  }
+
+  if (interaction.type === 2 && interaction.data?.name === "war") {
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD ก่อนตรวจสอบสถานะวอร์", flags: 64 } });
+    const eventsQ = await supabase.from("war_events")
+      .select("id,event_name,event_date,start_time,registration_type,signup_closes_at,status")
+      .eq("is_published", true).eq("status", "open")
+      .order("event_date", { ascending: true }).order("start_time", { ascending: true }).limit(5);
+    if (eventsQ.error) return respond({ type: 4, data: { content: "โหลดรายการวอร์ไม่สำเร็จ: " + eventsQ.error.message, flags: 64 } });
+    const events = eventsQ.data || [];
+    if (!events.length) return respond({ type: 4, data: { content: "ขณะนี้ยังไม่มีกิจกรรมวอร์ที่เปิดใช้งาน", flags: 64 } });
+    const ids = events.map((event: any) => String(event.id));
+    const [signupsQ, mineQ] = await Promise.all([
+      supabase.from("war_signups").select("event_id,status").in("event_id", ids).neq("status", "cancelled"),
+      supabase.from("war_signups").select("event_id,status,raid,available_rounds").eq("member_id", actor.user_id).in("event_id", ids).neq("status", "cancelled")
+    ]);
+    if (signupsQ.error || mineQ.error) return respond({ type: 4, data: { content: "อ่านสถานะการลงชื่อวอร์ไม่สำเร็จ: " + (signupsQ.error?.message || mineQ.error?.message), flags: 64 } });
+    const countByEvent = new Map<string, number>();
+    for (const row of signupsQ.data || []) countByEvent.set(String(row.event_id), (countByEvent.get(String(row.event_id)) || 0) + 1);
+    const mineByEvent = new Map((mineQ.data || []).map((row: any) => [String(row.event_id), row]));
+    const dateLabel = (value: string) => {
+      const parts = String(value || "").split("-");
+      return parts.length === 3 ? parts[2] + "/" + parts[1] + "/" + parts[0] : String(value || "—");
+    };
+    const fields = events.map((event: any) => {
+      const mine: any = mineByEvent.get(String(event.id));
+      const typeLabel = event.registration_type === "practice" ? "SCRIM" : "GUILD WAR";
+      const timeLabel = String(event.start_time || "").slice(0, 5);
+      const signupLabel = mine ? "ลงชื่อแล้ว" + (mine.raid ? " · Raid " + mine.raid : "") : "ยังไม่ได้ลงชื่อ";
+      return {
+        name: typeLabel + " · " + String(event.event_name || "ไม่ระบุชื่อ"),
+        value: dateLabel(event.event_date) + (timeLabel ? " เวลา " + timeLabel : "") + "\\n" + signupLabel + " · ผู้ลงชื่อ " + (countByEvent.get(String(event.id)) || 0) + " คน",
+        inline: false
+      };
+    });
+    return respond({ type: 4, data: {
+      embeds: [{ title: "⚔️ สถานะ Guild War ของคุณ", color: 0xD92D45, fields, footer: { text: "แสดงกิจกรรมที่เปิดอยู่สูงสุด 5 รายการ · เวลาไทย" } }],
+      flags: 64,
+      allowed_mentions: { parse: [] }
+    }});
+  }
+
+  if (interaction.type === 2 && interaction.data?.name === "portfolio-status") {
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD ก่อนตรวจสอบแฟ้ม", flags: 64 } });
+    const roundQ = await supabase.from("portfolio_update_rounds")
+      .select("id,round_name,starts_at,closes_at,status")
+      .eq("status", "open").is("archived_at", null)
+      .order("starts_at", { ascending: false }).limit(1).maybeSingle();
+    if (roundQ.error) return respond({ type: 4, data: { content: "โหลดรอบส่งแฟ้มไม่สำเร็จ: " + roundQ.error.message, flags: 64 } });
+    if (!roundQ.data) return respond({ type: 4, data: { content: "ขณะนี้ยังไม่มีรอบส่งแฟ้มที่เปิดรับอยู่", flags: 64 } });
+    const submissionQ = await supabase.from("portfolio_update_submissions")
+      .select("category_key,updated_at").eq("round_id", roundQ.data.id).eq("member_id", actor.user_id)
+      .order("updated_at", { ascending: false });
+    if (submissionQ.error) return respond({ type: 4, data: { content: "อ่านสถานะการส่งแฟ้มไม่สำเร็จ: " + submissionQ.error.message, flags: 64 } });
+    const categories = [...new Set((submissionQ.data || []).map((row: any) => String(row.category_key || "").trim()).filter(Boolean))];
+    const closeAt = roundQ.data.closes_at ? new Date(roundQ.data.closes_at).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "ไม่ระบุกำหนดปิด";
+    return respond({ type: 4, data: {
+      embeds: [{
+        title: "📁 สถานะแฟ้มสมาชิก",
+        color: 0xD92D45,
+        fields: [
+          { name: "รอบปัจจุบัน", value: String(roundQ.data.round_name || "รอบส่งแฟ้ม"), inline: true },
+          { name: "กำหนดปิดรับ", value: closeAt, inline: true },
+          { name: "รายการที่ส่งแล้ว", value: categories.length ? categories.map((key) => "• " + key).join("\\n") : "ยังไม่มีรายการส่งในรอบนี้", inline: false }
+        ],
+        description: "ตรวจสอบรายการที่บันทึกไว้ในรอบปัจจุบัน หากต้องการเพิ่มหรือแก้ไขแฟ้ม ให้เปิดเว็บไซต์ 4AM GUILD",
+        footer: { text: "ข้อมูลจากระบบ Portfolio เดิม" }
+      }],
+      components: [{ type: 1, components: [{ type: 2, style: 5, label: "เปิดหน้าเว็บไซต์", url: "https://4am-guild.vercel.app/" }] }],
+      flags: 64,
+      allowed_mentions: { parse: [] }
+    }});
+  }
+
+  if (interaction.type === 2 && interaction.data?.name === "guild-info") {
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "คำสั่งนี้สำหรับสมาชิก 4AM ที่เชื่อมบัญชี Discord แล้วเท่านั้น", flags: 64 } });
+    const membersQ = await supabase.from("guild_members").select("game_class")
+      .eq("active", true).eq("membership_status", "active");
+    if (membersQ.error) return respond({ type: 4, data: { content: "โหลดข้อมูลกิลด์ไม่สำเร็จ: " + membersQ.error.message, flags: 64 } });
+    const rows = membersQ.data || [];
+    const classCounts = new Map<string, number>();
+    for (const row of rows) {
+      const key = String(row.game_class || "ไม่ระบุอาชีพ");
+      classCounts.set(key, (classCounts.get(key) || 0) + 1);
+    }
+    const classSummary = [...classCounts.entries()].sort((a,b) => b[1]-a[1]).map(([name,count]) => "• " + name + ": " + count + " คน").join("\\n");
+    return respond({ type: 4, data: {
+      embeds: [{
+        title: "🏰 ภาพรวม 4AM GUILD",
+        color: 0xD92D45,
+        fields: [
+          { name: "สมาชิกที่ใช้งานอยู่", value: String(rows.length) + " คน", inline: true },
+          { name: "จำนวนอาชีพ", value: String(classCounts.size) + " อาชีพ", inline: true },
+          { name: "จำนวนสมาชิกแยกตามอาชีพ", value: classSummary || "ยังไม่มีข้อมูล", inline: false }
+        ],
+        footer: { text: "ไม่นับสมาชิกที่ถูกระงับหรือไม่ใช้งาน" }
+      }],
+      flags: 64,
+      allowed_mentions: { parse: [] }
+    }});
+  }
+
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "") === "profile_edit_shortcut") {
+    return respond({ type: 4, data: { content: "ใช้คำสั่ง /edit-profile เพื่อเปิดแบบฟอร์มแก้ไขข้อมูลสมาชิก", flags: 64 } });
+  }
+
 
 
   async function auditWarSignupInteraction(args: {
