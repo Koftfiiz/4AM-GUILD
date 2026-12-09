@@ -10872,9 +10872,10 @@ async function loadPersonalAnnouncementHistory() {
   } catch (error) { box.innerHTML = '<p class="message error">โหลดประวัติไม่สำเร็จ: ' + escapeHTML(error.message || "เกิดข้อผิดพลาด") + '</p>'; }
 }
 async function previewPersonalAnnouncementRecipients() {
-  const all = $("personal-announcement-target-all")?.checked === true, roleIds = getPersonalAnnouncementSelectedRoles();
+  const all = $("personal-announcement-target-all")?.checked === true, none = $("personal-announcement-target-none")?.checked === true, roleIds = getPersonalAnnouncementSelectedRoles();
   const result = $("personal-announcement-recipient-preview"), button = $("personal-announcement-preview");
-  if (!all && !roleIds.length) { if (result) result.textContent = "กรุณาเลือกอย่างน้อยหนึ่ง Role หรือเลือกสมาชิกทั้งหมด"; return; }
+  if (!none && !all && !roleIds.length) { if (result) result.textContent = "กรุณาเลือกอย่างน้อยหนึ่ง Role สมาชิกทั้งหมด หรือโหมดทดสอบ"; return; }
+  if (none) { if (result) result.textContent = "โหมดทดสอบ: จำนวน DM = 0 คน · จะโพสต์เฉพาะในห้อง Discord"; return; }
   if (button) { button.disabled = true; button.textContent = "กำลังตรวจสอบ..."; }
   if (result) result.textContent = "กำลังตรวจสอบ Role กับสมาชิก Discord ที่เชื่อมบัญชีแล้ว...";
   try {
@@ -10985,9 +10986,9 @@ function registerPersonalAnnouncementEvents() {
   });
   $("personal-announcement-preview")?.addEventListener("click", () => void previewPersonalAnnouncementRecipients());
   $("personal-announcement-send")?.addEventListener("click", () => void sendPersonalAnnouncement());
-  $("personal-announcement-select-roles")?.addEventListener("click", () => { document.querySelectorAll("[data-personal-announcement-role]").forEach(input => { input.checked = true; input.disabled = false; }); $("personal-announcement-target-all").checked = false; updatePersonalAnnouncementPreview(); });
-  $("personal-announcement-clear-roles")?.addEventListener("click", () => { document.querySelectorAll("[data-personal-announcement-role]").forEach(input => { input.checked = false; input.disabled = false; }); $("personal-announcement-target-all").checked = false; updatePersonalAnnouncementPreview(); });
-  $("personal-announcement-roles")?.addEventListener("change", () => { $("personal-announcement-target-all").checked = false; updatePersonalAnnouncementPreview(); });
+  $("personal-announcement-select-roles")?.addEventListener("click", () => { document.querySelectorAll("[data-personal-announcement-role]").forEach(input => { input.checked = true; input.disabled = false; }); $("personal-announcement-target-all").checked = false; $("personal-announcement-target-none").checked = false; updatePersonalAnnouncementPreview(); });
+  $("personal-announcement-clear-roles")?.addEventListener("click", () => { document.querySelectorAll("[data-personal-announcement-role]").forEach(input => { input.checked = false; input.disabled = false; }); $("personal-announcement-target-all").checked = false; $("personal-announcement-target-none").checked = false; updatePersonalAnnouncementPreview(); });
+  $("personal-announcement-roles")?.addEventListener("change", () => { $("personal-announcement-target-all").checked = false; $("personal-announcement-target-none").checked = false; updatePersonalAnnouncementPreview(); });
   $("personal-announcement-target-all")?.addEventListener("change", () => { if ($("personal-announcement-target-all").checked) $("personal-announcement-target-none").checked = false; document.querySelectorAll("[data-personal-announcement-role]").forEach(input => input.disabled = $("personal-announcement-target-all").checked || $("personal-announcement-target-none").checked); updatePersonalAnnouncementPreview(); });
   $("personal-announcement-target-none")?.addEventListener("change", () => {
     if ($("personal-announcement-target-none").checked) {
