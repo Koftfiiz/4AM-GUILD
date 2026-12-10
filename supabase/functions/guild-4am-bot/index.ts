@@ -1800,12 +1800,12 @@ Deno.serve(async (request: Request) => {
       return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD ก่อนถอนชื่อ", flags: 64 } });
     }
     const { data: eventRow, error: eventError } = await supabase.from("war_events")
-      .select("signup_closes_at,status").eq("id", eventId).maybeSingle();
+      .select("leave_closes_at,status").eq("id", eventId).maybeSingle();
     if (eventError || !eventRow) {
       await auditWarSignupInteraction({ eventId, action: "withdraw", actor, outcome: "event_lookup_failed", errorDetail: eventError?.message || "Event not found", responseMessage: "ไม่พบกิจกรรม Guild War นี้" });
       return respond({ type: 4, data: { content: "ไม่พบกิจกรรม Guild War นี้", flags: 64 } });
     }
-    const deadline = new Date(eventRow.signup_closes_at || "").getTime();
+    const deadline = new Date(eventRow.leave_closes_at || "").getTime();
     if (eventRow.status === "cancelled" || !Number.isFinite(deadline) || Date.now() >= deadline) {
       await auditWarSignupInteraction({ eventId, action: "withdraw", actor, outcome: "blocked_after_close_or_cancelled", responseMessage: "ปิดรับถอนชื่อแล้ว" });
       return respond({ type: 4, data: { content: "ปิดรับถอนชื่อแล้ว", flags: 64 } });
@@ -1839,12 +1839,12 @@ Deno.serve(async (request: Request) => {
     }
     const { data: leaveEvent, error: leaveEventError } = await supabase
       .from("war_events")
-      .select("signup_closes_at,status")
+      .select("leave_closes_at,status")
       .eq("id", eventId).maybeSingle();
     if (leaveEventError || !leaveEvent) {
       return respond({ type: 4, data: { content: "ไม่พบกิจกรรม Guild War นี้", flags: 64 } });
     }
-    const leaveDeadline = new Date(leaveEvent.signup_closes_at || "").getTime();
+    const leaveDeadline = new Date(leaveEvent.leave_closes_at || "").getTime();
     if (leaveEvent.status === "cancelled" || !Number.isFinite(leaveDeadline) || Date.now() >= leaveDeadline) {
       try {
         await refreshWarSignupAnnouncement(eventId);
