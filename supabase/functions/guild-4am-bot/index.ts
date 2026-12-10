@@ -280,7 +280,7 @@ function memberProfilePanelPayload() {
         "กดปุ่มด้านล่างเพื่อแก้ไขชื่อตัวละคร อาชีพ หรือสังกัด ระบบจะแสดงข้อมูลเดิมและข้อมูลใหม่ให้ตรวจสอบก่อนยืนยัน"
       ].join("\n"),
       color: 0xA61E35,
-      image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/editcharacter-class.jpeg" },
+      image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/edit-profile.gif" },
       fields: [
         {
           name: "✏️  ชื่อตัวละคร",
