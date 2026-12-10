@@ -6912,14 +6912,16 @@ function renderWarLeaveOwnStatus(){
   const eventId=$("war-leave-event")?.value;
   const request=warLeaveRequests.find(row=>row.event_id===eventId&&row.member_id===currentUser?.id&&!row.withdrawn_at);
   const selectedEvent=warLeaveEvents.find(event=>event.id===eventId);
-  const deadline=selectedEvent?.registration_type==="official"&&selectedEvent?.event_date
-    ?new Date(selectedEvent.event_date+"T14:00:00+07:00").getTime()
-    :new Date(selectedEvent?.signup_closes_at||0).getTime();
-  const deadlinePassed=Number.isFinite(deadline)&&deadline>0&&Date.now()>=deadline;
   const reason=$("war-leave-reason"),status=$("war-leave-own-status"),button=$("war-leave-submit");
-  if(reason){reason.value=request?.reason||"";reason.disabled=Boolean(request)||deadlinePassed;}
-  if(status)status.innerHTML=request?'<strong>สถานะคำแจ้งลา: อนุมัติอัตโนมัติ</strong><span> ส่งเมื่อ '+warSignupDateTime(request.created_at)+'</span>':"ยังไม่มีการแจ้งลาสำหรับรอบวอร์ที่เลือก";const deadlineNote=$("war-leave-deadline-note");if(deadlineNote){const isPractice=selectedEvent?.registration_type==="practice";const deadlineCopy=isPractice?'🚨 สมาชิกสามารถแจ้งลา <strong>ซ้อมวอร์</strong> ได้จนถึงวัน/เวลาปิดรับสมัครที่กำหนดไว้':'🚨 สมาชิกสามารถแจ้งลา <strong>วอร์จริง</strong> ได้ถึงวันเสาร์ 14:00 น. ของสัปดาห์นั้นๆ';const warnings=warLeaveAvailability.filter(row=>row.member_id===currentUser?.id&&selectedEvent&&selectedEvent.event_date>=row.start_date&&selectedEvent.event_date<=row.end_date&&!row.cancelled_at);deadlineNote.innerHTML='<span>'+deadlineCopy+'</span>'+(warnings.length?'<strong class="war-leave-availability-warning">⚠️ คุณแจ้งว่าไม่สะดวกในช่วงวันที่นี้ กรุณายืนยันการแจ้งลา Event นี้แยกต่างหาก</strong>':'');deadlineNote.classList.toggle("is-practice",isPractice);deadlineNote.classList.toggle("is-official",!isPractice);deadlineNote.classList.toggle("is-closed",deadlinePassed);}
-  if(button){button.disabled=Boolean(request)||deadlinePassed;button.textContent=request?"แจ้งลาเรียบร้อยแล้ว":deadlinePassed?"ปิดรับแจ้งลาแล้ว":"ยืนยันแจ้งลาวอร์";}
+  if(reason){reason.value=request?.reason||"";reason.disabled=Boolean(request);}
+  if(status)status.innerHTML=request?'<strong>สถานะคำแจ้งลา: อนุมัติอัตโนมัติ</strong><span> ส่งเมื่อ '+warSignupDateTime(request.created_at)+'</span>':"ยังไม่มีการแจ้งลาสำหรับรอบวอร์ที่เลือก";
+  const deadlineNote=$("war-leave-deadline-note");
+  if(deadlineNote){
+    const warnings=warLeaveAvailability.filter(row=>row.member_id===currentUser?.id&&selectedEvent&&selectedEvent.event_date>=row.start_date&&selectedEvent.event_date<=row.end_date&&!row.cancelled_at);
+    deadlineNote.innerHTML='<span>สามารถแจ้งลาได้ตลอดเวลาโดยไม่ขึ้นกับเวลาปิดรับสมัครของ Event</span>'+(warnings.length?'<strong class="war-leave-availability-warning">⚠️ คุณแจ้งว่าไม่สะดวกในช่วงวันที่นี้ กรุณายืนยันการแจ้งลา Event นี้แยกต่างหาก</strong>':'');
+    deadlineNote.classList.remove("is-closed");
+  }
+  if(button){button.disabled=Boolean(request);button.textContent=request?"แจ้งลาเรียบร้อยแล้ว":"ยืนยันแจ้งลาวอร์";}
 }
 function renderWarLeaveLists(){
   const mine=$("war-leave-my-list"),management=$("war-leave-management-list");
