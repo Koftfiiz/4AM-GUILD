@@ -200,7 +200,7 @@ async function publishWarLeaveCenterPanel(admin: any, botToken: string) {
         },
         {
           name: "\n⏰ กำหนดเวลาการแจ้งลา",
-          value: "• **GUILD WAR:** แจ้งลาได้ก่อนวันเสาร์ เวลา 14:00 น. ของ Event นั้น\n• **SCRIM:** แจ้งลาได้ถึงช่วงเวลาปิดรับสมัครของกิจกรรม\n• สามารถแจ้งลาล่วงหน้าได้ เช่น วอร์ของสัปดาห์หน้า\n• สามารถแจ้งลาช่วงที่ไม่สะดวกได้ เช่น คุณติดงานไม่ว่าง 2 อาทิตย์ ก็เลือกช่วงวันที่เท่าไหร่ถึงวันที่เท่าไหร่",
+          value: "• **GUILD WAR / SCRIM:** แจ้งลาได้ตลอดเวลา แม้ Event จะปิดรับสมัครแล้ว\n• สามารถแจ้งลาล่วงหน้าได้ เช่น วอร์ของสัปดาห์หน้า\n• สามารถแจ้งลาช่วงที่ไม่สะดวกได้ เช่น คุณติดงานไม่ว่าง 2 อาทิตย์ ก็เลือกช่วงวันที่เท่าไหร่ถึงวันที่เท่าไหร่",
           inline: false
         }
       ],
@@ -1648,10 +1648,6 @@ Deno.serve(async (request: Request) => {
     if (leaveEventError || !leaveEvent || (leaveEvent.is_published !== true && !leaveEvent.discord_message_id) || leaveEvent.status === "cancelled") {
       return respond({ type: 4, data: { content: "Event นี้ไม่พร้อมให้แจ้งลาหรือถูกยกเลิกแล้ว", flags: 64 } });
     }
-    const deadline = leaveEvent.registration_type === "official"
-      ? new Date(String(leaveEvent.event_date) + "T14:00:00+07:00").getTime()
-      : new Date(leaveEvent.signup_closes_at || "").getTime();
-    if (!Number.isFinite(deadline) || Date.now() >= deadline) return respond({ type: 4, data: { content: "Event นี้ปิดรับแจ้งลาแล้ว", flags: 64 } });
     return respond({ type: 9, data: {
       custom_id: "war_leave_modal:" + eventId,
       title: leaveEvent.registration_type === "practice" ? "แจ้งลาซ้อมวอร์" : "แจ้งลากิลด์วอร์",
@@ -1670,10 +1666,6 @@ Deno.serve(async (request: Request) => {
     if (leaveEventError || !leaveEvent || (leaveEvent.is_published !== true && !leaveEvent.discord_message_id) || leaveEvent.status === "cancelled") {
       return respond({ type: 4, data: { content: "ไม่พบ Event ที่เปิดให้แจ้งลา หรือ Event ถูกยกเลิก/ลบแล้ว", flags: 64 } });
     }
-    const deadline = leaveEvent.registration_type === "official"
-      ? new Date(String(leaveEvent.event_date) + "T14:00:00+07:00").getTime()
-      : new Date(leaveEvent.signup_closes_at || "").getTime();
-    if (!Number.isFinite(deadline) || Date.now() >= deadline) return respond({ type: 4, data: { content: "Event นี้ปิดรับแจ้งลาแล้ว", flags: 64 } });
     return respond({
       type: 9,
       data: {
@@ -1702,10 +1694,6 @@ Deno.serve(async (request: Request) => {
     if (leaveEventError || !leaveEvent || (leaveEvent.is_published !== true && !leaveEvent.discord_message_id) || leaveEvent.status === "cancelled") {
       return respond({ type: 4, data: { content: "ไม่สามารถส่งคำแจ้งลาได้ เพราะ Event ไม่พบ ถูกยกเลิก หรือยังไม่ได้เผยแพร่", flags: 64 } });
     }
-    const deadline = leaveEvent.registration_type === "official"
-      ? new Date(String(leaveEvent.event_date) + "T14:00:00+07:00").getTime()
-      : new Date(leaveEvent.signup_closes_at || "").getTime();
-    if (!Number.isFinite(deadline) || Date.now() >= deadline) return respond({ type: 4, data: { content: "หมดเวลาแจ้งลาสำหรับ Event นี้แล้ว", flags: 64 } });
     const saved = await supabase.rpc("submit_war_leave_from_discord", {
       p_event_id: eventId,
       p_discord_user_id: discordUserId,
