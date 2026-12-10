@@ -7409,7 +7409,7 @@ async function startEditWarSignupEvent(id){
   $("war-signup-start-time").value=formatTime(data.start_time)==="-"?"":formatTime(data.start_time).slice(0,5);
   $("war-signup-start-time-display").value=$("war-signup-start-time").value;
   $("war-signup-opens-at").value=formatDisplayDateTime(data.signup_opens_at);$("war-signup-closes-at").value=formatDisplayDateTime(data.signup_closes_at);
-  $("war-signup-leave-closes-at").value=formatDisplayDateTime(data.leave_closes_at||data.signup_closes_at);$("war-signup-leave-preset").value=data.leave_deadline_mode==="match_signup"?"match_signup":"custom";
+  $("war-signup-leave-closes-at").value=formatDisplayDateTime(data.leave_closes_at);$("war-signup-leave-preset").value=data.leave_deadline_mode==="match_signup"?"match_signup":"custom";
   $("war-signup-description").value=String(data.description||"").replace(/\[\[WAR_CONFIG:\s*\{[\s\S]*?\}\s*\]\]/g,"").trim();
   updateWarSignupDateControls(eventDate,false);
   $("war-signup-create-confirm").textContent="บันทึกการแก้ไข Event";$("war-signup-create-form").classList.remove("hidden");$("war-signup-create-form").classList.add("is-editing");
