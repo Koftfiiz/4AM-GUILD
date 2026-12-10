@@ -10178,3 +10178,5 @@ body.activity-lightbox-open{overflow:hidden}
 .war-signup-countdown.is-expired::before{color:#b8adb1;}
 #war-signup-leave-preset,#war-signup-leave-closes-at{min-width:0;}
 @media(max-width:640px){.war-signup-countdown{font-size:14px;flex-wrap:wrap;}}
+
+.war-date-format-hint.is-expired{color:#ff7888;font-weight:700;}
