@@ -7013,7 +7013,7 @@ function renderWarLeaveLists(){
       if(!grouped.has(key))grouped.set(key,[]);
       grouped.get(key).push(row);
     });
-    const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Bangkok"});
+    const todayParts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Bangkok",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).reduce((parts,part)=>{if(part.type!=="literal")parts[part.type]=part.value;return parts;},{});\n    const today=todayParts.year+"-"+todayParts.month+"-"+todayParts.day;
     const groups=[...grouped.entries()].map(([id,rows])=>{
       const event=eventName(id);
       return {id,event,rows,day:event?.event_date||"0000-00-00"};
