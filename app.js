@@ -6671,6 +6671,7 @@ async function loadWarSignups(){
     window.__warSignupRealtimeChannel=supabaseClient.channel("war-registration-live")
       .on("postgres_changes",{event:"*",schema:"public",table:"war_events"},refresh)
       .on("postgres_changes",{event:"*",schema:"public",table:"war_signups"},refresh)
+      .on("postgres_changes",{event:"*",schema:"public",table:"war_leave_requests"},refresh)
       .subscribe(status=>{window.__warSignupRealtimeStatus=status;});
   }
   $("war-signup-management")?.classList.toggle("hidden",!isManagement());
