@@ -10169,3 +10169,12 @@ body.activity-lightbox-open{overflow:hidden}
 #page-personal-announcement :where(p,span,label,small,strong,button,input,textarea,select,option,li,summary){font-size:15px}
 @media(max-width:900px){#page-personal-announcement .personal-announcement-roles{grid-template-columns:repeat(2,minmax(0,1fr))}#page-personal-announcement .personal-announcement-result-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){#page-personal-announcement .personal-announcement-roles{grid-template-columns:1fr}#page-personal-announcement .personal-announcement-target-actions>*{width:100%}#page-personal-announcement .personal-announcement-send-row>*{width:100%}#page-personal-announcement .personal-announcement-history-main{align-items:flex-start;flex-direction:column}}
+
+
+/* War Registration: independent leave deadline and live countdown */
+.war-signup-countdown{display:flex;align-items:center;gap:8px;margin:12px 0;padding:10px 13px;border:1px solid rgba(210,45,67,.34);border-radius:10px;background:rgba(181,29,50,.10);color:#ffd6dc;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;}
+.war-signup-countdown::before{content:"◷";color:#ff7182;font-size:17px;}
+.war-signup-countdown.is-expired{border-color:rgba(255,255,255,.12);background:rgba(255,255,255,.045);color:#b8adb1;}
+.war-signup-countdown.is-expired::before{color:#b8adb1;}
+#war-signup-leave-preset,#war-signup-leave-closes-at{min-width:0;}
+@media(max-width:640px){.war-signup-countdown{font-size:14px;flex-wrap:wrap;}}
