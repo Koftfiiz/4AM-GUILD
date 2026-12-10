@@ -258,20 +258,37 @@ function memberProfilePanelPayload() {
   return {
     content: "",
     embeds: [{
-      title: "4AM GUILD · MEMBER PROFILE SERVICE",
-      description: "ศูนย์เปลี่ยนชื่อตัวละครและอาชีพสมาชิก\n\nเลือกสิ่งที่ต้องการแก้ไขจากปุ่มด้านล่าง ระบบจะแสดงข้อมูลเดิมและข้อมูลใหม่ให้ตรวจสอบก่อนยืนยันทุกครั้ง",
-      color: 0xD92D45,
+      author: { name: "4AM GUILD  /  MEMBER CENTER" },
+      title: "จัดการข้อมูลตัวละคร",
+      description: [
+        "อัปเดตข้อมูลตัวละครของคุณให้ถูกต้องอยู่เสมอ",
+        "",
+        "เลือกเมนูที่ต้องการ ระบบจะแสดงข้อมูลเดิมและข้อมูลใหม่ให้ตรวจสอบก่อนยืนยันบันทึก"
+      ].join("\n"),
+      color: 0xA61E35,
       fields: [
-        { name: "เปลี่ยนชื่อตัวละคร", value: "แก้ไขเฉพาะชื่อตัวละครในเกม", inline: true },
-        { name: "เปลี่ยนอาชีพ", value: "เลือกหนึ่งใน 8 คลาสของ 4AM", inline: true },
-        { name: "เปลี่ยนทั้งสองอย่าง", value: "แก้ไขชื่อและอาชีพพร้อมกัน", inline: true }
+        {
+          name: "✏️  ชื่อตัวละคร",
+          value: "แก้ไขชื่อที่ใช้ภายในเกม Sword of Justice",
+          inline: false
+        },
+        {
+          name: "🛡️  อาชีพ",
+          value: "เลือกคลาสตัวละครจากทั้งหมด 8 คลาสของ 4AM",
+          inline: false
+        },
+        {
+          name: "⚡  อัปเดตพร้อมกัน",
+          value: "เปลี่ยนทั้งชื่อตัวละครและอาชีพในรายการเดียว",
+          inline: false
+        }
       ],
-      footer: { text: "4AM GUILD · Member Profile · ยืนยันก่อนบันทึกทุกครั้ง" }
+      footer: { text: "4AM GUILD  •  ตรวจสอบข้อมูลก่อนยืนยันทุกครั้ง" }
     }],
     components: [{ type: 1, components: [
-      { type: 2, style: 4, label: "เปลี่ยนชื่อตัวละคร", custom_id: "member_profile_start:name" },
-      { type: 2, style: 2, label: "เปลี่ยนอาชีพ", custom_id: "member_profile_start:class" },
-      { type: 2, style: 1, label: "เปลี่ยนทั้งสองอย่าง", custom_id: "member_profile_start:both" }
+      { type: 2, style: 4, label: "แก้ไขชื่อตัวละคร", emoji: { name: "✏️" }, custom_id: "member_profile_start:name" },
+      { type: 2, style: 2, label: "เปลี่ยนอาชีพ", emoji: { name: "🛡️" }, custom_id: "member_profile_start:class" },
+      { type: 2, style: 4, label: "แก้ไขทั้งสองอย่าง", emoji: { name: "⚡" }, custom_id: "member_profile_start:both" }
     ]}],
     allowed_mentions: { parse: [] }
   };
