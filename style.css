@@ -10180,3 +10180,9 @@ body.activity-lightbox-open{overflow:hidden}
 @media(max-width:640px){.war-signup-countdown{font-size:14px;flex-wrap:wrap;}}
 
 .war-date-format-hint.is-expired{color:#ff7888;font-weight:700;}
+
+.war-deadline-audit{margin:12px 0;border:1px solid rgba(255,255,255,.10);border-radius:10px;background:rgba(255,255,255,.025);overflow:hidden;}
+.war-deadline-audit summary{padding:11px 13px;cursor:pointer;color:#f0dce0;font-size:14px;font-weight:700;}
+.war-deadline-audit-list{display:grid;gap:8px;padding:0 12px 12px;}
+.war-deadline-audit-item{display:grid;gap:4px;padding:10px;border-radius:8px;background:rgba(255,255,255,.035);font-size:14px;}
+.war-deadline-audit-item span,.war-deadline-audit-item small{color:#bcaeb2;font-size:13px;}
