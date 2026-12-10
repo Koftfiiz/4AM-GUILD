@@ -254,6 +254,20 @@ const MEMBER_PROFILE_CHANNEL_ID = "1484069016413929542";
 const MEMBER_PROFILE_LOG_CHANNEL_ID = "1580636946575917196";
 const MEMBER_PROFILE_CLASSES = ["Ironclad","Bloodstrom","Celestune","Numina","Sylph","Nightwaker","Dragonsvelte","Mystech"];
 
+
+function memberProfileEditModalPayload() {
+  const classes = ["Ironclad","Bloodstrom","Celestune","Numina","Sylph","Nightwaker","Dragonsvelte","Mystech"];
+  return {
+    custom_id:"edit_profile_modal", title:"แก้ไขโปรไฟล์สมาชิก",
+    components:[
+      {type:18,label:"ชื่อตัวละคร",description:"กรอกเฉพาะเมื่อต้องการเปลี่ยนชื่อ (2–40 ตัวอักษร)",component:{type:4,custom_id:"character_name",style:1,min_length:2,max_length:40,placeholder:"เว้นว่างหากไม่ต้องการเปลี่ยนชื่อ",required:false}},
+      {type:18,label:"อาชีพ",description:"เลือกเฉพาะเมื่อต้องการเปลี่ยนอาชีพ",component:{type:3,custom_id:"game_class",placeholder:"ไม่เปลี่ยนอาชีพ",options:classes.map(value=>({label:value,value})),min_values:0,max_values:1,required:false}},
+      {type:18,label:"สังกัด",description:"เลือกเฉพาะเมื่อต้องการเปลี่ยนสังกัด",component:{type:3,custom_id:"affiliation",placeholder:"ไม่เปลี่ยนสังกัด",options:[{label:"4AM",value:"4AM"},{label:"4PM",value:"4PM"},{label:"ยังไม่ระบุสังกัด",value:"unassigned"}],min_values:0,max_values:1,required:false}},
+      {type:18,label:"เหตุผลในการเปลี่ยนสังกัด",description:"จำเป็นเฉพาะเมื่อเปลี่ยนสังกัด",component:{type:4,custom_id:"affiliation_reason",style:2,max_length:500,placeholder:"ระบุเหตุผล (ถ้ามีการเปลี่ยนสังกัด)",required:false}}
+    ]
+  };
+}
+
 function memberProfilePanelPayload() {
   return {
     content: "",
@@ -287,9 +301,7 @@ function memberProfilePanelPayload() {
       footer: { text: "4AM GUILD  •  ตรวจสอบข้อมูลก่อนยืนยันทุกครั้ง" }
     }],
     components: [{ type: 1, components: [
-      { type: 2, style: 4, label: "แก้ไขชื่อตัวละคร", emoji: { name: "✏️" }, custom_id: "member_profile_start:name" },
-      { type: 2, style: 2, label: "เปลี่ยนอาชีพ", emoji: { name: "🛡️" }, custom_id: "member_profile_start:class" },
-      { type: 2, style: 4, label: "แก้ไขทั้งสองอย่าง", emoji: { name: "⚡" }, custom_id: "member_profile_start:both" }
+      { type: 2, style: 4, label: "แก้ไขข้อมูลโปรไฟล์", emoji: { name: "📝" }, custom_id: "member_profile_start:full" }
     ]}],
     allowed_mentions: { parse: [] }
   };
@@ -909,50 +921,9 @@ Deno.serve(async (request: Request) => {
 
 
   if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("member_profile_start:")) {
-    const actor = await linkedMember();
-    if (!actor) return respond({type:4,data:{content:"กรุณาเชื่อมและยืนยันบัญชี Discord กับสมาชิก 4AM GUILD ก่อนใช้งาน",flags:64}});
-    const operation = String(interaction.data.custom_id).split(":")[1];
-    if (!["name","class","both"].includes(operation)) return respond({type:4,data:{content:"ประเภทการแก้ไขไม่ถูกต้อง",flags:64}});
-    const reg = await supabase.from("discord_embed_messages").select("last_payload").eq("event_key","member_profile_sticky_panel").eq("record_id","global").eq("message_type","primary").maybeSingle();
-    const emojis = reg.data?.last_payload?._4am_class_emojis || {};
-    const options = MEMBER_PROFILE_CLASSES.map((value:string) => ({label:value,value,...(emojis[value]?.id?{emoji:{id:String(emojis[value].id),name:String(emojis[value].name)}}:{})}));
-    const components:any[] = [];
-    if (operation !== "class") components.push({type:18,label:"ชื่อตัวละครใหม่",description:"กรอกชื่อ 2–40 ตัวอักษร",component:{type:4,custom_id:"new_character_name",style:1,min_length:2,max_length:40,required:true,placeholder:"ชื่อตัวละครใหม่"}});
-    if (operation !== "name") components.push({type:18,label:"อาชีพใหม่",description:"เลือกอาชีพที่ต้องการ",component:{type:3,custom_id:"new_game_class",placeholder:"เลือกอาชีพ",options,min_values:1,max_values:1,required:true}});
-    return respond({type:9,data:{custom_id:"member_profile_change_modal:"+operation,title:"แก้ไขโปรไฟล์สมาชิก",components}});
-  }
-
-  if (interaction.type === 5 && String(interaction.data?.custom_id || "").startsWith("member_profile_change_modal:")) {
-    const actor = await linkedMember();
-    if (!actor) return respond({type:4,data:{content:"กรุณาเชื่อมและยืนยันบัญชี Discord กับสมาชิก 4AM GUILD ก่อนใช้งาน",flags:64}});
-    const operation = String(interaction.data.custom_id).split(":")[1];
-    if (!["name","class","both"].includes(operation)) return respond({type:4,data:{content:"ประเภทการแก้ไขไม่ถูกต้อง",flags:64}});
-    const find=(items:any[],id:string):any=>{for(const x of Array.isArray(items)?items:[]){if(x?.custom_id===id)return x;if(x?.component){if(x.component.custom_id===id)return x.component;const n=find([x.component],id);if(n)return n;}const n=find(x?.components||[],id);if(n)return n;}return null;};
-    const submitted=interaction.data?.components||[];
-    const name=String(find(submitted,"new_character_name")?.value||"").trim();
-    const values=find(submitted,"new_game_class")?.values;
-    const cls=Array.isArray(values)&&values.length?String(values[0]):"";
-    if(operation!=="class"&&(name.length<2||name.length>40))return respond({type:4,data:{content:"ชื่อตัวละครต้องมีความยาว 2–40 ตัวอักษร",flags:64}});
-    if(operation!=="name"&&!MEMBER_PROFILE_CLASSES.includes(cls))return respond({type:4,data:{content:"กรุณาเลือกอาชีพจากรายการที่กำหนด",flags:64}});
-    const newName=operation==="class"?String(actor.character_name||""):name;
-    const newClass=operation==="name"?String(actor.game_class||""):cls;
-    const nameChanged=newName!==String(actor.character_name||"");
-    const classChanged=newClass!==String(actor.game_class||"");
-    if(!nameChanged&&!classChanged)return respond({type:4,data:{content:"ข้อมูลใหม่เหมือนกับข้อมูลปัจจุบัน จึงไม่มีการเปลี่ยนแปลง",flags:64}});
-    const created=await supabase.from("discord_member_profile_change_requests").insert({
-      user_id:actor.user_id,discord_user_id:discordUserId,operation,
-      old_character_name:actor.character_name,new_character_name:newName,old_game_class:actor.game_class,new_game_class:newClass,
-      status:"pending",expires_at:new Date(Date.now()+600000).toISOString()
-    }).select("id").single();
-    if(created.error||!created.data?.id)return respond({type:4,data:{content:"สร้างรายการยืนยันไม่สำเร็จ กรุณาลองใหม่",flags:64}});
-    const fields:any[]=[];
-    if(nameChanged)fields.push({name:"ชื่อตัวละคร",value:"**เดิม:** "+String(actor.character_name||"—")+"\n**ใหม่:** "+newName,inline:false});
-    if(classChanged)fields.push({name:"อาชีพ",value:"**เดิม:** "+String(actor.game_class||"—")+"\n**ใหม่:** "+newClass,inline:false});
-    return respond({type:4,data:{
-      embeds:[{title:"ตรวจสอบข้อมูลก่อนยืนยัน",description:"ตรวจสอบข้อมูลเดิมและข้อมูลใหม่ให้ถูกต้อง รายการหมดอายุใน 10 นาที และยังไม่บันทึกจนกว่าจะกดยืนยัน",color:0xD92D45,fields,footer:{text:"4AM GUILD · Member Profile Confirmation"}}],
-      components:[{type:1,components:[{type:2,style:4,label:"ยืนยันการเปลี่ยนแปลง",custom_id:"member_profile_confirm:"+created.data.id},{type:2,style:2,label:"ยกเลิก",custom_id:"member_profile_cancel:"+created.data.id}]}],
-      flags:64,allowed_mentions:{parse:[]}
-    }});
+    const actor=await linkedMember();
+    if(!actor)return respond({type:4,data:{content:"กรุณาเชื่อมและยืนยันบัญชี Discord กับสมาชิก 4AM GUILD ก่อนใช้งาน",flags:64}});
+    return respond({type:9,data:memberProfileEditModalPayload()});
   }
 
   if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("member_profile_cancel:")) {
@@ -964,49 +935,42 @@ Deno.serve(async (request: Request) => {
   }
 
   if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("member_profile_confirm:")) {
-    const actor=await linkedMember(); if(!actor)return respond({type:4,data:{content:"ไม่สามารถยืนยันบัญชีสมาชิกได้ กรุณาเชื่อม Discord ใหม่",flags:64}});
+    const actor=await linkedMember();
+    if(!actor)return respond({type:4,data:{content:"ไม่สามารถยืนยันบัญชีสมาชิกได้ กรุณาเชื่อม Discord ใหม่",flags:64}});
     const id=String(interaction.data.custom_id).split(":")[1];
     if(!/^[0-9a-f-]{36}$/i.test(id))return respond({type:4,data:{content:"รายการยืนยันไม่ถูกต้อง",flags:64}});
     const q=await supabase.from("discord_member_profile_change_requests").select("*").eq("id",id).eq("user_id",actor.user_id).eq("discord_user_id",discordUserId).eq("status","pending").maybeSingle();
     if(q.error||!q.data)return respond({type:4,data:{content:"ไม่พบรายการยืนยัน หรือรายการนี้ถูกใช้งานไปแล้ว",flags:64}});
     const r=q.data;
-    if(new Date(r.expires_at).getTime()<=Date.now()){await supabase.from("discord_member_profile_change_requests").update({status:"expired"}).eq("id",id);return respond({type:4,data:{content:"รายการยืนยันหมดอายุ กรุณาเริ่มใหม่",flags:64}});}
-    if(String(actor.character_name||"")!==String(r.old_character_name||"")||String(actor.game_class||"")!==String(r.old_game_class||"")){await supabase.from("discord_member_profile_change_requests").update({status:"failed"}).eq("id",id);return respond({type:4,data:{content:"ข้อมูลสมาชิกเปลี่ยนระหว่างรอยืนยัน กรุณาเริ่มรายการใหม่",flags:64}});}
-    const claim=await supabase.from("discord_member_profile_change_requests").update({status:"confirmed",confirmed_at:new Date().toISOString()}).eq("id",id).eq("status","pending").select("id").maybeSingle();
+    if(new Date(r.expires_at).getTime()<=Date.now()){await supabase.from("discord_member_profile_change_requests").update({status:"expired",updated_at:new Date().toISOString()}).eq("id",id);return respond({type:4,data:{content:"รายการยืนยันหมดอายุ กรุณาเริ่มใหม่",flags:64}});}
+    if(String(actor.character_name||"")!==String(r.old_character_name||"")||String(actor.game_class||"")!==String(r.old_game_class||"")){await supabase.from("discord_member_profile_change_requests").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",id);return respond({type:4,data:{content:"ข้อมูลตัวละครเปลี่ยนระหว่างรอยืนยัน กรุณาเริ่มรายการใหม่",flags:64}});}
+    const aq=await supabase.from("guild_member_affiliations").select("guild_id").eq("user_id",actor.user_id).is("ended_at",null).maybeSingle();
+    if(aq.error)return respond({type:4,data:{content:"ตรวจสอบสังกัดปัจจุบันไม่สำเร็จ กรุณาลองใหม่",flags:64}});
+    let currentCode="unassigned";
+    if(aq.data?.guild_id){const g=await supabase.from("guilds").select("code").eq("id",aq.data.guild_id).maybeSingle();if(g.error)return respond({type:4,data:{content:"ตรวจสอบสังกัดปัจจุบันไม่สำเร็จ กรุณาลองใหม่",flags:64}});currentCode=String(g.data?.code||"unassigned");}
+    if(currentCode!==String(r.old_guild_code||"unassigned")){await supabase.from("discord_member_profile_change_requests").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",id);return respond({type:4,data:{content:"สังกัดสมาชิกเปลี่ยนระหว่างรอยืนยัน กรุณาเริ่มรายการใหม่",flags:64}});}
+    const claim=await supabase.from("discord_member_profile_change_requests").update({status:"confirmed",confirmed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",id).eq("status","pending").select("id").maybeSingle();
     if(claim.error||!claim.data)return respond({type:4,data:{content:"รายการนี้กำลังถูกดำเนินการหรือถูกใช้ไปแล้ว",flags:64}});
-    const nameChanged=String(r.new_character_name||"")!==String(r.old_character_name||"");
-    const classChanged=String(r.new_game_class||"")!==String(r.old_game_class||"");
-    const saved=await supabase.rpc("update_my_guild_profile_from_discord",{p_discord_user_id:discordUserId,p_character_name:nameChanged?r.new_character_name:null,p_game_class:classChanged?r.new_game_class:null,p_guild_code:null,p_reason:null});
-    if(saved.error||!saved.data?.success){await supabase.from("discord_member_profile_change_requests").update({status:"failed"}).eq("id",id);return respond({type:4,data:{content:"บันทึกข้อมูลไม่สำเร็จ: "+(saved.error?.message||"กรุณาลองใหม่"),flags:64}});}
-    let nickStatus="not_required",nickError=null;
-    if(nameChanged){
-      const guildId=Deno.env.get("DISCORD_GUILD_ID")||"";
-      const n=await fetch("https://discord.com/api/v10/guilds/"+guildId+"/members/"+discordUserId,{method:"PATCH",headers:{Authorization:"Bot "+botToken,"Content-Type":"application/json"},body:JSON.stringify({nick:String(r.new_character_name)})});
-      if(n.ok)nickStatus="synced";else{nickStatus="failed";nickError="Discord nickname update failed ("+n.status+"): "+(await n.text()).slice(0,250);}
-    }
-    const logPayload={embeds:[{title:"4AM GUILD · บันทึกการเปลี่ยนโปรไฟล์สมาชิก",color:0xD92D45,description:"<@"+discordUserId+"> · Discord ID: "+discordUserId,fields:[
-      {name:"ชื่อตัวละคร",value:"**เดิม:** "+String(r.old_character_name||"—")+"\n**ใหม่:** "+String(r.new_character_name||"—"),inline:false},
-      {name:"อาชีพ",value:"**เดิม:** "+String(r.old_game_class||"—")+"\n**ใหม่:** "+String(r.new_game_class||"—"),inline:false},
-      {name:"ซิงก์ชื่อ Discord",value:nickStatus==="synced"?"สำเร็จ":nickStatus==="failed"?"ไม่สำเร็จ":"ไม่จำเป็น",inline:true},
-      {name:"รายการ",value:nameChanged&&classChanged?"เปลี่ยนชื่อและอาชีพ":nameChanged?"เปลี่ยนชื่อตัวละคร":"เปลี่ยนอาชีพ",inline:true}
-    ],footer:{text:"4AM GUILD · Member Profile Audit"},timestamp:new Date().toISOString()}],allowed_mentions:{parse:[]}};
-    const log=await fetch("https://discord.com/api/v10/channels/"+MEMBER_PROFILE_LOG_CHANNEL_ID+"/messages",{method:"POST",headers:{Authorization:"Bot "+botToken,"Content-Type":"application/json"},body:JSON.stringify(logPayload)});
+    const nc=String(r.new_character_name||"")!==String(r.old_character_name||"");
+    const cc=String(r.new_game_class||"")!==String(r.old_game_class||"");
+    const ac=String(r.new_guild_code||"unassigned")!==String(r.old_guild_code||"unassigned");
+    const saved=await supabase.rpc("update_my_guild_profile_from_discord",{p_discord_user_id:discordUserId,p_character_name:nc?r.new_character_name:null,p_game_class:cc?r.new_game_class:null,p_guild_code:ac?r.new_guild_code:null,p_reason:ac?r.affiliation_reason:null});
+    if(saved.error||!saved.data?.success){await supabase.from("discord_member_profile_change_requests").update({status:"failed",updated_at:new Date().toISOString()}).eq("id",id);return respond({type:4,data:{content:"บันทึกข้อมูลไม่สำเร็จ: "+(saved.error?.message||"กรุณาลองใหม่"),flags:64}});}
+    const fields:any[]=[];
+    if(nc)fields.push({name:"ชื่อตัวละคร",value:"**เดิม:** "+String(r.old_character_name||"—")+"\n**ใหม่:** "+String(r.new_character_name||"—"),inline:false});
+    if(cc)fields.push({name:"อาชีพ",value:"**เดิม:** "+String(r.old_game_class||"—")+"\n**ใหม่:** "+String(r.new_game_class||"—"),inline:false});
+    if(ac)fields.push({name:"สังกัด",value:"**เดิม:** "+String(r.old_guild_code||"unassigned")+"\n**ใหม่:** "+String(r.new_guild_code||"unassigned")+"\n**เหตุผล:** "+String(r.affiliation_reason||"—"),inline:false});
+    const log=await fetch("https://discord.com/api/v10/channels/"+MEMBER_PROFILE_LOG_CHANNEL_ID+"/messages",{method:"POST",headers:{Authorization:"Bot "+botToken,"Content-Type":"application/json"},body:JSON.stringify({embeds:[{title:"4AM GUILD · บันทึกการแก้ไขโปรไฟล์สมาชิก",color:0xA61E35,description:"<@"+discordUserId+"> · Discord ID: "+discordUserId,fields,footer:{text:"4AM GUILD · Member Profile Audit"},timestamp:new Date().toISOString()}],allowed_mentions:{parse:[]}})});
     let logStatus="sent",logError=null,logMessageId=null;
     if(log.ok){const m=await log.json();logMessageId=String(m.id);}else{logStatus="failed";logError="Management log failed ("+log.status+"): "+(await log.text()).slice(0,250);}
-    const partial=nickStatus==="failed"||logStatus==="failed";
-    await supabase.from("discord_member_profile_change_requests").update({
-      status:partial?"partial_failure":"completed",nickname_sync_status:nickStatus,management_log_status:logStatus,
-      nickname_sync_error:nickError,management_log_error:logError,management_message_id:logMessageId,
-      completed_at:new Date().toISOString(),updated_at:new Date().toISOString()
-    }).eq("id",id);
-    const lines=[];
-    if(nameChanged)lines.push("**ชื่อตัวละคร:** "+String(r.old_character_name)+" → "+String(r.new_character_name));
-    if(classChanged)lines.push("**อาชีพ:** "+String(r.old_game_class)+" → "+String(r.new_game_class));
-    if(nickStatus==="failed")lines.push("⚠️ บันทึกชื่อในเว็บไซต์แล้ว แต่ซิงก์ชื่อเล่น Discord ไม่สำเร็จ ต้องตรวจสิทธิ์ Manage Nicknames");
-    if(logStatus==="failed")lines.push("⚠️ บันทึกข้อมูลแล้ว แต่ส่งบันทึกไปห้องจัดการไม่สำเร็จ");
-    return respond({type:7,data:{content:partial?"บันทึกข้อมูลแล้ว แต่มีบางขั้นตอนที่ต้องให้ทีมงานตรวจสอบ":"ยืนยันและบันทึกข้อมูลเรียบร้อยแล้ว",embeds:[{title:partial?"บันทึกโปรไฟล์แล้ว · มีขั้นตอนที่ต้องตรวจสอบ":"เปลี่ยนโปรไฟล์เรียบร้อย",description:lines.join("\n"),color:0xD92D45}],components:[],allowed_mentions:{parse:[]}}});
+    await supabase.from("discord_member_profile_change_requests").update({status:logStatus==="failed"?"partial_failure":"completed",nickname_sync_status:"not_required",management_log_status:logStatus,nickname_sync_error:null,management_log_error:logError,management_message_id:logMessageId,completed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",id);
+    const lines:string[]=[];
+    if(nc)lines.push("**ชื่อตัวละคร:** "+String(r.old_character_name||"—")+" → "+String(r.new_character_name||"—"));
+    if(cc)lines.push("**อาชีพ:** "+String(r.old_game_class||"—")+" → "+String(r.new_game_class||"—"));
+    if(ac)lines.push("**สังกัด:** "+String(r.old_guild_code||"unassigned")+" → "+String(r.new_guild_code||"unassigned"));
+    const partial=logStatus==="failed";
+    return respond({type:7,data:{content:partial?"บันทึกข้อมูลแล้ว แต่ส่งบันทึกให้ทีมงานไม่สำเร็จ กรุณาแจ้งทีมงาน":"ยืนยันและบันทึกข้อมูลเรียบร้อยแล้ว",embeds:[{title:partial?"บันทึกโปรไฟล์แล้ว · รอตรวจสอบ":"แก้ไขโปรไฟล์เรียบร้อย",description:lines.join("\n"),color:0xA61E35}],components:[],allowed_mentions:{parse:[]}}});
   }
-
 
   if (interaction.type === 2 && interaction.data?.name === "profile") {
     const actor = await linkedMember();
@@ -1229,164 +1193,43 @@ Deno.serve(async (request: Request) => {
   }
 
   if (interaction.type === 2 && interaction.data?.name === "edit-profile") {
-    // A Discord modal must be the initial acknowledgement within 3 seconds.
-    // Do not perform network/database reads before opening it; profile validation
-    // and current-value comparison happen after submission, which is deferred.
-    const classOptions = ["Ironclad", "Bloodstrom", "Celestune", "Numina", "Sylph", "Nightwaker", "Dragonsvelte", "Mystech"];
-    const affiliationChoices = [
-      { label: "4AM", value: "4AM" },
-      { label: "4PM", value: "4PM" },
-      { label: "ยังไม่ระบุสังกัด", value: "unassigned" }
-    ];
-
-    return respond({
-      type: 9,
-      data: {
-        custom_id: "edit_profile_modal",
-        title: "แก้ไขโปรไฟล์สมาชิก",
-        components: [
-          {
-            type: 18,
-            label: "ชื่อตัวละคร",
-            description: "กรอกเฉพาะเมื่อต้องการเปลี่ยนชื่อ (2–40 ตัวอักษร)",
-            component: {
-              type: 4,
-              custom_id: "character_name",
-              style: 1,
-              min_length: 2,
-              max_length: 40,
-              placeholder: "เว้นว่างหากไม่ต้องการเปลี่ยนชื่อ",
-              required: false
-            }
-          },
-          {
-            type: 18,
-            label: "อาชีพ",
-            description: "เลือกเฉพาะเมื่อต้องการเปลี่ยนอาชีพ",
-            component: {
-              type: 3,
-              custom_id: "game_class",
-              placeholder: "ไม่เปลี่ยนอาชีพ",
-              options: classOptions.map((value) => ({ label: value, value })),
-              min_values: 0,
-              max_values: 1,
-              required: false
-            }
-          },
-          {
-            type: 18,
-            label: "สังกัด",
-            description: "เลือกเฉพาะเมื่อต้องการเปลี่ยนสังกัด",
-            component: {
-              type: 3,
-              custom_id: "affiliation",
-              placeholder: "ไม่เปลี่ยนสังกัด",
-              options: affiliationChoices,
-              min_values: 0,
-              max_values: 1,
-              required: false
-            }
-          },
-          {
-            type: 18,
-            label: "เหตุผลในการเปลี่ยนสังกัด",
-            description: "จำเป็นเฉพาะเมื่อเปลี่ยนสังกัด",
-            component: {
-              type: 4,
-              custom_id: "affiliation_reason",
-              style: 2,
-              max_length: 500,
-              placeholder: "ระบุเหตุผล (ถ้ามีการเปลี่ยนสังกัด)",
-              required: false
-            }
-          }
-        ]
-      }
-    });
+    return respond({type:9,data:memberProfileEditModalPayload()});
   }
 
   if (interaction.type === 5 && interaction.data?.custom_id === "edit_profile_modal") {
-    const actor = await linkedMember();
-    if (!actor) return respond({ type: 4, data: { content: "ไม่สามารถยืนยันบัญชีสมาชิกได้ กรุณาเชื่อม Discord กับ 4AM GUILD อีกครั้ง", flags: 64 } });
-
-    const findSubmitted = (items: any[], customId: string): any => {
-      for (const item of Array.isArray(items) ? items : []) {
-        if (item?.custom_id === customId) return item;
-        // Discord Components V2 modal fields are wrapped by Label (type 18)
-        // and the submitted field is under "component", not "components".
-        const singleChild = item?.component;
-        if (singleChild) {
-          if (singleChild?.custom_id === customId) return singleChild;
-          const nestedSingle = findSubmitted([singleChild], customId);
-          if (nestedSingle) return nestedSingle;
-        }
-        const nested = findSubmitted(item?.components || [], customId);
-        if (nested) return nested;
-      }
-      return null;
-    };
-    const submitted = interaction.data?.components || [];
-    const characterName = String(findSubmitted(submitted, "character_name")?.value || "").trim();
-    const classValues = findSubmitted(submitted, "game_class")?.values;
-    const affiliationValues = findSubmitted(submitted, "affiliation")?.values;
-    const gameClass = Array.isArray(classValues) && classValues.length ? String(classValues[0]) : "";
-    const affiliation = Array.isArray(affiliationValues) && affiliationValues.length ? String(affiliationValues[0]) : "";
-    const reason = String(findSubmitted(submitted, "affiliation_reason")?.value || "").trim();
-
-    const { data: affiliationRow, error: affiliationError } = await supabase
-      .from("guild_member_affiliations")
-      .select("guild_id")
-      .eq("user_id", actor.user_id)
-      .is("ended_at", null)
-      .maybeSingle();
-    if (affiliationError) return respond({ type: 4, data: { content: "อ่านข้อมูลสังกัดปัจจุบันไม่สำเร็จ: " + affiliationError.message, flags: 64 } });
-    let currentAffiliation = "unassigned";
-    if (affiliationRow?.guild_id) {
-      const { data: guildRow, error: guildError } = await supabase.from("guilds").select("code").eq("id", affiliationRow.guild_id).maybeSingle();
-      if (guildError) return respond({ type: 4, data: { content: "อ่านข้อมูลสังกัดปัจจุบันไม่สำเร็จ: " + guildError.message, flags: 64 } });
-      currentAffiliation = String(guildRow?.code || "unassigned");
-    }
-
-    const normalizedName = characterName || "";
-    const nameChanged = !!normalizedName && normalizedName !== String(actor.character_name || "");
-    const classChanged = !!gameClass && gameClass !== String(actor.game_class || "");
-    const affiliationChanged = !!affiliation && affiliation !== currentAffiliation;
-    if (!nameChanged && !classChanged && !affiliationChanged) {
-      return respond({ type: 4, data: { content: "ไม่มีข้อมูลที่เปลี่ยนแปลง จึงไม่ได้บันทึกข้อมูล", flags: 64 } });
-    }
-    if (affiliationChanged && !reason) {
-      return respond({ type: 4, data: { content: "กรุณาระบุเหตุผลในการเปลี่ยนสังกัดก่อนบันทึก", flags: 64 } });
-    }
-
-    const saved = await supabase.rpc("update_my_guild_profile_from_discord", {
-      p_discord_user_id: discordUserId,
-      p_character_name: nameChanged ? normalizedName : null,
-      p_game_class: classChanged ? gameClass : null,
-      p_guild_code: affiliationChanged ? affiliation : null,
-      p_reason: affiliationChanged ? reason : null
-    });
-    if (saved.error || !saved.data?.success) {
-      return respond({ type: 4, data: { content: "แก้ไขข้อมูลไม่สำเร็จ: " + (saved.error?.message || "กรุณาลองใหม่อีกครั้ง"), flags: 64 } });
-    }
-
-    const changed = saved.data.changed || {};
-    const lines = [];
-    if (changed.character_name) lines.push("**ชื่อตัวละคร:** " + String(changed.character_name));
-    if (changed.game_class) lines.push("**อาชีพ:** " + String(changed.game_class));
-    if (Object.prototype.hasOwnProperty.call(changed, "affiliation")) {
-      const label = changed.affiliation === "unassigned" ? "ยังไม่ระบุสังกัด" : String(changed.affiliation);
-      lines.push("**สังกัด:** " + label);
-    }
-    return respond({ type: 4, data: {
-      embeds: [{
-        title: "✅ แก้ไขข้อมูลสมาชิกเรียบร้อย",
-        description: lines.join("\\n") + "\\n\\nข้อมูลถูกบันทึกลงฐานข้อมูลกลางของ 4AM GUILD แล้ว เว็บไซต์จะอ่านข้อมูลชุดเดียวกันนี้",
-        color: 0xD92D45,
-        footer: { text: "4AM GUILD · Member Profile" }
-      }],
-      flags: 64,
-      allowed_mentions: { parse: [] }
-    }});
+    const actor=await linkedMember();
+    if(!actor)return respond({type:4,data:{content:"ไม่สามารถยืนยันบัญชีสมาชิกได้ กรุณาเชื่อม Discord กับ 4AM GUILD อีกครั้ง",flags:64}});
+    const find=(items:any[],id:string):any=>{for(const item of Array.isArray(items)?items:[]){if(item?.custom_id===id)return item;if(item?.component){if(item.component?.custom_id===id)return item.component;const n=find([item.component],id);if(n)return n;}const n=find(item?.components||[],id);if(n)return n;}return null;};
+    const submitted=interaction.data?.components||[];
+    const characterName=String(find(submitted,"character_name")?.value||"").trim();
+    const classValues=find(submitted,"game_class")?.values;
+    const affiliationValues=find(submitted,"affiliation")?.values;
+    const gameClass=Array.isArray(classValues)&&classValues.length?String(classValues[0]):"";
+    const affiliation=Array.isArray(affiliationValues)&&affiliationValues.length?String(affiliationValues[0]):"";
+    const reason=String(find(submitted,"affiliation_reason")?.value||"").trim();
+    if(characterName&&(characterName.length<2||characterName.length>40))return respond({type:4,data:{content:"ชื่อตัวละครต้องมีความยาว 2–40 ตัวอักษร",flags:64}});
+    if(gameClass&&!MEMBER_PROFILE_CLASSES.includes(gameClass))return respond({type:4,data:{content:"อาชีพที่เลือกไม่ถูกต้อง",flags:64}});
+    if(affiliation&&!["4AM","4PM","unassigned"].includes(affiliation))return respond({type:4,data:{content:"สังกัดที่เลือกไม่ถูกต้อง",flags:64}});
+    if(reason.length>500)return respond({type:4,data:{content:"เหตุผลต้องไม่เกิน 500 ตัวอักษร",flags:64}});
+    const aq=await supabase.from("guild_member_affiliations").select("guild_id").eq("user_id",actor.user_id).is("ended_at",null).maybeSingle();
+    if(aq.error)return respond({type:4,data:{content:"อ่านข้อมูลสังกัดปัจจุบันไม่สำเร็จ กรุณาลองใหม่",flags:64}});
+    let currentAff="unassigned";
+    if(aq.data?.guild_id){const g=await supabase.from("guilds").select("code").eq("id",aq.data.guild_id).maybeSingle();if(g.error)return respond({type:4,data:{content:"อ่านข้อมูลสังกัดปัจจุบันไม่สำเร็จ กรุณาลองใหม่",flags:64}});currentAff=String(g.data?.code||"unassigned");}
+    const newName=characterName||String(actor.character_name||"");
+    const newClass=gameClass||String(actor.game_class||"");
+    const newAff=affiliation||currentAff;
+    const nc=newName!==String(actor.character_name||"");
+    const cc=newClass!==String(actor.game_class||"");
+    const ac=newAff!==currentAff;
+    if(!nc&&!cc&&!ac)return respond({type:4,data:{content:"ไม่มีข้อมูลที่เปลี่ยนแปลง จึงไม่ได้สร้างรายการแก้ไข",flags:64}});
+    if(ac&&!reason)return respond({type:4,data:{content:"กรุณาระบุเหตุผลในการเปลี่ยนสังกัดก่อนส่งแบบฟอร์ม",flags:64}});
+    const created=await supabase.from("discord_member_profile_change_requests").insert({user_id:actor.user_id,discord_user_id:discordUserId,operation:"both",old_character_name:actor.character_name,new_character_name:newName,old_game_class:actor.game_class,new_game_class:newClass,old_guild_code:currentAff,new_guild_code:newAff,affiliation_reason:ac?reason:null,status:"pending",expires_at:new Date(Date.now()+600000).toISOString()}).select("id").single();
+    if(created.error||!created.data?.id)return respond({type:4,data:{content:"สร้างรายการยืนยันไม่สำเร็จ กรุณาลองใหม่",flags:64}});
+    const fields:any[]=[];
+    if(nc)fields.push({name:"ชื่อตัวละคร",value:"**เดิม:** "+String(actor.character_name||"—")+"\n**ใหม่:** "+newName,inline:false});
+    if(cc)fields.push({name:"อาชีพ",value:"**เดิม:** "+String(actor.game_class||"—")+"\n**ใหม่:** "+newClass,inline:false});
+    if(ac)fields.push({name:"สังกัด",value:"**เดิม:** "+currentAff+"\n**ใหม่:** "+newAff+"\n**เหตุผล:** "+reason,inline:false});
+    return respond({type:4,data:{embeds:[{title:"ตรวจสอบข้อมูลก่อนยืนยัน",description:"ตรวจสอบข้อมูลเดิมและข้อมูลใหม่ให้ถูกต้อง ระบบจะยังไม่บันทึกจนกว่าจะกดยืนยัน รายการหมดอายุใน 10 นาที",color:0xA61E35,fields,footer:{text:"4AM GUILD · Member Profile Confirmation"}}],components:[{type:1,components:[{type:2,style:4,label:"ยืนยันการเปลี่ยนแปลง",custom_id:"member_profile_confirm:"+created.data.id},{type:2,style:2,label:"ยกเลิก",custom_id:"member_profile_cancel:"+created.data.id}]}],flags:64,allowed_mentions:{parse:[]}}});
   }
 
   if (interaction.type === 2 && interaction.data?.name === "warleave") {
