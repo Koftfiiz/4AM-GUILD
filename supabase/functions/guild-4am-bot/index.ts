@@ -266,6 +266,7 @@ function memberProfilePanelPayload() {
         "เลือกเมนูที่ต้องการ ระบบจะแสดงข้อมูลเดิมและข้อมูลใหม่ให้ตรวจสอบก่อนยืนยันบันทึก"
       ].join("\n"),
       color: 0xA61E35,
+      image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/editcharacter-class.jpeg" },
       fields: [
         {
           name: "✏️  ชื่อตัวละคร",
