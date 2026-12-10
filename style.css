@@ -10200,12 +10200,12 @@ body.activity-lightbox-open{overflow:hidden}
 .war-leave-event-summary-main{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:4px 9px;min-width:0}
 .war-leave-event-summary-main>strong{overflow:hidden;color:#f3e8e6;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
 .war-leave-event-summary-main>small{grid-column:2;color:#a99ca0;font-size:15px}
-.war-leave-event-type{padding:3px 7px;border:1px solid rgba(190,45,60,.35);border-radius:4px;color:#ff9ba4;font-size:13px;font-weight:800;white-space:nowrap}
+.war-leave-event-type{padding:3px 7px;border:1px solid rgba(190,45,60,.35);border-radius:4px;color:#ff9ba4;font-size:15px;font-weight:800;white-space:nowrap}
 .war-leave-event-type.is-practice{color:#b8baff;border-color:rgba(120,125,245,.4)}
 .war-leave-event-summary-count{display:grid;justify-items:center;min-width:54px}
 .war-leave-event-summary-count strong{color:#fff;font-size:21px;line-height:1.15;font-variant-numeric:tabular-nums}
-.war-leave-event-summary-count small,.war-leave-event-summary-status small{color:#a99ca0;font-size:13px}
-.war-leave-event-summary-status{display:grid;gap:2px;text-align:right;color:#9bd4a8;font-size:14px;white-space:nowrap}
+.war-leave-event-summary-count small,.war-leave-event-summary-status small{color:#a99ca0;font-size:15px}
+.war-leave-event-summary-status{display:grid;gap:2px;text-align:right;color:#9bd4a8;font-size:15px;white-space:nowrap}
 .war-leave-event-summary-status b{font-weight:700}
 .war-leave-event-chevron{color:#d58a92;font-size:20px;transition:transform .18s ease}
 .war-leave-event-group[open] .war-leave-event-chevron{transform:rotate(180deg)}
