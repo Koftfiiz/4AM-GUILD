@@ -7094,7 +7094,7 @@ async function submitWarLeave(event){
     message.className=discordSync.ok?"message success":"message info";
     await loadWarLeavePage();
   }catch(error){message.textContent=error.message||"ส่งคำแจ้งลาไม่สำเร็จ";message.className="message error";}
-  finally{button.disabled=false;}
+  finally{button.disabled=false;updateWarLeaveDeadlineNotice();}
 }
 async function editWarLeaveRequest(id){
   if(!isManagement())return;const row=warLeaveRequests.find(x=>x.id===id);if(!row)return;
