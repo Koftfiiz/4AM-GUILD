@@ -315,10 +315,10 @@ async function syncMemberProfileStickyPanel(admin: any, botToken: string, guildI
     .eq("event_key","member_profile_sticky_panel").eq("record_id","global").eq("message_type","primary").maybeSingle();
   if (registry.error) throw new Error(registry.error.message);
   const emojis = await ensureMemberProfileClassEmojis(botToken, guildId);
-  const history = await fetch("https://discord.com/api/v10/channels/" + MEMBER_PROFILE_CHANNEL_ID + "/messages?limit=1", { headers: { Authorization: "Bot " + botToken } });
-  if (!history.ok) throw new Error("อ่านข้อความล่าสุดไม่สำเร็จ (" + history.status + ")");
-  const latest = await history.json();
-  const latestId = Array.isArray(latest) && latest[0]?.id ? String(latest[0].id) : "";
+  const channelState = await fetch("https://discord.com/api/v10/channels/" + MEMBER_PROFILE_CHANNEL_ID, { headers: { Authorization: "Bot " + botToken } });
+  if (!channelState.ok) throw new Error("อ่านสถานะห้องแจ้งเปลี่ยนชื่อไม่สำเร็จ (" + channelState.status + ")");
+  const latest = await channelState.json();
+  const latestId = String(latest.last_message_id || "");
   const oldId = String(registry.data?.message_id || "");
   const oldEmojis = registry.data?.last_payload?._4am_class_emojis || {};
   if (oldId && latestId === oldId && JSON.stringify(oldEmojis) === JSON.stringify(emojis))
