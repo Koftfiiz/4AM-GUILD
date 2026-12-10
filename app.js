@@ -7026,6 +7026,7 @@ function renderWarLeaveLists(){
 async function loadWarLeavePage(){
   const select=$("war-leave-event"),mine=$("war-leave-my-list");
   if(!select||!currentUser)return;
+  if(!window.__warLeaveDeadlineTimer){window.__warLeaveDeadlineTimer=window.setInterval(updateWarLeaveDeadlineNotice,1000);}
   if(mine)mine.innerHTML='<p class="muted">กำลังโหลดข้อมูล...</p>';
   const [eventsQ,requestsQ,membersQ,futureQ,availabilityQ]=await Promise.all([
     supabaseClient.from("war_events").select("id,event_name,event_date,start_time,signup_opens_at,signup_closes_at,leave_closes_at,status,registration_type").order("event_date",{ascending:true}),
