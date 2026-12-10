@@ -6744,10 +6744,10 @@ async function loadWarSignups(){
     const leaveRows=leaveByEvent.get(event.id)||[];
     const attendanceRows=attendanceByEvent.get(event.id)||[];
     const state=warSignupEventState(event,now);
-    const leaveDeadline=event.leave_closes_at||event.signup_closes_at;
+    const leaveDeadline=event.leave_closes_at;
     const countdownTarget=state==="scheduled"?event.signup_opens_at:state==="open"?event.signup_closes_at:leaveDeadline;
     const countdownLabel=state==="scheduled"?"เริ่มลงชื่อใน":state==="open"?"ปิดรับสมัครใน":"ปิดแจ้งลาใน";
-    const countdownHtml=event.status==="cancelled"?"":'<div class="war-signup-countdown" data-war-countdown data-target="'+escapeHTML(countdownTarget||"")+'" data-label="'+countdownLabel+'">'+countdownLabel+" "+warSignupCountdownText(countdownTarget,now)+'</div>';
+    const countdownHtml=event.status==="cancelled"?"":state==="closed"&&!leaveDeadline?'<div class="war-signup-countdown">ยังไม่กำหนดเวลาปิดแจ้งลา</div>':'<div class="war-signup-countdown" data-war-countdown data-target="'+escapeHTML(countdownTarget||"")+'" data-label="'+countdownLabel+'">'+countdownLabel+" "+warSignupCountdownText(countdownTarget,now)+'</div>';
     const own=rows.find(row=>row.member_id===currentUser.id);
     const stateLabel=state==="cancelled"?"ยกเลิกแล้ว":state==="scheduled"?"ยังไม่เปิดรับสมัคร":state==="open"?"เปิดรับสมัคร":state==="closed"?"ปิดรับสมัคร":"ข้อมูลเวลาไม่ถูกต้อง";
     const stateClass=state==="open"?"is-open":state==="closed"?"is-closed":state==="cancelled"?"is-cancelled":"is-scheduled";
