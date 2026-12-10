@@ -6548,6 +6548,20 @@ function warSignupDateTime(value){
   const date=new Date(value);if(Number.isNaN(date.getTime()))return "—";
   return formatDate(date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0"))+" "+String(date.getHours()).padStart(2,"0")+":"+String(date.getMinutes()).padStart(2,"0");
 }
+function warSignupCountdownText(target,now=Date.now()){
+  const time=new Date(target||"").getTime();if(!Number.isFinite(time))return "ไม่กำหนด";
+  const diff=time-now;if(diff<=0)return "ถึงกำหนดแล้ว";
+  const days=Math.floor(diff/86400000),hours=Math.floor(diff%86400000/3600000),minutes=Math.floor(diff%3600000/60000),seconds=Math.floor(diff%60000/1000);
+  return (days?days+" วัน ":"")+(hours?hours+" ชม. ":"")+(minutes?minutes+" นาที ":"")+seconds+" วิ";
+}
+function updateWarSignupCountdowns(){
+  document.querySelectorAll("[data-war-countdown]").forEach(node=>{
+    const target=node.dataset.target,label=node.dataset.label||"เหลือเวลา";
+    node.textContent=label+" "+warSignupCountdownText(target);
+    const remaining=new Date(target||"").getTime()-Date.now();
+    node.classList.toggle("is-expired",!Number.isFinite(remaining)||remaining<=0);
+  });
+}
 function warSignupEventState(event,now=Date.now()){
   if(event?.status==="cancelled")return "cancelled";
   const open=new Date(event.signup_opens_at).getTime(),close=new Date(event.signup_closes_at).getTime();
@@ -6651,11 +6665,19 @@ async function loadWarSignups(){
   const box=$("war-signup-content");
   if(!box||!currentUser)return;
   if(!window.__warSignupRefreshTimer){window.__warSignupRefreshTimer=window.setInterval(()=>{if(currentUser&&document.visibilityState==="visible"&&!$("page-war-signup")?.classList.contains("hidden"))loadWarSignups();},60000);}
+  if(!window.__warSignupCountdownTimer){window.__warSignupCountdownTimer=window.setInterval(updateWarSignupCountdowns,1000);}
+  if(!window.__warSignupRealtimeChannel&&supabaseClient?.channel){
+    const refresh=()=>{if(window.__warSignupRealtimeRefreshTimer)clearTimeout(window.__warSignupRealtimeRefreshTimer);window.__warSignupRealtimeRefreshTimer=setTimeout(()=>{if(currentUser&&document.visibilityState==="visible"&&!$("page-war-signup")?.classList.contains("hidden"))loadWarSignups();},900);};
+    window.__warSignupRealtimeChannel=supabaseClient.channel("war-registration-live")
+      .on("postgres_changes",{event:"*",schema:"public",table:"war_events"},refresh)
+      .on("postgres_changes",{event:"*",schema:"public",table:"war_signups"},refresh)
+      .subscribe(status=>{window.__warSignupRealtimeStatus=status;});
+  }
   $("war-signup-management")?.classList.toggle("hidden",!isManagement());
   $("war-signup-add")?.classList.toggle("hidden",!isManagement());
   box.innerHTML='<p class="muted">กำลังโหลดกิจกรรมวอร์...</p>';
   const {data:events,error}=await supabaseClient.from("war_events")
-    .select("id,event_name,event_date,start_time,registration_type,signup_opens_at,signup_closes_at,description,created_by,status,discord_message_id,discord_sent_at,discord_send_error")
+    .select("id,event_name,event_date,start_time,registration_type,signup_opens_at,signup_closes_at,leave_closes_at,description,created_by,status,discord_message_id,discord_sent_at,discord_send_error")
     .not("signup_opens_at","is",null).not("signup_closes_at","is",null)
     .order("signup_opens_at",{ascending:false});
   if(error){
@@ -6715,6 +6737,10 @@ async function loadWarSignups(){
     const leaveRows=leaveByEvent.get(event.id)||[];
     const attendanceRows=attendanceByEvent.get(event.id)||[];
     const state=warSignupEventState(event,now);
+    const leaveDeadline=event.leave_closes_at||event.signup_closes_at;
+    const countdownTarget=state==="scheduled"?event.signup_opens_at:state==="open"?event.signup_closes_at:leaveDeadline;
+    const countdownLabel=state==="scheduled"?"เริ่มลงชื่อใน":state==="open"?"ปิดรับสมัครใน":"ปิดแจ้งลาใน";
+    const countdownHtml=event.status==="cancelled"?"":'<div class="war-signup-countdown" data-war-countdown data-target="'+escapeHTML(countdownTarget||"")+'" data-label="'+countdownLabel+'">'+countdownLabel+" "+warSignupCountdownText(countdownTarget,now)+'</div>';
     const own=rows.find(row=>row.member_id===currentUser.id);
     const stateLabel=state==="cancelled"?"ยกเลิกแล้ว":state==="scheduled"?"ยังไม่เปิดรับสมัคร":state==="open"?"เปิดรับสมัคร":state==="closed"?"ปิดรับสมัคร":"ข้อมูลเวลาไม่ถูกต้อง";
     const stateClass=state==="open"?"is-open":state==="closed"?"is-closed":state==="cancelled"?"is-cancelled":"is-scheduled";
@@ -6749,11 +6775,11 @@ async function loadWarSignups(){
     const summary=renderWarSignupSummary(event.id,rows,rosterMembers,leaveRows);
     const discordAction='<button class="btn '+(event.discord_message_id?"btn-outline":"btn-primary")+' btn-sm" type="button" data-war-signup-discord="'+escapeHTML(event.id)+'">'+(event.discord_message_id?"UPDATE TO DISCORD":event.discord_send_error?"ส่ง Discord อีกครั้ง":"SEND TO DISCORD")+"</button>";
     const isAutoGenerated=event.registration_type==="official"&&!event.created_by;
-    const managementActions=isManagement()?'<div class="war-signup-management-actions">'+(event.status==="cancelled"?"":discordAction)+(isAutoGenerated?('<span class="war-signup-auto-label">'+(event.status==="cancelled"?"ยกเลิกแล้ว · เก็บประวัติไว้":"สร้างโดยระบบอัตโนมัติ")+'</span>'+(event.status==="cancelled"?"":'<button class="btn btn-danger btn-sm" type="button" data-war-signup-cancel="'+escapeHTML(event.id)+'">ยกเลิกวอร์</button>')+'<button class="btn btn-outline btn-sm" type="button" data-war-signup-delete="'+escapeHTML(event.id)+'">ลบ Event</button>'):'<button class="btn btn-outline btn-sm" type="button" data-war-signup-edit="'+escapeHTML(event.id)+'">แก้ไข Event</button><button class="btn btn-danger btn-sm" type="button" data-war-signup-delete="'+escapeHTML(event.id)+'">ลบ Event</button>')+'</div>'+(event.discord_send_error?'<small class="war-signup-discord-error">'+escapeHTML(event.discord_send_error)+'</small>':""):"";
+    const managementActions=isManagement()?'<div class="war-signup-management-actions">'+(event.status==="cancelled"?"":discordAction)+(isAutoGenerated?('<span class="war-signup-auto-label">'+(event.status==="cancelled"?"ยกเลิกแล้ว · เก็บประวัติไว้":"สร้างโดยระบบอัตโนมัติ")+'</span>'+(event.status==="cancelled"?"":'<button class="btn btn-danger btn-sm" type="button" data-war-signup-cancel="'+escapeHTML(event.id)+'">ยกเลิกวอร์</button>')+'<button class="btn btn-outline btn-sm" type="button" data-war-signup-edit="'+escapeHTML(event.id)+'">แก้ไขกำหนดเวลา</button><button class="btn btn-outline btn-sm" type="button" data-war-signup-delete="'+escapeHTML(event.id)+'">ลบ Event</button>'):'<button class="btn btn-outline btn-sm" type="button" data-war-signup-edit="'+escapeHTML(event.id)+'">แก้ไข Event</button><button class="btn btn-danger btn-sm" type="button" data-war-signup-delete="'+escapeHTML(event.id)+'">ลบ Event</button>')+'</div>'+(event.discord_send_error?'<small class="war-signup-discord-error">'+escapeHTML(event.discord_send_error)+'</small>':""):"";
     return '<article class="war-signup-card'+(isExpanded?"":" is-collapsed")+'" data-war-signup-card="'+escapeHTML(event.id)+'">'+
       '<div class="war-signup-card-summary"><div class="war-signup-card-heading"><h3>'+escapeHTML(event.event_name)+' '+formatDate(event.event_date)+' <span class="war-signup-type">'+typeLabel+'</span></h3><p>เวลาแข่งขัน '+warTimes+'</p></div><button class="btn btn-outline btn-sm war-signup-collapse-btn" type="button" data-war-signup-collapse aria-expanded="'+(isExpanded?"true":"false")+'" aria-label="'+(isExpanded?"ซ่อนรายละเอียด":"แสดงรายละเอียด")+'"><span aria-hidden="true">'+(isExpanded?"⌃":"⌄")+'</span> '+(isExpanded?"ซ่อนรายละเอียด":"แสดงรายละเอียด")+'</button></div>'+
       '<div class="war-signup-card-details"'+(isExpanded?"":" hidden")+'><div class="war-signup-card-top"><div class="war-signup-badges"><span class="war-signup-state '+stateClass+'">'+stateLabel+'</span></div></div>'+managementActions+
-      '<div class="war-signup-event-meta"><span>เริ่มลงชื่อ: '+warSignupDateTime(event.signup_opens_at)+'</span><span>ปิดรับ: '+warSignupDateTime(event.signup_closes_at)+'</span><span>ผู้ลงชื่อ: '+capacity+'</span></div>'+
+      '<div class="war-signup-event-meta"><span>เริ่มลงชื่อ: '+warSignupDateTime(event.signup_opens_at)+'</span><span>ปิดรับสมัคร: '+warSignupDateTime(event.signup_closes_at)+'</span><span>ปิดแจ้งลา: '+warSignupDateTime(leaveDeadline)+'</span><span>ผู้ลงชื่อ: '+capacity+'</span></div>'+countdownHtml+
       (event.description?'<p class="war-signup-description">'+escapeHTML(String(event.description).replace(/\[\[WAR_CONFIG:[\s\S]*?\]\]/,"").trim())+'</p>':"")+
       '<div class="war-signup-card-bottom"><div class="war-signup-action">'+action+'</div>'+(state==="closed"?'<button class="btn btn-outline btn-sm war-signup-evidence-btn" type="button" data-war-signup-evidence="'+escapeHTML(event.id)+'">บันทึกไฟล์รูปภาพ</button>':"")+'</div>'+rosterHtml+(leaveRpcUnavailable?'<p class="war-leave-roster-warning">ยังโหลดรายชื่อผู้แจ้งลาไม่ได้ กรุณาตรวจสอบ SQL ระบบแจ้งลาวอร์</p>':"")+(attendanceRpcUnavailable?'<p class="war-leave-roster-warning">ยังโหลดสถานะขาดวอร์ไม่ได้ กรุณาติดตั้ง SQL ระบบสรุปการเข้า war</p>':"")+summary+'</div></article>';
   }).join("");
@@ -7325,7 +7351,7 @@ async function updateWarSignupTimeForDate(){
     :"วอร์จริง 1 รอบ · ระบบบันทึกเวลา Event เป็น 20:00 น.";
 }
 function resetWarSignupForm(){
-  $("war-signup-create-form")?.reset();$("war-signup-edit-id").value="";
+  $("war-signup-create-form")?.reset();$("war-signup-edit-id").value="";$("war-signup-leave-preset").value="match_signup";$("war-signup-leave-closes-at").value="";
   $("war-signup-create-confirm").textContent="ยืนยันสร้าง Event ลงชื่อวอร์";
   $("war-signup-create-form")?.classList.remove("is-editing");
   if($("war-signup-raid-count"))$("war-signup-raid-count").value="4";
@@ -7334,7 +7360,7 @@ function resetWarSignupForm(){
 }
 async function startEditWarSignupEvent(id){
   if(!isManagement())return;
-  const {data,error}=await supabaseClient.from("war_events").select("id,event_name,registration_type,event_date,start_time,signup_opens_at,signup_closes_at,description").eq("id",id).single();
+  const {data,error}=await supabaseClient.from("war_events").select("id,event_name,registration_type,event_date,start_time,signup_opens_at,signup_closes_at,leave_closes_at,description").eq("id",id).single();
   if(error){alert("โหลด Event ไม่สำเร็จ: "+error.message);return;}
   $("war-signup-edit-id").value=data.id;$("war-signup-event-name").value=data.event_name||"";
   $("war-signup-type").value=data.registration_type||"official";
@@ -7347,6 +7373,7 @@ async function startEditWarSignupEvent(id){
   $("war-signup-start-time").value=formatTime(data.start_time)==="-"?"":formatTime(data.start_time).slice(0,5);
   $("war-signup-start-time-display").value=$("war-signup-start-time").value;
   $("war-signup-opens-at").value=formatDisplayDateTime(data.signup_opens_at);$("war-signup-closes-at").value=formatDisplayDateTime(data.signup_closes_at);
+  $("war-signup-leave-closes-at").value=formatDisplayDateTime(data.leave_closes_at||data.signup_closes_at);$("war-signup-leave-preset").value="custom";
   $("war-signup-description").value=String(data.description||"").replace(/\[\[WAR_CONFIG:\s*\{[\s\S]*?\}\s*\]\]/g,"").trim();
   updateWarSignupDateControls(eventDate,false);
   $("war-signup-create-confirm").textContent="บันทึกการแก้ไข Event";$("war-signup-create-form").classList.remove("hidden");$("war-signup-create-form").classList.add("is-editing");
@@ -7396,10 +7423,10 @@ async function createWarSignupEvent(form){
   if(!isManagement())return;
   const button=$("war-signup-create-confirm"),message=$("war-signup-create-message");
   const name=$("war-signup-event-name").value.trim(),type=$("war-signup-type").value,date=parseDisplayDate($("war-signup-event-date").value);
-  const startTime=$("war-signup-start-time").value,opens=$("war-signup-opens-at").value,closes=$("war-signup-closes-at").value;
+  const startTime=$("war-signup-start-time").value,opens=$("war-signup-opens-at").value,closes=$("war-signup-closes-at").value,leaveCloses=$("war-signup-leave-closes-at").value;
   const description=$("war-signup-description").value.trim(),editId=$("war-signup-edit-id").value;
-  const openDate=parseDisplayDateTime(opens),closeDate=parseDisplayDateTime(closes),showError=t=>{message.textContent=t;message.className="message error";};
-  if(!name||!date||!startTime||!opens||!closes){showError("กรุณากรอกข้อมูลที่จำเป็นให้ครบ");return;}
+  const openDate=parseDisplayDateTime(opens),closeDate=parseDisplayDateTime(closes),leaveDate=parseDisplayDateTime(leaveCloses),showError=t=>{message.textContent=t;message.className="message error";};
+  if(!name||!date||!startTime||!opens||!closes||!leaveCloses){showError("กรุณากรอกข้อมูลที่จำเป็นให้ครบ");return;}
   if(type==="practice"&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)){
     showError("กรุณาเลือกเวลาเริ่มวอร์ระหว่าง 00:00–23:59 ในรูปแบบ HH:mm");
     return;
@@ -7425,6 +7452,8 @@ async function createWarSignupEvent(form){
     }
   }
   if(!openDate||!closeDate||closeDate<=openDate){showError("กรุณาระบุวันที่และเวลาให้ถูกต้อง และเวลาปิดรับสมัครต้องอยู่หลังเวลาเริ่มลงชื่อ");return;}
+  const eventStart=new Date(date+"T"+startTime+":00");
+  if(!leaveDate||Number.isNaN(eventStart.getTime())||leaveDate>eventStart){showError("เวลาปิดแจ้งลาต้องถูกต้องและไม่เกินเวลาเริ่มวอร์");return;}
   if(closeDate<=new Date()){showError("เวลาปิดรับสมัครต้องเป็นเวลาในอนาคต");return;}
   button.disabled=true;button.textContent=editId?"กำลังบันทึกการแก้ไข...":"กำลังสร้าง Event...";
   try{
@@ -7434,9 +7463,12 @@ async function createWarSignupEvent(form){
       if(existingError)throw existingError;
       const existingConfig=String(existingEvent?.description||"").match(/\[\[WAR_CONFIG:\s*\{[\s\S]*?\}\s*\]\]/);
       const savedDescription=[description,existingConfig?.[0]||""].filter(Boolean).join("\\n\\n")||null;
-      result=await supabaseClient.from("war_events").update({event_name:name,registration_type:type,event_date:date,start_time:startTime,signup_opens_at:openDate.toISOString(),signup_closes_at:closeDate.toISOString(),description:savedDescription}).eq("id",editId).select("id").single();
+      result=await supabaseClient.from("war_events").update({event_name:name,registration_type:type,event_date:date,start_time:startTime,signup_opens_at:openDate.toISOString(),signup_closes_at:closeDate.toISOString(),leave_closes_at:leaveDate.toISOString(),description:savedDescription}).eq("id",editId).select("id").single();
     }
-    else result=await supabaseClient.rpc("create_war_signup_event",{p_event_name:name,p_registration_type:type,p_event_date:date,p_start_time:startTime,p_signup_opens_at:openDate.toISOString(),p_signup_closes_at:closeDate.toISOString(),p_description:description||null,p_raid_count:type==="official"?2:Number($("war-signup-raid-count")?.value||4)});
+    else {
+      result=await supabaseClient.rpc("create_war_signup_event",{p_event_name:name,p_registration_type:type,p_event_date:date,p_start_time:startTime,p_signup_opens_at:openDate.toISOString(),p_signup_closes_at:closeDate.toISOString(),p_description:description||null,p_raid_count:type==="official"?2:Number($("war-signup-raid-count")?.value||4)});
+      if(!result.error&&result.data){const deadlineUpdate=await supabaseClient.from("war_events").update({leave_closes_at:leaveDate.toISOString()}).eq("id",result.data);if(deadlineUpdate.error)throw deadlineUpdate.error;}
+    }
     if(result.error)throw result.error;
     resetWarSignupForm();form.classList.add("hidden");message.classList.add("hidden");
     alert(editId?"แก้ไข Event เรียบร้อยแล้ว":"ยืนยันสร้าง Event ลงชื่อวอร์เรียบร้อยแล้ว");
@@ -7449,6 +7481,18 @@ function registerWarRecordAndAttendanceEvents(){
   $("war-signup-refresh")?.addEventListener("click",loadWarSignups);
   $("war-signup-add")?.addEventListener("click",()=>{if(isManagement()){resetWarSignupForm();const type=$("war-signup-type");if(type){type.value="practice";updateWarSignupDateControls("",true);updateWarSignupTimeForDate();}$("war-signup-create-form")?.classList.toggle("hidden");}});
   $("war-signup-create-cancel")?.addEventListener("click",()=>{resetWarSignupForm();$("war-signup-create-form")?.classList.add("hidden");});
+  const syncLeaveDeadlinePreset=()=>{
+    const preset=$("war-signup-leave-preset")?.value,leave=$("war-signup-leave-closes-at");
+    if(!leave)return;
+    if(preset==="match_signup")leave.value=$("war-signup-closes-at")?.value||"";
+    else if(preset==="two_hours_before"){
+      const eventDate=parseDisplayDate($("war-signup-event-date")?.value),time=$("war-signup-start-time")?.value;
+      if(eventDate&&time){const start=new Date(eventDate+"T"+time+":00");start.setHours(start.getHours()-2);leave.value=formatDisplayDateTime(start.toISOString());}
+    }
+  };
+  $("war-signup-leave-preset")?.addEventListener("change",syncLeaveDeadlinePreset);
+  $("war-signup-closes-at")?.addEventListener("change",()=>{if($("war-signup-leave-preset")?.value==="match_signup")syncLeaveDeadlinePreset();});
+  $("war-signup-leave-closes-at")?.addEventListener("input",()=>{if($("war-signup-leave-preset")?.value!=="custom")$("war-signup-leave-preset").value="custom";});
   $("war-signup-event-date-select")?.addEventListener("change",()=>{
     const iso=$("war-signup-event-date-select").value;
     $("war-signup-event-date").value=iso?formatDisplayDate(iso):"";
