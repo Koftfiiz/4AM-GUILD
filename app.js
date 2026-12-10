@@ -7490,13 +7490,19 @@ async function createWarSignupEvent(form){
   if(!openDate||!closeDate||closeDate<=openDate){showError("กรุณาระบุวันที่และเวลาให้ถูกต้อง และเวลาปิดรับสมัครต้องอยู่หลังเวลาเริ่มลงชื่อ");return;}
   const eventStart=new Date(date+"T"+startTime+":00");
   if(!leaveDate||Number.isNaN(eventStart.getTime())||leaveDate>eventStart){showError("เวลาปิดแจ้งลาต้องถูกต้องและไม่เกินเวลาเริ่มวอร์");return;}
-  if(closeDate<=new Date()){showError("เวลาปิดรับสมัครต้องเป็นเวลาในอนาคต");return;}
+  if(!editId&&closeDate<=new Date()){showError("เวลาปิดรับสมัครต้องเป็นเวลาในอนาคต");return;}
   button.disabled=true;button.textContent=editId?"กำลังบันทึกการแก้ไข...":"กำลังสร้าง Event...";
   try{
     let result;
     if(editId){
-      const {data:existingEvent,error:existingError}=await supabaseClient.from("war_events").select("description").eq("id",editId).single();
+      const {data:existingEvent,error:existingError}=await supabaseClient.from("war_events").select("description,signup_closes_at").eq("id",editId).single();
       if(existingError)throw existingError;
+      const previousClose=existingEvent?.signup_closes_at?new Date(existingEvent.signup_closes_at):null;
+      const requestedClose=closeDate;
+      if(requestedClose<=new Date()&&(!previousClose||requestedClose.getTime()!==previousClose.getTime())){
+        showError("หากเปลี่ยนเวลาปิดรับสมัคร เวลาที่ตั้งใหม่ต้องเป็นเวลาในอนาคต");
+        return;
+      }
       const existingConfig=String(existingEvent?.description||"").match(/\[\[WAR_CONFIG:\s*\{[\s\S]*?\}\s*\]\]/);
       const savedDescription=[description,existingConfig?.[0]||""].filter(Boolean).join("\\n\\n")||null;
       result=await supabaseClient.from("war_events").update({event_name:name,registration_type:type,event_date:date,start_time:startTime,signup_opens_at:openDate.toISOString(),signup_closes_at:closeDate.toISOString(),leave_closes_at:leaveDate.toISOString(),leave_deadline_mode:$( "war-signup-leave-preset" ).value==="match_signup"?"match_signup":"custom",description:savedDescription}).eq("id",editId).select("id").single();
