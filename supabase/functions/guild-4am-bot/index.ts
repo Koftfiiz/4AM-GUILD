@@ -293,8 +293,8 @@ function memberProfilePanelPayload() {
           inline: false
         },
         {
-          name: "⚡  อัปเดตพร้อมกัน",
-          value: "เปลี่ยนทั้งชื่อตัวละครและอาชีพในรายการเดียว",
+          name: "🏷️  สังกัด",
+          value: "เลือก 4AM, 4PM หรือยังไม่ระบุสังกัด พร้อมระบุเหตุผลเมื่อเปลี่ยนสังกัด",
           inline: false
         }
       ],
