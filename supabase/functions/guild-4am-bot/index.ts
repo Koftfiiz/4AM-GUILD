@@ -277,7 +277,7 @@ function memberProfilePanelPayload() {
       description: [
         "อัปเดตข้อมูลตัวละครของคุณให้ถูกต้องอยู่เสมอ",
         "",
-        "เลือกเมนูที่ต้องการ ระบบจะแสดงข้อมูลเดิมและข้อมูลใหม่ให้ตรวจสอบก่อนยืนยันบันทึก"
+        "กดปุ่มด้านล่างเพื่อแก้ไขชื่อตัวละคร อาชีพ หรือสังกัด ระบบจะแสดงข้อมูลเดิมและข้อมูลใหม่ให้ตรวจสอบก่อนยืนยัน"
       ].join("\n"),
       color: 0xA61E35,
       image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/editcharacter-class.jpeg" },
