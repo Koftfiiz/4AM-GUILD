@@ -7028,7 +7028,7 @@ async function loadWarLeavePage(){
   if(!select||!currentUser)return;
   if(mine)mine.innerHTML='<p class="muted">กำลังโหลดข้อมูล...</p>';
   const [eventsQ,requestsQ,membersQ,futureQ,availabilityQ]=await Promise.all([
-    supabaseClient.from("war_events").select("id,event_name,event_date,start_time,signup_opens_at,signup_closes_at,status,registration_type").order("event_date",{ascending:true}),
+    supabaseClient.from("war_events").select("id,event_name,event_date,start_time,signup_opens_at,signup_closes_at,leave_closes_at,status,registration_type").order("event_date",{ascending:true}),
     supabaseClient.from("war_leave_requests").select("id,event_id,member_id,reason,status,created_at,updated_at,character_name_snapshot,withdrawn_at").order("created_at",{ascending:false}),
     supabaseClient.from("guild_members").select("user_id,character_name,nickname,discord_name,game_class,active").eq("active",true),
     supabaseClient.from("war_leave_future_requests").select("*").order("event_date",{ascending:true}),
@@ -7052,13 +7052,24 @@ async function loadWarLeavePage(){
   const maxDate=new Date(now.getTime()+14*86400000-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
   const futureDate=$("war-future-leave-date");if(futureDate){futureDate.min=today;futureDate.max=maxDate;}const availabilityStart=$("war-availability-start"),availabilityEnd=$("war-availability-end");if(availabilityStart)availabilityStart.min=today;if(availabilityEnd)availabilityEnd.min=availabilityStart?.value||today;
   const selectable=warLeaveEvents.filter(event=>event.event_date>=today&&event.event_date<=maxDate&&event.status!=="cancelled");
-  select.innerHTML=selectable.length?selectable.map(event=>'<option value="'+escapeHTML(event.id)+'">'+escapeHTML(event.event_name)+' · '+formatDate(event.event_date)+'</option>').join(""):'<option value="">ยังไม่มี Event ใน 14 วันข้างหน้า</option>';
+  select.innerHTML=selectable.length?selectable.map(event=>'<option value="'+escapeHTML(event.id)+'">'+escapeHTML(event.event_name)+' · '+formatDate(event.event_date)+' · ปิดแจ้งลา '+warSignupDateTime(event.leave_closes_at||event.signup_closes_at)+'</option>').join(""):'<option value="">ยังไม่มี Event ใน 14 วันข้างหน้า</option>';
   if(previous&&selectable.some(event=>event.id===previous))select.value=previous;
   else if(selectable.length)select.value=selectable[0].id;
   select.disabled=!selectable.length;
   $("war-leave-form")?.querySelectorAll("textarea,button").forEach(el=>el.disabled=!selectable.length);
+  updateWarLeaveDeadlineNotice();
   renderWarLeaveOwnStatus();
   renderWarLeaveLists();
+}
+function updateWarLeaveDeadlineNotice(){
+  const event=warLeaveEvents.find(item=>item.id===$("war-leave-event")?.value);
+  const note=$("war-leave-deadline-note"),button=$("war-leave-submit");
+  if(!note||!button)return;
+  const deadline=event?.leave_closes_at||event?.signup_closes_at;
+  const expired=!!deadline&&Date.now()>=new Date(deadline).getTime();
+  note.textContent=event?("กำหนดปิดแจ้งลา: "+warSignupDateTime(deadline)+(expired?" · หมดเขตแล้ว":" · "+warSignupCountdownText(deadline))):"เลือก Event เพื่อดูเวลาปิดแจ้งลา";
+  note.classList.toggle("is-expired",expired);
+  button.disabled=!event||expired;
 }
 async function submitWarLeave(event){
   event.preventDefault();
@@ -7147,6 +7158,7 @@ async function manageAvailabilityFromWebsite(id,action){
 }
 function registerWarLeaveEvents(){
   $("war-leave-form")?.addEventListener("submit",submitWarLeave);
+  $("war-leave-event")?.addEventListener("change",updateWarLeaveDeadlineNotice);
   $("war-leave-event")?.addEventListener("change",renderWarLeaveOwnStatus);
   $("war-leave-refresh")?.addEventListener("click",loadWarLeavePage);
   $("war-future-leave-form")?.addEventListener("submit",submitFutureWarLeave);
