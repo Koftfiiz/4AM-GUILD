@@ -120,7 +120,7 @@
         "portfolio_version_images(id,section_key,image_url,sort_order))"
       ).order("created_at",{ascending:false}),
       supabaseClient.from("portfolio_update_edit_requests").select("*").order("created_at",{ascending:false}),
-      supabaseClient.from("portfolio_update_edit_permissions").select("*").eq("member_id",currentUser.id),
+      supabaseClient.from("portfolio_update_edit_permissions").select("*").eq("member_id",window.currentUser.id),
       supabaseClient.from("portfolio_patch_submissions").select("id,round_id,portfolio_id,version_id,member_id,submitted_at,updated_at").order("submitted_at",{ascending:false})
     ]);
     const failure = [roundResult,portfolioResult,requestResult,permissionResult,submissionResult].find(result => result.error);
@@ -200,7 +200,7 @@
     const selected = rounds.find(round => round.id === selectedRoundId);
     const visibleRounds = rounds.filter(round => showArchivedRounds ? !!round.archived_at : !round.archived_at);
     const stats = selected ? roundStats(selected.id) : null;
-    const ownRow = stats ? stats.detail.find(row => row.member.user_id === currentUser?.id) : null;
+    const ownRow = stats ? stats.detail.find(row => row.member.user_id === window.currentUser?.id) : null;
     const ownPermission = selected ? editPermissions.find(permission =>
       permission.round_id === selected.id && new Date(permission.expires_at).getTime() > Date.now()
     ) : null;
@@ -208,7 +208,7 @@
     const canRequestLate = !!selected && !selected.archived_at && !editable &&
       (selected.status === "closed" || Date.now() > new Date(selected.closes_at).getTime());
     const pendingRequest = selected ? requests.find(request =>
-      request.round_id === selected.id && request.member_id === currentUser?.id && request.status === "pending"
+      request.round_id === selected.id && request.member_id === window.currentUser?.id && request.status === "pending"
     ) : null;
 
     const managementPanel = management()
@@ -315,7 +315,7 @@
         '</div>' + managementStats + requestQueue +
         '<div class="portfolio-tracker-own"><h4>แฟ้ม Portfolio ของคุณในรอบนี้</h4>' +
         ownFoldersHtml + latePermissionNote +
-        '<div><button type="button" class="btn btn-outline" data-pt-open-portfolio="' + esc(currentUser?.id || "") + '">ไปยังแฟ้ม Portfolio</button></div>' +
+        '<div><button type="button" class="btn btn-outline" data-pt-open-portfolio="' + esc(window.currentUser?.id || "") + '">ไปยังแฟ้ม Portfolio</button></div>' +
         lateRequestPanel + archivedNote + '</div>'
       : '<div class="portfolio-tracker-empty">เลือกหรือสร้างรอบ Patch เพื่อดูสถานะการส่งผลงาน</div>';
 
@@ -397,7 +397,7 @@
     const {error} = await supabaseClient.from("portfolio_update_edit_permissions").upsert({
       round_id:roundId,
       member_id:memberId,
-      granted_by:currentUser.id,
+      granted_by:window.currentUser.id,
       expires_at:expiresAt
     },{onConflict:"round_id,member_id"});
     if (error) throw error;
@@ -442,7 +442,7 @@
         round_name:String(form.get("round_name")).trim(),
         starts_at:starts.toISOString(),
         closes_at:closes.toISOString(),
-        created_by:currentUser.id
+        created_by:window.currentUser.id
       }).select("id").single();
       if (error) { alert("สร้างรอบไม่สำเร็จ: " + error.message); return; }
       selectedRoundId = data.id;
@@ -462,7 +462,7 @@
       const round = rounds.find(item => item.id === selectedRoundId);
       if (!round || round.archived_at) return;
       if (!confirm('เก็บรอบ “' + round.round_name + '” เข้าคลังใช่หรือไม่? รอบนี้จะหายจากรายการที่ใช้งาน แต่ประวัติ Version และรูปภาพจะยังอยู่ครบ')) return;
-      const {error} = await supabaseClient.from("portfolio_update_rounds").update({archived_at:new Date().toISOString(),archived_by:currentUser.id}).eq("id",selectedRoundId);
+      const {error} = await supabaseClient.from("portfolio_update_rounds").update({archived_at:new Date().toISOString(),archived_by:window.currentUser.id}).eq("id",selectedRoundId);
       if (error) { alert("เก็บรอบเข้าคลังไม่สำเร็จ: " + error.message); return; }
       showArchivedRounds = true;
       await loadData();
@@ -505,7 +505,7 @@
 
     root.querySelectorAll("[data-pt-submit]").forEach(button =>
       button.addEventListener("click",async() => {
-        if (!currentUser) {
+        if (!window.currentUser) {
           alert("กรุณาเข้าสู่ระบบก่อนส่ง Version");
           return;
         }
@@ -531,7 +531,7 @@
         const versionId = select?.value;
         if (!versionId) { alert("กรุณาเลือก Version ที่ต้องการส่ง"); return; }
         const portfolio = portfolios.find(item=>item.id===portfolioId);
-        if (!portfolio || portfolio.member_id!==currentUser.id) { alert("ไม่พบแฟ้มผลงานของคุณ"); return; }
+        if (!portfolio || portfolio.member_id!==window.currentUser.id) { alert("ไม่พบแฟ้มผลงานของคุณ"); return; }
         const existing = submissionForFolder(portfolioId,selectedRoundId);
         const version = (portfolio.portfolio_versions || []).find(item=>item.id===versionId);
         const prompt = existing
@@ -581,12 +581,12 @@
 
     root.querySelector("#pt-edit-request")?.addEventListener("submit",async event => {
       event.preventDefault();
-      if (!selectedRoundId || !currentUser) return;
+      if (!selectedRoundId || !window.currentUser) return;
       const reason = String(new FormData(event.currentTarget).get("reason") || "").trim();
       if (!reason) { alert("กรุณาระบุเหตุผลที่ต้องการแก้ไข"); return; }
       const {error} = await supabaseClient.from("portfolio_update_edit_requests").insert({
         round_id:selectedRoundId,
-        member_id:currentUser.id,
+        member_id:window.currentUser.id,
         reason
       });
       if (error) { alert("ส่งคำขอแก้ไขไม่สำเร็จ: " + error.message); return; }
@@ -614,7 +614,7 @@
         try {
           const expiresAt = await grantEdit(request.member_id,request.round_id,24);
           const {error} = await supabaseClient.from("portfolio_update_edit_requests")
-            .update({status:"approved",reviewed_by:currentUser.id,reviewed_at:new Date().toISOString()})
+            .update({status:"approved",reviewed_by:window.currentUser.id,reviewed_at:new Date().toISOString()})
             .eq("id",request.id);
           if (error) throw error;
           alert("อนุมัติคำขอแล้ว · ส่ง Patch ล่าช้าได้ถึง " + dateLabel(expiresAt));
@@ -628,7 +628,7 @@
       button.addEventListener("click",async() => {
         if (!management()) return;
         const {error} = await supabaseClient.from("portfolio_update_edit_requests")
-          .update({status:"rejected",reviewed_by:currentUser.id,reviewed_at:new Date().toISOString()})
+          .update({status:"rejected",reviewed_by:window.currentUser.id,reviewed_at:new Date().toISOString()})
           .eq("id",button.dataset.ptRejectRequest);
         if (error) { alert("ปฏิเสธคำขอไม่สำเร็จ: " + error.message); return; }
         await loadData();
@@ -638,7 +638,7 @@
   }
 
   async function loadPortfolioTracker() {
-    if (!currentUser || !currentMember) return;
+    if (!window.currentUser || !window.currentMember) return;
     if (busy) return;
     busy = true;
     try {
@@ -658,5 +658,5 @@
 
   window.loadPortfolioTracker = loadPortfolioTracker;
   window.addEventListener("4am:app-ready",loadPortfolioTracker);
-  if (currentUser && currentMember) loadPortfolioTracker();
+  if (window.currentUser && window.currentMember) loadPortfolioTracker();
 })();
