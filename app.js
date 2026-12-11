@@ -7575,6 +7575,11 @@ async function createWarSignupEvent(form){
 }
 
 function registerWarRecordAndAttendanceEvents(){
+  const warSignupForm=$("war-signup-create-form");
+  // This form has conditional/hidden required controls for official events.
+  // Let createWarSignupEvent run its own validation and show inline errors,
+  // rather than allowing native browser validation to silently block submit.
+  if(warSignupForm)warSignupForm.noValidate=true;
   $("war-signup-refresh")?.addEventListener("click",loadWarSignups);
   $("war-signup-add")?.addEventListener("click",()=>{if(isManagement()){resetWarSignupForm();const type=$("war-signup-type");if(type){type.value="practice";updateWarSignupDateControls("",true);updateWarSignupTimeForDate();}$("war-signup-create-form")?.classList.toggle("hidden");}});
   $("war-signup-create-cancel")?.addEventListener("click",()=>{resetWarSignupForm();$("war-signup-create-form")?.classList.add("hidden");});
