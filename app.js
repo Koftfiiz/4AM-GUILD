@@ -153,6 +153,7 @@ var PAGE_TITLES = {
   "war-leave": "ลาวอร์",
   "war-stats": "สถิติกิลด์วอร์",
   "war-attendance-stats": "สถิติการเข้าร่วมวอร์",
+  "war-member-stats": "สถิติรายบุคคล",
   rules: "กฎกิลด์",
   portfolio: "แฟ้มผลงานสมาชิก",
   "portfolio-review-center": "ศูนย์ตรวจสอบแฟ้ม",
@@ -2087,11 +2088,13 @@ function renderMembers(members) {
     const gameUID = String(member.game_uid || "");
     const recordType = member.is_manual_record ? "manual" : "account";
     const avatarKey = member.user_id || member.id || name;
+    const canOpenWarStats = !member.is_manual_record && Boolean(member.user_id) && String(guildCode).toUpperCase() === "4AM" && isManagement() && !isRolePreviewActive();
+    const statsOpenAttrs = canOpenWarStats ? `data-member-stats-open="${escapeHTML(member.user_id)}" tabindex="0" aria-label="ดูสถิติการเข้าร่วมวอร์ของ ${escapeHTML(name)}"` : "";
     const isOwn = Boolean(currentUser?.id && member.user_id && String(member.user_id) === String(currentUser.id));
     const canEdit = !isRolePreviewActive() && isOwn && !member.is_manual_record;
     const editButton = canEdit ? `<button type="button" class="member-card-edit" data-member-card-edit="${escapeHTML(member.user_id || "")}" data-member-card-manual="${member.is_manual_record ? escapeHTML(member.id) : ""}" aria-label="แก้ไขข้อมูล ${escapeHTML(name)}" title="แก้ไขข้อมูลสมาชิก"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button>` : "";
     return `
-      <article class="member-card member-directory-card" data-member-kind="${recordType}" style="--member-class-color:${escapeHTML(classColor)}">
+      <article class="member-card member-directory-card" data-member-kind="${recordType}" ${statsOpenAttrs} style="--member-class-color:${escapeHTML(classColor)}">
         ${editButton}
         <div class="member-avatar"><img class="member-avatar-image" data-member-avatar-user-id="${escapeHTML(avatarKey)}" src="${DEFAULT_AVATAR}" alt="รูปโปรไฟล์ ${escapeHTML(name)}" loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_AVATAR}'"></div>
         <div class="member-info">
@@ -6543,6 +6546,253 @@ async function loadWarAttendanceMemberSummary(){
     (members.length?'<div class="war-record-table-wrap"><table class="war-record-table"><thead><tr><th>สมาชิก</th><th>เข้าร่วม</th><th>ลากะทันหัน</th><th>ขาด</th><th>บันทึก</th></tr></thead><tbody>'+members.map(m=>{const x=map.get(m.user_id)||{attended:0,emergency_leave:0,absent:0,total:0};return '<tr><td>'+escapeHTML(getMemberName(m))+'</td><td>'+x.attended+'</td><td>'+x.emergency_leave+'</td><td>'+x.absent+'</td><td>'+x.total+'</td></tr>';}).join("")+'</tbody></table></div>':'<div class="empty-state">ยังไม่มีสมาชิก</div>');
 }
 
+
+let warIndividualStatsCache = { loadedAt: 0, members: [], events: [], byMember: new Map() };
+
+function isWarIndividualEventPast(event) {
+  const date = String(event?.event_date || "").slice(0, 10);
+  if (!date) return false;
+  const time = String(event?.start_time || "23:59:59").slice(0, 8);
+  const timestamp = Date.parse(date + "T" + time + "+07:00");
+  return Number.isFinite(timestamp) && timestamp <= Date.now();
+}
+
+function getWarIndividualStatusLabel(status) {
+  return status === "leave" ? "ลาวอร์" :
+    status === "absent" ? "ขาดวอร์" :
+    status === "attended" ? "เข้าร่วมวอร์" : "ไม่มีข้อมูล";
+}
+
+function getWarIndividualSummary(items) {
+  const result = { total: 0, attended: 0, leave: 0, absent: 0 };
+  (items || []).forEach(item => {
+    result.total++;
+    if (Object.prototype.hasOwnProperty.call(result, item.status)) result[item.status]++;
+  });
+  return result;
+}
+
+async function loadWarIndividualStats(options = {}) {
+  const renderPage = options.renderPage !== false;
+  const force = options.force === true;
+  const pageBox = $("war-individual-stats-content");
+  if (!isManagement() || isRolePreviewActive()) return;
+  if (!force && warIndividualStatsCache.loadedAt && Date.now() - warIndividualStatsCache.loadedAt < 30000) {
+    if (renderPage) renderWarIndividualStatsPage();
+    return;
+  }
+  if (renderPage && pageBox) pageBox.innerHTML = '<p class="muted">กำลังรวบรวมสถิติสมาชิก 4AM...</p>';
+  if (!Array.isArray(directoryMembers) || !directoryMembers.length) await loadMembers(true);
+
+  const members = (directoryMembers || []).filter(member =>
+    !member.is_manual_record &&
+    Boolean(member.user_id) &&
+    member.active === true &&
+    String(member.membership_status || "").toLowerCase() === "active" &&
+    String(member.guild_code || "").toUpperCase() === "4AM"
+  );
+  const eventsResult = await supabaseClient.from("war_events")
+    .select("id,event_name,event_date,start_time,registration_type,status,is_published")
+    .eq("is_published", true)
+    .in("registration_type", ["official", "practice"])
+    .neq("status", "cancelled")
+    .order("event_date", { ascending: false });
+  if (eventsResult.error) {
+    if (pageBox && renderPage) pageBox.innerHTML = '<div class="system-role-error">โหลดรายการวอร์ไม่สำเร็จ: ' + escapeHTML(eventsResult.error.message) + '</div>';
+    throw eventsResult.error;
+  }
+  const events = (eventsResult.data || []).filter(isWarIndividualEventPast);
+  const eventIds = events.map(event => event.id);
+  const [leaveResult, attendanceResult] = await Promise.all([
+    eventIds.length
+      ? supabaseClient.from("war_leave_requests")
+          .select("id,event_id,member_id,status,withdrawn_at")
+          .in("event_id", eventIds)
+          .eq("status", "approved")
+          .is("withdrawn_at", null)
+      : Promise.resolve({ data: [], error: null }),
+    eventIds.length
+      ? supabaseClient.from("war_attendance_round_records")
+          .select("event_id,round_number,member_id,attendance_status,war_attendance_reports!inner(report_status)")
+          .in("event_id", eventIds)
+          .eq("war_attendance_reports.report_status", "finalized")
+      : Promise.resolve({ data: [], error: null })
+  ]);
+  const failure = leaveResult.error || attendanceResult.error;
+  if (failure) {
+    if (pageBox && renderPage) pageBox.innerHTML = '<div class="system-role-error">โหลดสถิติไม่สำเร็จ: ' + escapeHTML(failure.message) + '</div>';
+    throw failure;
+  }
+
+  const leaveMap = new Set((leaveResult.data || []).map(row => String(row.member_id) + "|" + String(row.event_id)));
+  const roundMap = new Map();
+  (attendanceResult.data || []).forEach(row => {
+    const key = String(row.member_id) + "|" + String(row.event_id);
+    if (!roundMap.has(key)) roundMap.set(key, []);
+    roundMap.get(key).push(row);
+  });
+
+  const byMember = new Map();
+  members.forEach(member => {
+    const items = [];
+    events.forEach(event => {
+      const key = String(member.user_id) + "|" + String(event.id);
+      const rounds = (roundMap.get(key) || []).slice().sort((a, b) => Number(a.round_number) - Number(b.round_number));
+      let status = null;
+      if (rounds.length) {
+        const statuses = new Set(rounds.map(row => row.attendance_status));
+        if (statuses.has("absent")) status = "absent";
+        else if (statuses.has("emergency_leave")) status = "leave";
+        else if ([...statuses].every(value => value === "attended" || value === "reserve_played")) status = "attended";
+      } else if (leaveMap.has(key)) {
+        status = "leave";
+      }
+      if (!status) return;
+      const roundSummary = rounds.map(row => "รอบ " + String(row.round_number).padStart(2, "0") + ": " + getWarIndividualStatusLabel(
+        row.attendance_status === "emergency_leave" ? "leave" :
+        row.attendance_status === "absent" ? "absent" : "attended"
+      )).join(" · ");
+      items.push({
+        event_id: event.id,
+        event_name: event.event_name,
+        event_date: event.event_date,
+        registration_type: event.registration_type,
+        status,
+        round_summary: roundSummary
+      });
+    });
+    const official = items.filter(item => item.registration_type === "official");
+    const practice = items.filter(item => item.registration_type === "practice");
+    byMember.set(String(member.user_id), {
+      member,
+      events: items,
+      all: getWarIndividualSummary(items),
+      official: getWarIndividualSummary(official),
+      practice: getWarIndividualSummary(practice)
+    });
+  });
+
+  warIndividualStatsCache = { loadedAt: Date.now(), members, events, byMember };
+  if (renderPage) renderWarIndividualStatsPage();
+}
+
+function renderWarIndividualStatsPage() {
+  const box = $("war-individual-stats-content");
+  if (box) box.innerHTML = "";
+  const members = warIndividualStatsCache.members || [];
+  const rows = members.map(member => warIndividualStatsCache.byMember.get(String(member.user_id)) || {
+    member, all: { total: 0, leave: 0, absent: 0, attended: 0 },
+    official: { total: 0, leave: 0, absent: 0, attended: 0 },
+    practice: { total: 0, leave: 0, absent: 0, attended: 0 }
+  });
+  const totals = rows.reduce((sum, row) => {
+    sum.leave += row.all.leave;
+    sum.absent += row.all.absent;
+    sum.tracked += row.all.total;
+    return sum;
+  }, { leave: 0, absent: 0, tracked: 0 });
+  const summary = $("war-individual-stats-summary");
+  if (summary) summary.innerHTML =
+    '<div class="war-individual-summary-card"><span>สมาชิก 4AM</span><strong>' + members.length + '</strong></div>' +
+    '<div class="war-individual-summary-card"><span>บันทึกการลา</span><strong>' + totals.leave + '</strong><small>นับเป็นรายอีเวนต์</small></div>' +
+    '<div class="war-individual-summary-card"><span>บันทึกการขาด</span><strong>' + totals.absent + '</strong><small>จากรายงานที่ปิดแล้ว</small></div>' +
+    '<div class="war-individual-summary-card"><span>ประวัติที่มีข้อมูล</span><strong>' + totals.tracked + '</strong><small>ไม่รวมกิจกรรมอื่น</small></div>';
+
+  const search = $("war-individual-stats-search");
+  if (search && !search.dataset.bound) {
+    search.dataset.bound = "true";
+    search.addEventListener("input", renderWarIndividualStatsTable);
+  }
+  renderWarIndividualStatsTable();
+}
+
+function renderWarIndividualStatsTable() {
+  const box = $("war-individual-stats-table");
+  if (!box) return;
+  const query = String($("war-individual-stats-search")?.value || "").trim().toLowerCase();
+  const members = (warIndividualStatsCache.members || []).filter(member =>
+    [getMemberName(member), member.nickname, member.discord_name, member.game_class]
+      .some(value => String(value || "").toLowerCase().includes(query))
+  );
+  const rows = members.map(member => warIndividualStatsCache.byMember.get(String(member.user_id)) || {
+    member, all: { total: 0, leave: 0, absent: 0 }
+  }).sort((a, b) =>
+    (b.all.absent - a.all.absent) ||
+    (b.all.leave - a.all.leave) ||
+    getMemberName(a.member).localeCompare(getMemberName(b.member), "th")
+  );
+  if (!rows.length) {
+    box.innerHTML = '<div class="empty-state"><h3>ไม่พบสมาชิก</h3><p>ลองเปลี่ยนคำค้นหา</p></div>';
+    return;
+  }
+  box.innerHTML = '<div class="war-individual-table-wrap"><table class="war-individual-table"><thead><tr><th>สมาชิก</th><th>อีเวนต์ที่มีบันทึก</th><th>ลาวอร์</th><th>ขาดวอร์</th><th></th></tr></thead><tbody>' +
+    rows.map(row => '<tr><td><strong>' + escapeHTML(getMemberName(row.member)) + '</strong><small>' + escapeHTML(row.member.game_class || "ไม่ระบุคลาส") + '</small></td><td>' + row.all.total + '</td><td>' + row.all.leave + '</td><td>' + row.all.absent + '</td><td><button type="button" class="btn btn-outline btn-sm" data-open-war-member-stats="' + escapeHTML(row.member.user_id) + '">ดูรายละเอียด</button></td></tr>').join("") +
+    '</tbody></table></div>';
+}
+
+function renderWarIndividualGauge(label, count, total, color) {
+  const percent = total ? count / total * 100 : 0;
+  return '<div class="war-individual-gauge" style="--gauge-value:' + percent.toFixed(2) + '%;--gauge-color:' + color + '">' +
+    '<div class="war-individual-gauge-ring"><strong>' + percent.toFixed(1) + '%</strong></div>' +
+    '<div class="war-individual-gauge-copy"><strong>' + label + '</strong><span>' + count + ' จาก ' + total + ' อีเวนต์</span></div>' +
+    '</div>';
+}
+
+function renderWarIndividualStatGroup(title, summary) {
+  return '<section class="war-individual-stat-group"><div class="war-individual-stat-group-head"><h4>' + title + '</h4><span>มีข้อมูล ' + summary.total + ' อีเวนต์</span></div>' +
+    '<div class="war-individual-gauges">' +
+    renderWarIndividualGauge("ลาวอร์", summary.leave, summary.total, "#f0a34b") +
+    renderWarIndividualGauge("ขาดวอร์", summary.absent, summary.total, "#ef5368") +
+    '</div></section>';
+}
+
+async function openWarIndividualMemberModal(member) {
+  if (!isManagement() || isRolePreviewActive() || !member || member.is_manual_record ||
+      !member.user_id || String(member.guild_code || "").toUpperCase() !== "4AM") return;
+  const modal = $("war-individual-member-modal");
+  const content = $("war-individual-member-content");
+  if (!modal || !content) return;
+  modal.classList.remove("hidden");
+  content.innerHTML = '<p class="muted">กำลังโหลดสถิติของสมาชิก...</p>';
+  try {
+    if (!warIndividualStatsCache.loadedAt || Date.now() - warIndividualStatsCache.loadedAt > 30000) {
+      await loadWarIndividualStats({ renderPage: false, force: true });
+    }
+    const data = warIndividualStatsCache.byMember.get(String(member.user_id)) || {
+      member, events: [], all: { total: 0, leave: 0, absent: 0, attended: 0 },
+      official: { total: 0, leave: 0, absent: 0, attended: 0 },
+      practice: { total: 0, leave: 0, absent: 0, attended: 0 }
+    };
+    const name = getMemberName(member);
+    content.innerHTML =
+      '<div class="war-individual-profile-head"><img data-war-individual-avatar src="' + DEFAULT_AVATAR + '" alt="รูปโปรไฟล์ ' + escapeHTML(name) + '"><div><span class="panel-kicker">4AM MEMBER · WAR RECORD</span><h3>' + escapeHTML(name) + '</h3><p>' + escapeHTML(member.game_class || "ไม่ระบุคลาส") + ' · ' + escapeHTML(member.nickname || "ไม่มีชื่อเล่น") + '</p></div></div>' +
+      '<div class="war-individual-total-line"><span>ประวัติที่มีข้อมูลทั้งหมด</span><strong>' + data.all.total + ' อีเวนต์</strong></div>' +
+      renderWarIndividualStatGroup("ภาพรวมทั้งหมด", data.all) +
+      renderWarIndividualStatGroup("วอร์จริง", data.official) +
+      renderWarIndividualStatGroup("ซ้อมวอร์", data.practice) +
+      '<section class="war-individual-event-history"><div class="war-individual-event-history-head"><h4>ประวัติแยกรายอีเวนต์</h4><span>' + data.events.length + ' รายการ</span></div>' +
+      (data.events.length
+        ? '<div class="war-individual-event-list">' + data.events.map(item =>
+            '<article class="war-individual-event-row"><div><span class="war-individual-event-type is-' + (item.registration_type === "practice" ? "practice" : "official") + '">' + (item.registration_type === "practice" ? "ซ้อมวอร์" : "วอร์จริง") + '</span><strong>' + escapeHTML(item.event_name) + '</strong><small>' + formatDate(item.event_date) + '</small>' +
+            (item.round_summary ? '<small>' + escapeHTML(item.round_summary) + '</small>' : '') +
+            '</div><b class="war-individual-status is-' + item.status + '">' + getWarIndividualStatusLabel(item.status) + '</b></article>'
+          ).join("") + '</div>'
+        : '<div class="war-individual-no-history"><strong>ยังไม่มีประวัติที่ยืนยันได้</strong><p>สถิติการขาดจะเริ่มนับเมื่อฝ่ายจัดการปิดรายงานหลังวอร์ ส่วนการลาจะนับจากคำขอที่อนุมัติแล้วเท่านั้น</p></div>') +
+      '</section>';
+    const avatar = content.querySelector("[data-war-individual-avatar]");
+    if (avatar) {
+      const url = await resolveAvatarUrl(member);
+      if (avatar.isConnected) avatar.src = url || DEFAULT_AVATAR;
+    }
+  } catch (error) {
+    content.innerHTML = '<div class="system-role-error">โหลดสถิติไม่สำเร็จ: ' + escapeHTML(error.message || error) + '</div>';
+  }
+}
+
+function closeWarIndividualMemberModal() {
+  $("war-individual-member-modal")?.classList.add("hidden");
+}
+
 function warSignupDateTime(value){
   if(!value)return "—";
   const date=new Date(value);if(Number.isNaN(date.getTime()))return "—";
@@ -9900,6 +10150,7 @@ const GUILD_URL_ROUTES = Object.freeze({
   "/guildwar/party": { page: "war-center", warTab: "party" },
   "/guildwar/results": { page: "war-center", warTab: "match-records" },
   "/guildwar/report": { page: "war-center", warTab: "attendance-report" },
+  "/guildwar/individual-stats": { page: "war-center", warTab: "member-stats" },
   "/game-guides": { page: "guides" },
   "/portfolio": { page: "portfolio" },
   "/portfolio/members": { page: "portfolio" },
@@ -9955,6 +10206,7 @@ const GUILD_TAB_ROUTE_PATHS = Object.freeze({
   "war-leave": "/guildwar/leave",
   "war-stats": "/guildwar/results",
   "war-attendance-stats": "/guildwar/report",
+  "war-member-stats": "/guildwar/individual-stats",
   portfolio: "/portfolio/members",
   "portfolio-review-center": "/portfolio/review",
   "guild-news": "/community/news",
@@ -9977,7 +10229,8 @@ function getGuildDefaultRoutePath(pageName) {
       leave: "/guildwar/leave",
       party: "/guildwar/party",
       "match-records": "/guildwar/results",
-      "attendance-report": "/guildwar/report"
+      "attendance-report": "/guildwar/report",
+      "member-stats": "/guildwar/individual-stats"
     };
     return warPaths[window.activeWarCenterTab || "overview"] || "/guildwar";
   }
@@ -10021,10 +10274,10 @@ function getLastGuildPage() {
 }
 
 function loadWarCenterTab(tab = "overview") {
-  const valid = ["overview","party","roster","signup","leave","match-records","attendance-report"];
+  const valid = ["overview","party","roster","signup","leave","match-records","attendance-report","member-stats"];
   const active = valid.includes(tab) ? tab : "overview";
   window.activeWarCenterTab = active;
-  const panels = {overview:"war-center-overview",party:"page-war",roster:"page-war-attendance",signup:"page-war-signup",leave:"page-war-leave","match-records":"page-war-stats","attendance-report":"page-war-attendance-stats"};
+  const panels = {overview:"war-center-overview",party:"page-war",roster:"page-war-attendance",signup:"page-war-signup",leave:"page-war-leave","match-records":"page-war-stats","attendance-report":"page-war-attendance-stats","member-stats":"page-war-member-stats"};
   Object.values(panels).forEach(id => $(id)?.classList.add("hidden"));
   $(panels[active])?.classList.remove("hidden");
   document.querySelectorAll("[data-war-center-tab]").forEach(button => {
@@ -10038,12 +10291,13 @@ function loadWarCenterTab(tab = "overview") {
   if(active==="leave")loadWarLeavePage();
   if(active==="match-records"&&isManagement())loadWarMatchRecords();
   if(active==="attendance-report"&&isManagement())loadWarAttendanceStatistics();
+  if(active==="member-stats"&&isManagement())void loadWarIndividualStats().catch(error=>console.error("Individual war statistics loading error:",error));
 }
 
 function openGuildPage(pageName, options = {}) {
   if (
-    (["war","war-stats","war-attendance-stats"].includes(pageName) ||
-      (pageName === "war-center" && ["party","match-records","attendance-report"].includes(options.warTab))) &&
+    (["war","war-stats","war-attendance-stats","war-member-stats"].includes(pageName) ||
+      (pageName === "war-center" && ["party","match-records","attendance-report","member-stats"].includes(options.warTab))) &&
     !isManagement()
   ) {
     pageName = "war-attendance";
@@ -10064,7 +10318,7 @@ function openGuildPage(pageName, options = {}) {
   }
   if (pageName === "personal-announcement" && !canManageDiscordIntegration()) pageName = "dashboard";
 
-  const warTabs = {war:"party","war-attendance":"roster","war-signup":"signup","war-leave":"leave","war-stats":"match-records","war-attendance-stats":"attendance-report"};
+  const warTabs = {war:"party","war-attendance":"roster","war-signup":"signup","war-leave":"leave","war-stats":"match-records","war-attendance-stats":"attendance-report","war-member-stats":"member-stats"};
   if(warTabs[pageName]){window.activeWarCenterTab=warTabs[pageName];pageName="war-center";}
   else if(pageName==="war-center"){window.activeWarCenterTab=options.warTab || "overview";}
 
@@ -11769,7 +12023,8 @@ function registerAppEventListeners() {
     leave: "/guildwar/leave",
     party: "/guildwar/party",
     "match-records": "/guildwar/results",
-    "attendance-report": "/guildwar/report"
+    "attendance-report": "/guildwar/report",
+    "member-stats": "/guildwar/individual-stats"
   };
   if (!window.__guildWarTabCaptureBound) {
     window.__guildWarTabCaptureBound = true;
@@ -11818,6 +12073,12 @@ function registerAppEventListeners() {
     filterMembers();
   });
   $("members-list")?.addEventListener("click", event => {
+    const statsCard = event.target.closest("[data-member-stats-open]");
+    if (statsCard && !event.target.closest("button,a,input,select")) {
+      const statsMember = directoryMembers.find(row => !row.is_manual_record && String(row.user_id) === String(statsCard.dataset.memberStatsOpen));
+      if (statsMember) void openWarIndividualMemberModal(statsMember);
+      return;
+    }
     const button = event.target.closest("[data-member-card-edit]");
     if (!button) return;
     event.preventDefault();
@@ -11834,6 +12095,15 @@ function registerAppEventListeners() {
   $("member-card-edit-modal")?.addEventListener("click", event => {
     if (event.target.closest("[data-member-card-edit-close]")) closeMemberCardEditor();
   });
+  $("war-individual-member-modal")?.addEventListener("click", event => {
+    if (event.target.closest("[data-war-individual-close]")) closeWarIndividualMemberModal();
+  });
+  $("war-individual-stats-table")?.addEventListener("click", event => {
+    const button = event.target.closest("[data-open-war-member-stats]");
+    if (!button) return;
+    const member = directoryMembers.find(row => !row.is_manual_record && String(row.user_id) === String(button.dataset.openWarMemberStats));
+    if (member) void openWarIndividualMemberModal(member);
+  });
   $("member-card-edit-form")?.addEventListener("submit", event => { event.preventDefault(); void saveMemberCardEditor(event.currentTarget); });
   $("member-card-edit-form")?.addEventListener("change", event => {
     if (event.target.name !== "game_class") return;
@@ -11841,7 +12111,17 @@ function registerAppEventListeners() {
     if (preview) { preview.src = cls?.iconPath || ""; preview.style.display = cls ? "" : "none"; }
   });
   document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !$("member-card-edit-modal")?.classList.contains("hidden")) closeMemberCardEditor();
+    if (event.key === "Escape") {
+      if (!$("member-card-edit-modal")?.classList.contains("hidden")) closeMemberCardEditor();
+      if (!$("war-individual-member-modal")?.classList.contains("hidden")) closeWarIndividualMemberModal();
+      return;
+    }
+    const card = event.target.closest?.("[data-member-stats-open]");
+    if (card && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      const member = directoryMembers.find(row => !row.is_manual_record && String(row.user_id) === String(card.dataset.memberStatsOpen));
+      if (member) void openWarIndividualMemberModal(member);
+    }
   });
   $("members-class-summary")?.addEventListener("click", event => {
     const button = event.target.closest("[data-member-class-filter]");
