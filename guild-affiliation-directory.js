@@ -504,7 +504,7 @@
     }
   }
 
-  const originalOpen=window.openGuildPage||openGuildPage;
+  const originalOpen=window.openGuildPage;
   window.openGuildPage=function(pageName,...args){
     const legacyRoute=pageName===LEGACY_PAGE;let target=legacyRoute?PAGE:pageName;
     if(target===PAGE&&!isAllowed())target="dashboard";
