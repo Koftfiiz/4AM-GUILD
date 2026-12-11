@@ -6603,7 +6603,7 @@ async function loadWarIndividualStats(options = {}) {
   }
   const events = (eventsResult.data || []).filter(isWarIndividualEventPast);
   const eventIds = events.map(event => event.id);
-  const [leaveResult, attendanceResult] = await Promise.all([
+  const [leaveResult, reportsResult] = await Promise.all([
     eventIds.length
       ? supabaseClient.from("war_leave_requests")
           .select("id,event_id,member_id,status,withdrawn_at")
@@ -6612,13 +6612,19 @@ async function loadWarIndividualStats(options = {}) {
           .is("withdrawn_at", null)
       : Promise.resolve({ data: [], error: null }),
     eventIds.length
-      ? supabaseClient.from("war_attendance_round_records")
-          .select("event_id,round_number,member_id,attendance_status,war_attendance_reports!inner(report_status)")
+      ? supabaseClient.from("war_attendance_reports")
+          .select("event_id")
           .in("event_id", eventIds)
-          .eq("war_attendance_reports.report_status", "finalized")
+          .eq("report_status", "finalized")
       : Promise.resolve({ data: [], error: null })
   ]);
-  const failure = leaveResult.error || attendanceResult.error;
+  const finalizedEventIds = (reportsResult.data || []).map(row => row.event_id);
+  const attendanceResult = finalizedEventIds.length
+    ? await supabaseClient.from("war_attendance_round_records")
+        .select("event_id,round_number,member_id,attendance_status")
+        .in("event_id", finalizedEventIds)
+    : { data: [], error: null };
+  const failure = leaveResult.error || reportsResult.error || attendanceResult.error;
   if (failure) {
     if (pageBox && renderPage) pageBox.innerHTML = '<div class="system-role-error">โหลดสถิติไม่สำเร็จ: ' + escapeHTML(failure.message) + '</div>';
     throw failure;
