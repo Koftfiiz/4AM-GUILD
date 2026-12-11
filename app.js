@@ -7420,6 +7420,8 @@ function resetWarSignupForm(){
   $("war-signup-create-form")?.reset();$("war-signup-edit-id").value="";$("war-signup-leave-preset").value="match_signup";$("war-signup-leave-closes-at").value="";
   $("war-signup-create-confirm").textContent="ยืนยันสร้าง Event ลงชื่อวอร์";
   $("war-signup-create-form")?.classList.remove("is-editing");
+  $("war-signup-event-date-select")?.closest(".form-group")?.classList.remove("hidden");
+  $("war-signup-start-time-display")?.closest(".form-group")?.classList.remove("hidden");
   if($("war-signup-raid-count"))$("war-signup-raid-count").value="4";
   updateWarSignupDateControls("",true);
   updateWarSignupTimeForDate();
@@ -7442,16 +7444,25 @@ async function startEditWarSignupEvent(id){
   $("war-signup-type").value=data.registration_type||"official";
   const savedConfig=String(data.description||"").match(/\[\[WAR_CONFIG:\s*(\{[\s\S]*?\})\s*\]\]/);
   try{$("war-signup-raid-count").value=String(data.registration_type==="official"?2:(JSON.parse(savedConfig?.[1]||"{}").raidCount||4));}catch{$("war-signup-raid-count").value="4";}
-  updateWarSignupDateControls(String(data.event_date||"").slice(0,10),false);
   const eventDate=String(data.event_date||"").slice(0,10);
   $("war-signup-event-date").value=formatDisplayDate(eventDate);
   $("war-signup-event-date-practice").value=formatDisplayDate(eventDate);
   $("war-signup-start-time").value=formatTime(data.start_time)==="-"?"":formatTime(data.start_time).slice(0,5);
   $("war-signup-start-time-display").value=$("war-signup-start-time").value;
+  const isEditingOfficial=data.registration_type==="official";
+  const dateFieldGroup=$("war-signup-event-date-select")?.closest(".form-group");
+  if(dateFieldGroup)dateFieldGroup.classList.toggle("hidden",isEditingOfficial);
+  if(isEditingOfficial){
+    // An official event's date is already fixed by the war schedule. Keep its
+    // stored date intact; do not rebuild the rolling Saturday selector while editing.
+    $("war-signup-event-date").value=formatDisplayDate(eventDate);
+  }else{
+    updateWarSignupDateControls(eventDate,false);
+  }
+  $("war-signup-start-time-display")?.closest(".form-group")?.classList.remove("hidden");
   $("war-signup-opens-at").value=formatDisplayDateTime(data.signup_opens_at);$("war-signup-closes-at").value=formatDisplayDateTime(data.signup_closes_at);
   $("war-signup-leave-closes-at").value=formatDisplayDateTime(data.leave_closes_at);$("war-signup-leave-preset").value=data.leave_deadline_mode==="match_signup"?"match_signup":"custom";
   $("war-signup-description").value=String(data.description||"").replace(/\[\[WAR_CONFIG:\s*\{[\s\S]*?\}\s*\]\]/g,"").trim();
-  updateWarSignupDateControls(eventDate,false);
   $("war-signup-create-confirm").textContent="บันทึกการแก้ไข Event";$("war-signup-create-form").classList.remove("hidden");$("war-signup-create-form").classList.add("is-editing");
   updateWarSignupTimeForDate();
   $("war-signup-create-form").scrollIntoView({behavior:"smooth",block:"center"});
