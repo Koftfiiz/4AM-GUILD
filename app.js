@@ -6655,11 +6655,13 @@ async function loadWarIndividualStats(options = {}) {
   members.forEach(member => {
     const items = [];
     const eligibleEvents = events.filter(event => {
-      const eventDate = String(event.event_date || "") + "T23:59:59+07:00";
-      return (affiliationMap.get(String(member.user_id)) || []).some(aff =>
-        String(aff.started_at || "") <= eventDate &&
-        (!aff.ended_at || String(aff.ended_at) >= String(event.event_date || "") + "T00:00:00+07:00")
-      );
+      const eventStart = Date.parse(String(event.event_date || "") + "T00:00:00+07:00");
+      const eventEnd = Date.parse(String(event.event_date || "") + "T23:59:59+07:00");
+      return (affiliationMap.get(String(member.user_id)) || []).some(aff => {
+        const startedAt = Date.parse(aff.started_at || "");
+        const endedAt = aff.ended_at ? Date.parse(aff.ended_at) : Number.POSITIVE_INFINITY;
+        return Number.isFinite(startedAt) && startedAt <= eventEnd && endedAt >= eventStart;
+      });
     });
     eligibleEvents.forEach(event => {
       const key = String(member.user_id) + "|" + String(event.id);
@@ -6752,7 +6754,7 @@ function renderWarIndividualStatsTable() {
     return;
   }
   box.innerHTML = '<div class="war-individual-table-wrap"><table class="war-individual-table"><thead><tr><th>สมาชิก</th><th>อีเวนต์ที่มีบันทึก</th><th>ลาวอร์</th><th>ขาดวอร์</th><th></th></tr></thead><tbody>' +
-    rows.map(row => '<tr><td><strong>' + escapeHTML(getMemberName(row.member)) + '</strong><small>' + escapeHTML(row.member.game_class || "ไม่ระบุคลาส") + '</small></td><td>' + row.all.total + '</td><td>' + row.all.leave + '</td><td>' + row.all.absent + '</td><td><button type="button" class="btn btn-outline btn-sm" data-open-war-member-stats="' + escapeHTML(row.member.user_id) + '">ดูรายละเอียด</button></td></tr>').join("") +
+    rows.map(row => '<tr><td><strong>' + escapeHTML(getMemberName(row.member)) + '</strong><small>' + escapeHTML(row.member.game_class || "ไม่ระบุคลาส") + '</small></td><td>' + row.all.tracked + '</td><td>' + row.all.leave + '</td><td>' + row.all.absent + '</td><td><button type="button" class="btn btn-outline btn-sm" data-open-war-member-stats="' + escapeHTML(row.member.user_id) + '">ดูรายละเอียด</button></td></tr>').join("") +
     '</tbody></table></div>';
 }
 
