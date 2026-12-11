@@ -10180,6 +10180,9 @@ function openGuildPage(pageName, options = {}) {
   if (pageName === "guides") loadGuildGuides();
 }
 
+// Expose page navigation for companion scripts loaded after the main app.
+window.openGuildPage = openGuildPage;
+
 async function copyGameUID(button) {
   const uid = String(button?.dataset.gameUid || "");
   if (!/^[0-9]{1,12}$/.test(uid)) return;
