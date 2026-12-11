@@ -6563,10 +6563,10 @@ function getWarIndividualStatusLabel(status) {
     status === "attended" ? "เข้าร่วมวอร์" : "ไม่มีข้อมูล";
 }
 
-function getWarIndividualSummary(items) {
-  const result = { total: 0, attended: 0, leave: 0, absent: 0 };
+function getWarIndividualSummary(items, eligibleEvents) {
+  const result = { total: (eligibleEvents || []).length, tracked: 0, attended: 0, leave: 0, absent: 0 };
   (items || []).forEach(item => {
-    result.total++;
+    result.tracked++;
     if (Object.prototype.hasOwnProperty.call(result, item.status)) result[item.status]++;
   });
   return result;
@@ -6603,6 +6603,19 @@ async function loadWarIndividualStats(options = {}) {
   }
   const events = (eventsResult.data || []).filter(isWarIndividualEventPast);
   const eventIds = events.map(event => event.id);
+  const memberIds = members.map(member => member.user_id);
+  const affiliationsResult = memberIds.length
+    ? await supabaseClient.from("guild_member_affiliations")
+        .select("user_id,started_at,ended_at,guilds!inner(code)")
+        .in("user_id", memberIds)
+        .eq("guilds.code", "4AM")
+    : { data: [], error: null };
+  if (affiliationsResult.error) throw affiliationsResult.error;
+  const affiliationMap = new Map();
+  (affiliationsResult.data || []).forEach(row => {
+    if (!affiliationMap.has(String(row.user_id))) affiliationMap.set(String(row.user_id), []);
+    affiliationMap.get(String(row.user_id)).push(row);
+  });
   const [leaveResult, reportsResult] = await Promise.all([
     eventIds.length
       ? supabaseClient.from("war_leave_requests")
@@ -6641,7 +6654,14 @@ async function loadWarIndividualStats(options = {}) {
   const byMember = new Map();
   members.forEach(member => {
     const items = [];
-    events.forEach(event => {
+    const eligibleEvents = events.filter(event => {
+      const eventDate = String(event.event_date || "") + "T23:59:59+07:00";
+      return (affiliationMap.get(String(member.user_id)) || []).some(aff =>
+        String(aff.started_at || "") <= eventDate &&
+        (!aff.ended_at || String(aff.ended_at) >= String(event.event_date || "") + "T00:00:00+07:00")
+      );
+    });
+    eligibleEvents.forEach(event => {
       const key = String(member.user_id) + "|" + String(event.id);
       const rounds = (roundMap.get(key) || []).slice().sort((a, b) => Number(a.round_number) - Number(b.round_number));
       let status = null;
@@ -6672,9 +6692,9 @@ async function loadWarIndividualStats(options = {}) {
     byMember.set(String(member.user_id), {
       member,
       events: items,
-      all: getWarIndividualSummary(items),
-      official: getWarIndividualSummary(official),
-      practice: getWarIndividualSummary(practice)
+      all: getWarIndividualSummary(items, eligibleEvents),
+      official: getWarIndividualSummary(official, eligibleEvents.filter(event => event.registration_type === "official")),
+      practice: getWarIndividualSummary(practice, eligibleEvents.filter(event => event.registration_type === "practice"))
     });
   });
 
@@ -6687,14 +6707,14 @@ function renderWarIndividualStatsPage() {
   if (box) box.innerHTML = "";
   const members = warIndividualStatsCache.members || [];
   const rows = members.map(member => warIndividualStatsCache.byMember.get(String(member.user_id)) || {
-    member, all: { total: 0, leave: 0, absent: 0, attended: 0 },
-    official: { total: 0, leave: 0, absent: 0, attended: 0 },
-    practice: { total: 0, leave: 0, absent: 0, attended: 0 }
+    member, all: { total: 0, tracked: 0, leave: 0, absent: 0, attended: 0 },
+    official: { total: 0, tracked: 0, leave: 0, absent: 0, attended: 0 },
+    practice: { total: 0, tracked: 0, leave: 0, absent: 0, attended: 0 }
   });
   const totals = rows.reduce((sum, row) => {
     sum.leave += row.all.leave;
     sum.absent += row.all.absent;
-    sum.tracked += row.all.total;
+    sum.tracked += row.all.tracked;
     return sum;
   }, { leave: 0, absent: 0, tracked: 0 });
   const summary = $("war-individual-stats-summary");
@@ -6702,7 +6722,7 @@ function renderWarIndividualStatsPage() {
     '<div class="war-individual-summary-card"><span>สมาชิก 4AM</span><strong>' + members.length + '</strong></div>' +
     '<div class="war-individual-summary-card"><span>บันทึกการลา</span><strong>' + totals.leave + '</strong><small>นับเป็นรายอีเวนต์</small></div>' +
     '<div class="war-individual-summary-card"><span>บันทึกการขาด</span><strong>' + totals.absent + '</strong><small>จากรายงานที่ปิดแล้ว</small></div>' +
-    '<div class="war-individual-summary-card"><span>ประวัติที่มีข้อมูล</span><strong>' + totals.tracked + '</strong><small>ไม่รวมกิจกรรมอื่น</small></div>';
+    '<div class="war-individual-summary-card"><span>อีเวนต์ที่มีบันทึก</span><strong>' + totals.tracked + '</strong><small>ไม่รวมกิจกรรมอื่น</small></div>';
 
   const search = $("war-individual-stats-search");
   if (search && !search.dataset.bound) {
@@ -6721,7 +6741,7 @@ function renderWarIndividualStatsTable() {
       .some(value => String(value || "").toLowerCase().includes(query))
   );
   const rows = members.map(member => warIndividualStatsCache.byMember.get(String(member.user_id)) || {
-    member, all: { total: 0, leave: 0, absent: 0 }
+    member, all: { total: 0, tracked: 0, leave: 0, absent: 0 }
   }).sort((a, b) =>
     (b.all.absent - a.all.absent) ||
     (b.all.leave - a.all.leave) ||
@@ -6745,7 +6765,7 @@ function renderWarIndividualGauge(label, count, total, color) {
 }
 
 function renderWarIndividualStatGroup(title, summary) {
-  return '<section class="war-individual-stat-group"><div class="war-individual-stat-group-head"><h4>' + title + '</h4><span>มีข้อมูล ' + summary.total + ' อีเวนต์</span></div>' +
+  return '<section class="war-individual-stat-group"><div class="war-individual-stat-group-head"><h4>' + title + '</h4><span>มีข้อมูล ' + summary.tracked + ' / ' + summary.total + ' อีเวนต์</span></div>' +
     '<div class="war-individual-gauges">' +
     renderWarIndividualGauge("ลาวอร์", summary.leave, summary.total, "#f0a34b") +
     renderWarIndividualGauge("ขาดวอร์", summary.absent, summary.total, "#ef5368") +
@@ -6772,7 +6792,7 @@ async function openWarIndividualMemberModal(member) {
     const name = getMemberName(member);
     content.innerHTML =
       '<div class="war-individual-profile-head"><img data-war-individual-avatar src="' + DEFAULT_AVATAR + '" alt="รูปโปรไฟล์ ' + escapeHTML(name) + '"><div><span class="panel-kicker">4AM MEMBER · WAR RECORD</span><h3>' + escapeHTML(name) + '</h3><p>' + escapeHTML(member.game_class || "ไม่ระบุคลาส") + ' · ' + escapeHTML(member.nickname || "ไม่มีชื่อเล่น") + '</p></div></div>' +
-      '<div class="war-individual-total-line"><span>ประวัติที่มีข้อมูลทั้งหมด</span><strong>' + data.all.total + ' อีเวนต์</strong></div>' +
+      '<div class="war-individual-total-line"><span>อีเวนต์ในช่วงที่สังกัด 4AM</span><strong>' + data.all.total + ' อีเวนต์</strong></div>' +
       renderWarIndividualStatGroup("ภาพรวมทั้งหมด", data.all) +
       renderWarIndividualStatGroup("วอร์จริง", data.official) +
       renderWarIndividualStatGroup("ซ้อมวอร์", data.practice) +
