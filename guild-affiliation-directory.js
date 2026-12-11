@@ -8,8 +8,8 @@
   const state = { search:"", guild:"all", gameClass:"all", recordType:"all", healthFilter:"all", page:0, rows:[], suspendedRows:[], total:0, counts:null, busy:false };
   const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   const $ = id => document.getElementById(id);
-  const isAllowed = () => !!currentUser && !!currentMember && currentMember.active === true &&
-    currentMember.membership_status === "active" && typeof isManagement === "function" && isManagement();
+  const isAllowed = () => !!window.currentUser && !!window.currentMember && window.currentMember.active === true &&
+    window.currentMember.membership_status === "active" && typeof isManagement === "function" && isManagement();
   const canAssign = () => isAllowed() && typeof canManageMemberProfiles === "function" &&
     canManageMemberProfiles() && !(typeof isRolePreviewActive === "function" && isRolePreviewActive());
 
