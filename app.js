@@ -6616,7 +6616,7 @@ async function loadWarIndividualStats(options = {}) {
     if (!affiliationMap.has(String(row.user_id))) affiliationMap.set(String(row.user_id), []);
     affiliationMap.get(String(row.user_id)).push(row);
   });
-  const [leaveResult, reportsResult] = await Promise.all([
+  const [leaveResult, reportsResult, signupResult] = await Promise.all([
     eventIds.length
       ? supabaseClient.from("war_leave_requests")
           .select("id,event_id,member_id,status,withdrawn_at")
@@ -6629,6 +6629,11 @@ async function loadWarIndividualStats(options = {}) {
           .select("event_id")
           .in("event_id", eventIds)
           .eq("report_status", "finalized")
+      : Promise.resolve({ data: [], error: null }),
+    eventIds.length
+      ? supabaseClient.from("war_signups")
+          .select("event_id,member_id,status")
+          .in("event_id", eventIds)
       : Promise.resolve({ data: [], error: null })
   ]);
   const finalizedEventIds = (reportsResult.data || []).map(row => row.event_id);
@@ -6637,13 +6642,17 @@ async function loadWarIndividualStats(options = {}) {
         .select("event_id,round_number,member_id,attendance_status")
         .in("event_id", finalizedEventIds)
     : { data: [], error: null };
-  const failure = leaveResult.error || reportsResult.error || attendanceResult.error;
+  const failure = leaveResult.error || reportsResult.error || signupResult.error || attendanceResult.error;
   if (failure) {
     if (pageBox && renderPage) pageBox.innerHTML = '<div class="system-role-error">โหลดสถิติไม่สำเร็จ: ' + escapeHTML(failure.message) + '</div>';
     throw failure;
   }
 
   const leaveMap = new Set((leaveResult.data || []).map(row => String(row.member_id) + "|" + String(row.event_id)));
+  // signed_up / standby means the member registered. Cancelled signups are treated as no active signup.
+  const signupMap = new Set((signupResult.data || [])
+    .filter(row => ["signed_up", "standby"].includes(String(row.status || "").toLowerCase()))
+    .map(row => String(row.member_id) + "|" + String(row.event_id)));
   const roundMap = new Map();
   (attendanceResult.data || []).forEach(row => {
     const key = String(row.member_id) + "|" + String(row.event_id);
@@ -6674,6 +6683,9 @@ async function loadWarIndividualStats(options = {}) {
         else if ([...statuses].every(value => value === "attended" || value === "reserve_played")) status = "attended";
       } else if (leaveMap.has(key)) {
         status = "leave";
+      } else if (!signupMap.has(key)) {
+        // A 4AM member who was eligible for this past war, did not register, and did not file approved leave is absent.
+        status = "absent";
       }
       if (!status) return;
       const roundSummary = rounds.map(row => "รอบ " + String(row.round_number).padStart(2, "0") + ": " + getWarIndividualStatusLabel(
