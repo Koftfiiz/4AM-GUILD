@@ -16,6 +16,14 @@
 
   <script>
     (function loadGuildApp() {
+      // Keep navigation available to companion scripts even if the main app
+      // has not finished registering its implementation yet.
+      window.openGuildPage = window.openGuildPage || function (...args) {
+        if (typeof window.__guildOpenPageImpl === "function") {
+          return window.__guildOpenPageImpl(...args);
+        }
+        window.__guildPendingPageNavigation = args;
+      };
       const sources = [
         "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
         "https://unpkg.com/@supabase/supabase-js@2"
