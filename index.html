@@ -18,6 +18,9 @@
     (function loadGuildApp() {
       // Keep navigation available to companion scripts even if the main app
       // has not finished registering its implementation yet.
+      // Publish safe defaults before any dynamically loaded companion script runs.
+      window.currentUser = window.currentUser || null;
+      window.currentMember = window.currentMember || null;
       window.openGuildPage = window.openGuildPage || function (...args) {
         if (typeof window.__guildOpenPageImpl === "function") {
           return window.__guildOpenPageImpl(...args);
