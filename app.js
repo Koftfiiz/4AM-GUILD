@@ -58,10 +58,10 @@ const supabaseClient = window.supabase.createClient(
 // GLOBAL STATE
 // ==========================================
 
-let currentUser = null;
-let currentMember = null;
+var currentUser = null;
+var currentMember = null;
 let rolePreviewRole = null;
-let allMembers = [];
+var allMembers = [];
 let memberDirectoryCacheExpiresAt = 0;
 let portfolioDataCacheExpiresAt = 0;
 let guildMemberBonds = [];
@@ -142,7 +142,7 @@ const GUILD_POSITIONS = [
   "ศิษย์ฝึกหัด"
 ];
 
-const PAGE_TITLES = {
+var PAGE_TITLES = {
   dashboard: "ภาพรวมกิลด์",
   members: "รายชื่อสมาชิก",
   "member-management": "ศูนย์จัดการสมาชิก",
