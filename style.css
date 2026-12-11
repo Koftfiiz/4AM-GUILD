@@ -10224,3 +10224,83 @@ body.activity-lightbox-open{overflow:hidden}
  .war-leave-event-content{padding:0 9px 10px}
  .war-leave-event-content-head{flex-direction:column;gap:3px}
 }
+
+
+/* INDIVIDUAL WAR STATISTICS · 4AM */
+.member-directory-card[data-member-stats-open]{cursor:pointer}
+.member-directory-card[data-member-stats-open]:hover{border-color:#e34a5e;box-shadow:0 8px 28px rgba(205,45,65,.22)}
+.member-directory-card[data-member-stats-open]:focus-visible{outline:2px solid #f06a7a;outline-offset:3px}
+.war-individual-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+.war-individual-summary-card{padding:17px 18px;border:1px solid rgba(220,55,72,.24);border-radius:12px;background:linear-gradient(145deg,rgba(35,13,18,.94),rgba(12,8,10,.96));display:flex;flex-direction:column;gap:5px}
+.war-individual-summary-card span{font-size:15px;color:#c5afb3}
+.war-individual-summary-card strong{font-size:28px;color:#fff;font-weight:800;font-variant-numeric:tabular-nums}
+.war-individual-summary-card small{font-size:14px;color:#9f898e}
+.war-individual-directory-panel{margin-top:14px}
+.war-individual-directory-head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.war-individual-directory-head h3{margin:3px 0 5px;color:#fff;font-size:20px}
+.war-individual-directory-head p{margin:0;color:#b9a6aa;font-size:15px}
+#war-individual-stats-search{width:min(360px,100%);min-height:42px}
+.war-individual-data-note{margin:14px 0;padding:11px 13px;border:1px solid rgba(224,160,80,.2);border-radius:9px;background:rgba(224,160,80,.055);color:#d5c3b0;font-size:14px;line-height:1.65}
+.war-individual-table-wrap{width:100%;overflow-x:auto}
+.war-individual-table{width:100%;border-collapse:collapse;min-width:620px}
+.war-individual-table th,.war-individual-table td{padding:13px 14px;border-bottom:1px solid rgba(220,55,72,.15);text-align:left;font-size:15px}
+.war-individual-table th{color:#e5b9be;font-weight:700;background:rgba(255,255,255,.025)}
+.war-individual-table td{color:#eee}
+.war-individual-table td:first-child{min-width:190px}
+.war-individual-table td:first-child strong,.war-individual-table td:first-child small{display:block}
+.war-individual-table td:first-child small{margin-top:3px;color:#a9969a;font-size:14px}
+.war-individual-table td:nth-child(2),.war-individual-table td:nth-child(3),.war-individual-table td:nth-child(4){font-variant-numeric:tabular-nums}
+.war-individual-member-modal{position:fixed;z-index:1500;inset:0;display:grid;place-items:center;padding:22px;overflow-y:auto;overscroll-behavior:contain}
+.war-individual-member-modal.hidden{display:none!important}
+.war-individual-member-backdrop{position:fixed;inset:0;width:100%;height:100%;border:0;background:rgba(0,0,0,.82);backdrop-filter:blur(8px)}
+.war-individual-member-dialog{position:relative;z-index:1;width:min(900px,100%);max-height:min(92vh,1000px);overflow:auto;padding:24px;border:1px solid rgba(220,55,72,.42);border-radius:17px;background:linear-gradient(155deg,#211116 0%,#140c0f 60%,#0b0809 100%);box-shadow:0 28px 100px rgba(0,0,0,.78)}
+.war-individual-member-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-bottom:14px;border-bottom:1px solid rgba(220,55,72,.2)}
+.war-individual-member-dialog-head h3{margin:4px 0 0;color:#fff;font-size:21px}
+.war-individual-member-close{width:38px;height:38px;flex:0 0 38px;border:1px solid rgba(220,90,105,.3);border-radius:10px;background:rgba(130,30,45,.2);color:#fff;font-size:25px;cursor:pointer}
+.war-individual-profile-head{display:flex;align-items:center;gap:15px;margin:18px 0 12px}
+.war-individual-profile-head img{width:62px;height:62px;border-radius:50%;border:2px solid #d9485c;object-fit:cover;background:#211116}
+.war-individual-profile-head h3{margin:3px 0;color:#fff;font-size:20px}
+.war-individual-profile-head p{margin:0;color:#bba9ad;font-size:15px}
+.war-individual-total-line{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 14px;margin:14px 0;border-radius:10px;background:rgba(255,255,255,.035);color:#c9b9bc;font-size:15px}
+.war-individual-total-line strong{color:#fff;font-size:17px}
+.war-individual-stat-group{margin:16px 0;padding:15px;border:1px solid rgba(220,55,72,.2);border-radius:12px;background:rgba(255,255,255,.018)}
+.war-individual-stat-group-head,.war-individual-event-history-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.war-individual-stat-group-head h4,.war-individual-event-history-head h4{margin:0;color:#fff;font-size:17px}
+.war-individual-stat-group-head span,.war-individual-event-history-head span{color:#a99599;font-size:14px}
+.war-individual-gauges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.war-individual-gauge{display:flex;align-items:center;gap:13px;min-width:0}
+.war-individual-gauge-ring{width:78px;height:78px;flex:0 0 78px;display:grid;place-items:center;border-radius:50%;background:conic-gradient(var(--gauge-color) 0 var(--gauge-value),rgba(255,255,255,.09) var(--gauge-value) 100%);position:relative}
+.war-individual-gauge-ring:before{content:"";position:absolute;inset:8px;border-radius:50%;background:#170e11}
+.war-individual-gauge-ring strong{position:relative;z-index:1;color:#fff;font-size:15px;font-variant-numeric:tabular-nums}
+.war-individual-gauge-copy{display:flex;flex-direction:column;gap:4px;min-width:0}
+.war-individual-gauge-copy strong{color:#f6e8ea;font-size:15px}
+.war-individual-gauge-copy span{color:#b9a6aa;font-size:14px}
+.war-individual-event-history{margin-top:18px}
+.war-individual-event-list{display:flex;flex-direction:column;gap:8px}
+.war-individual-event-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 13px;border:1px solid rgba(220,55,72,.16);border-radius:10px;background:rgba(255,255,255,.025)}
+.war-individual-event-row>div{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.war-individual-event-row>div strong{color:#fff;font-size:15px;overflow-wrap:anywhere}
+.war-individual-event-row>div small{color:#a9969a;font-size:14px;line-height:1.5}
+.war-individual-event-type{font-size:13px;font-weight:800}
+.war-individual-event-type.is-official{color:#f18a97}
+.war-individual-event-type.is-practice{color:#83b9ef}
+.war-individual-status{white-space:nowrap;font-size:14px;padding:5px 9px;border-radius:7px}
+.war-individual-status.is-leave{color:#ffc477;background:rgba(240,163,75,.12)}
+.war-individual-status.is-absent{color:#ff8997;background:rgba(239,83,104,.13)}
+.war-individual-status.is-attended{color:#9fd4ad;background:rgba(100,190,125,.1)}
+.war-individual-no-history{padding:24px 12px;text-align:center;border:1px dashed rgba(220,55,72,.24);border-radius:10px}
+.war-individual-no-history strong{color:#fff}
+.war-individual-no-history p{margin:7px auto 0;max-width:560px;color:#b9a6aa;font-size:14px;line-height:1.65}
+@media(max-width:760px){
+ .war-individual-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .war-individual-member-dialog{padding:17px;max-height:94vh}
+ .war-individual-gauges{grid-template-columns:1fr}
+}
+@media(max-width:480px){
+ .war-individual-summary-grid{gap:8px}
+ .war-individual-summary-card{padding:13px}
+ .war-individual-summary-card strong{font-size:24px}
+ .war-individual-member-modal{padding:9px}
+ .war-individual-event-row{align-items:flex-start;flex-direction:column}
+ .war-individual-profile-head img{width:54px;height:54px}
+}
