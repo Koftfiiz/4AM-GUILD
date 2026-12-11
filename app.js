@@ -7421,6 +7421,7 @@ function resetWarSignupForm(){
   $("war-signup-create-confirm").textContent="ยืนยันสร้าง Event ลงชื่อวอร์";
   $("war-signup-create-form")?.classList.remove("is-editing");
   $("war-signup-event-date-select")?.closest(".form-group")?.classList.remove("hidden");
+  if($("war-signup-event-date-select"))$("war-signup-event-date-select").required=true;
   $("war-signup-start-time-display")?.closest(".form-group")?.classList.remove("hidden");
   if($("war-signup-raid-count"))$("war-signup-raid-count").value="4";
   updateWarSignupDateControls("",true);
@@ -7450,8 +7451,12 @@ async function startEditWarSignupEvent(id){
   $("war-signup-start-time").value=formatTime(data.start_time)==="-"?"":formatTime(data.start_time).slice(0,5);
   $("war-signup-start-time-display").value=$("war-signup-start-time").value;
   const isEditingOfficial=data.registration_type==="official";
-  const dateFieldGroup=$("war-signup-event-date-select")?.closest(".form-group");
+  const dateSelect=$("war-signup-event-date-select");
+  const dateFieldGroup=dateSelect?.closest(".form-group");
   if(dateFieldGroup)dateFieldGroup.classList.toggle("hidden",isEditingOfficial);
+  // A hidden required select blocks native form submission even though the
+  // official event date is intentionally preserved in the hidden canonical field.
+  if(dateSelect)dateSelect.required=!isEditingOfficial;
   if(isEditingOfficial){
     // An official event's date is already fixed by the war schedule. Keep its
     // stored date intact; do not rebuild the rolling Saturday selector while editing.
