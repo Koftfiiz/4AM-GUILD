@@ -10181,6 +10181,7 @@ function openGuildPage(pageName, options = {}) {
 }
 
 // Expose page navigation for companion scripts loaded after the main app.
+window.__guildOpenPageImpl = openGuildPage;
 window.openGuildPage = openGuildPage;
 
 async function copyGameUID(button) {
