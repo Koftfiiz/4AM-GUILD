@@ -7437,7 +7437,7 @@ function syncWarLeaveDeadlinePreset(){
     if(eventDate&&time){const start=new Date(eventDate+"T"+time+":00");start.setHours(start.getHours()-2);leave.value=formatDisplayDateTime(start.toISOString());}
   }
 }
-async function startEditWarSignupEvent(id){
+async async function startEditWarSignupEvent(id){
   if(!isManagement())return;
   const {data,error}=await supabaseClient.from("war_events").select("id,event_name,registration_type,event_date,start_time,signup_opens_at,signup_closes_at,leave_closes_at,leave_deadline_mode,description").eq("id",id).single();
   if(error){alert("โหลด Event ไม่สำเร็จ: "+error.message);return;}
