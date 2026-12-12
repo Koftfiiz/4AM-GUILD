@@ -5306,7 +5306,7 @@ function renderWarLayout(eventId = selectedWarEventId) {
   const sync=$("war-sync-discord");sync?.classList.toggle("hidden",!confirmed);if(sync){sync.disabled=true;sync.title="Discord Bot integration ยังไม่เปิดใช้งาน";}
   const label=$("war-detail-stage-label");if(label)label.textContent=published?"PUBLISHED · สมาชิกมองเห็นแล้ว":confirmed?"DRAFT · ยืนยันรายชื่อแล้ว":"กำลังจัดตี้ · ยังไม่ยืนยัน";
   const notice=$("war-edit-notice");if(notice)notice.textContent=published?"วอร์นี้เผยแพร่แล้ว · ฝ่ายบริหารยังสามารถแก้ไขและบันทึกการจัดตี้ได้":"เลือก + ADD เพื่อจัดสมาชิกผ่านหน้าต่าง Party Management";
-  if(boards)boards.innerHTML=letters.map((letter,index)=>`<div class="raid-section" data-raid-section="${letter}"><div class="raid-title"><span class="raid-badge raid-${letter.toLowerCase()}">${letter}</span><div><h2>Raid ${letter}</h2><p>${config.mode==="practice"?"Practice battle formation":"Official battle formation"}</p></div></div><div id="raid-${letter.toLowerCase()}" class="raid-grid"></div></div>`).join("");
+  if(boards)boards.innerHTML=letters.map((letter)=>`<div class="raid-section" data-raid-section="${letter}"><div class="raid-title"><span class="raid-badge raid-${letter.toLowerCase()}">${letter}</span><div><h2 data-raid-title="${letter}">Raid ${letter}</h2><p>${config.mode==="practice"?"Practice battle formation":"Official battle formation"}</p></div><button type="button" class="btn btn-outline btn-sm" data-edit-raid-name="${letter}">เปลี่ยนชื่อกลุ่ม</button></div><div id="raid-${letter.toLowerCase()}" class="raid-grid"></div></div>`).join("");
   renderWarAssignmentToolbar(config.raidCount);loadSelectedWarEvent(event.id);
 }
 
@@ -5315,7 +5315,7 @@ async function loadSelectedWarEvent(eventId){
  const event=allWarEvents.find(item=>item.id===eventId);
  const isSignupClosed=Boolean(event?.signup_closes_at)&&Date.now()>=new Date(event.signup_closes_at).getTime();
  const [p,s,l,snapshot,attendance]=await Promise.all([
-  supabaseClient.from("war_parties").select(`id,event_id,raid,party_number,party_name,war_party_members(id,member_id,position)`).eq("event_id",eventId).order("party_number",{ascending:true}),
+  supabaseClient.from("war_parties").select(`id,event_id,raid,raid_name,party_number,party_name,war_party_members(id,member_id,position)`).eq("event_id",eventId).order("party_number",{ascending:true}),
   supabaseClient.from("war_signups").select("id,event_id,member_id,raid,status,queue_position").eq("event_id",eventId).neq("status","cancelled"),
   supabaseClient.from("war_leave_requests").select("id,event_id,member_id,status,withdrawn_at").eq("event_id",eventId).is("withdrawn_at",null),
   isSignupClosed?supabaseClient.rpc("capture_war_event_roster_snapshot",{p_event_id:eventId}):Promise.resolve({data:[],error:null}),
@@ -5794,7 +5794,7 @@ async function handleWarCreate(event) {
      const metadata=`[[WAR_CONFIG:${JSON.stringify({mode,raidCount,rounds})}]]`;
     const {data:createdEvent,error:eventError}=await supabaseClient.from("war_events").insert({event_name:`4AM vs ${opponent}`,event_date:eventDate,start_time:startTime,registration_type:mode,description:metadata,status:"open",is_draft_confirmed:false,is_published:false}).select().single();
     if(eventError)throw eventError;
-    const rows=[];["A","B","C","D"].slice(0,raidCount).forEach(raid=>{for(let n=1;n<=5;n++)rows.push({event_id:createdEvent.id,raid,party_number:n});});
+    const rows=[];["A","B","C","D"].slice(0,raidCount).forEach(raid=>{for(let n=1;n<=5;n++)rows.push({event_id:createdEvent.id,raid,raid_name:`Raid ${raid}`,party_number:n,party_name:`${raid}${n}`});});
     const {error:partyError}=await supabaseClient.from("war_parties").insert(rows);if(partyError)throw new Error("สร้างกิจกรรมแล้ว แต่สร้างช่องปาร์ตี้ไม่สำเร็จ: "+partyError.message);
     form.reset();updateWarCreateMode();$("war-create-panel")?.classList.add("hidden");await loadWarEvents();renderWarLayout(createdEvent.id);$("war-detail-stage")?.scrollIntoView({behavior:"smooth",block:"start"});
   }catch(error){console.error("War event creation error:",error);setWarCreateMessage(error.message||"สร้างตี้วอร์ไม่สำเร็จ กรุณาลองอีกครั้ง",true);}
@@ -6254,7 +6254,7 @@ async function loadWarAttendance(){
 }
 async function renderWarAttendance(){
   const container=$("war-attendance-content");if(!container)return;const event=warAttendanceEvents.find(item=>item.id===warAttendanceEventId)||warAttendanceEvents[0];if(!event)return;
-  const config=getWarEventConfig(event),{data:parties,error}=await supabaseClient.from("war_parties").select("id,event_id,raid,party_number,party_name,war_party_members(id,member_id,position)").eq("event_id",event.id).order("party_number",{ascending:true});
+  const config=getWarEventConfig(event),{data:parties,error}=await supabaseClient.from("war_parties").select("id,event_id,raid,raid_name,party_number,party_name,war_party_members(id,member_id,position)").eq("event_id",event.id).order("party_number",{ascending:true});
   if(error){container.innerHTML=`<div class="system-role-error">โหลดรายชื่อไม่สำเร็จ: ${escapeHTML(error.message)}</div>`;return;}
   container.innerHTML=`<div class="war-attendance-event-select"><label for="war-attendance-select">เลือกกิจกรรมวอร์</label><select id="war-attendance-select">${warAttendanceEvents.map(item=>`<option value="${escapeHTML(item.id)}" ${item.id===event.id?"selected":""}>${escapeHTML(item.event_name)} · ${formatDate(item.event_date)}</option>`).join("")}</select></div><div class="war-attendance-heading"><h3>${escapeHTML(event.event_name)}</h3><p>${formatDate(event.event_date)} · ${formatTime(event.start_time)}</p><span class="war-stage-badge war-stage-published">PUBLISHED</span></div><div class="war-attendance-boards">${["A","B","C","D"].slice(0,config.raidCount).map(raid=>`<section class="raid-section"><div class="raid-title"><span class="raid-badge raid-${raid.toLowerCase()}">${raid}</span><div><h2>Raid ${raid}</h2><p>Published roster</p></div></div><div class="raid-grid">${Array.from({length:5},(_,index)=>{const party=parties?.find(item=>item.raid===raid&&Number(item.party_number)===index+1),assigned=party?.war_party_members||[];return `<article class="party-card"><div class="party-header"><h3>${raid}${index+1}</h3></div><div class="party-slots">${Array.from({length:6},(_,slotIndex)=>{const position=slotIndex+1,assignment=assigned.find(item=>Number(item.position)===position),member=allMembers.find(item=>item.user_id===assignment?.member_id);if(!member)return `<div class="party-slot"><span class="slot-empty">Empty Slot</span></div>`;const info=getClassInfo(getMemberClass(member));return `<div class="party-slot party-slot-filled war-member-slot" style="--class-color:${info?.color||"#aaa"}"><img class="war-slot-class-icon" src="${escapeHTML(info?.iconPath||"")}" alt="${escapeHTML(info?.name||"")}"><span class="war-member-identity"><strong class="slot-member-name">${escapeHTML(getMemberName(member))}</strong><small class="war-member-class">${escapeHTML(info?.name||getMemberClass(member))}</small></span><span class="war-member-skills">${getMemberSkillIconsMarkup(member.user_id)}</span></div>`}).join("")}</div></article>`;}).join("")}</div></section>`).join("")}</div>`;
   addWarPartyExportButtons(container,parties);
@@ -8037,6 +8037,15 @@ function registerWarCreationEvents(){
  document.body.addEventListener("click",event=>{if(event.target.closest("[data-war-skill-edit-close]"))$("war-skill-edit-modal")?.remove();});
 
  $("war-raid-boards")?.addEventListener("click",e=>{const add=e.target.closest("[data-war-add-slot]"),manage=e.target.closest("[data-war-manage-slot]");if(add)openWarAssignmentModal(add.dataset.partyId,Number(add.dataset.position));else if(manage)openWarAssignmentModal(manage.dataset.partyId,Number(manage.dataset.position),manage.dataset.assignmentId);});
+ $("war-raid-boards")?.addEventListener("click",async e=>{
+  const raidButton=e.target.closest("[data-edit-raid-name]"),partyButton=e.target.closest("[data-edit-party-name]");
+  if(!isManagement()||isRolePreviewActive())return;
+  try{
+   if(raidButton){const raid=raidButton.dataset.editRaidName,rows=currentWarParties.filter(p=>p.raid===raid),old=rows.find(p=>p.raid_name)?.raid_name||`Raid ${raid}`,name=prompt("ตั้งชื่อกลุ่ม Raid",old);if(name===null)return;const clean=name.trim();if(!clean){alert("กรุณาระบุชื่อกลุ่ม");return;}const result=await supabaseClient.from("war_parties").update({raid_name:clean}).eq("event_id",currentWarAssignmentEventId).eq("raid",raid);if(result.error)throw result.error;
+   }else if(partyButton){const party=currentWarParties.find(p=>p.id===partyButton.dataset.editPartyName);if(!party)return;const old=party.party_name||`${party.raid}${party.party_number}`,name=prompt("ตั้งชื่อทีมย่อย",old);if(name===null)return;const clean=name.trim();if(!clean){alert("กรุณาระบุชื่อทีม");return;}const result=await supabaseClient.from("war_parties").update({party_name:clean}).eq("id",party.id);if(result.error)throw result.error;}
+   await loadSelectedWarEvent(currentWarAssignmentEventId);
+  }catch(error){alert("บันทึกชื่อไม่สำเร็จ: "+error.message);}
+ });
  // Keep a local payload as a reliable fallback: browsers (notably Firefox) hide
  // DataTransfer.getData() during dragover, so drop zones must not depend on it.
  let activeWarDragPayload=null;
