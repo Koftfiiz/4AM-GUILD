@@ -5306,7 +5306,7 @@ function renderWarLayout(eventId = selectedWarEventId) {
   const sync=$("war-sync-discord");sync?.classList.toggle("hidden",!confirmed);if(sync){sync.disabled=true;sync.title="Discord Bot integration ยังไม่เปิดใช้งาน";}
   const label=$("war-detail-stage-label");if(label)label.textContent=published?"PUBLISHED · สมาชิกมองเห็นแล้ว":confirmed?"DRAFT · ยืนยันรายชื่อแล้ว":"กำลังจัดตี้ · ยังไม่ยืนยัน";
   const notice=$("war-edit-notice");if(notice)notice.textContent=published?"วอร์นี้เผยแพร่แล้ว · ฝ่ายบริหารยังสามารถแก้ไขและบันทึกการจัดตี้ได้":"เลือก + ADD เพื่อจัดสมาชิกผ่านหน้าต่าง Party Management";
-  if(boards)boards.innerHTML=letters.map((letter)=>`<div class="raid-section" data-raid-section="${letter}"><div class="raid-title"><span class="raid-badge raid-${letter.toLowerCase()}">${letter}</span><div><h2 data-raid-title="${letter}">Raid ${letter}</h2><p>${config.mode==="practice"?"Practice battle formation":"Official battle formation"}</p></div><button type="button" class="btn btn-outline btn-sm" data-edit-raid-name="${letter}">เปลี่ยนชื่อกลุ่ม</button></div><div id="raid-${letter.toLowerCase()}" class="raid-grid"></div></div>`).join("");
+  if(boards)boards.innerHTML=letters.map((letter)=>`<div class="raid-section" data-raid-section="${letter}"><div class="raid-title"><span class="raid-badge raid-${letter.toLowerCase()}">${letter}</span><div class="raid-title-fields"><input class="war-name-input war-raid-name-input" type="text" maxlength="40" aria-label="ชื่อ Raid ${letter}" data-war-name-kind="raid" data-raid="${letter}" value="Raid ${letter}"><p>${config.mode==="practice"?"Practice battle formation":"Official battle formation"}</p></div></div><div id="raid-${letter.toLowerCase()}" class="raid-grid"></div></div>`).join("");
   renderWarAssignmentToolbar(config.raidCount);loadSelectedWarEvent(event.id);
 }
 
@@ -5333,7 +5333,10 @@ function renderAllWarParties(){
  const event=allWarEvents.find(item=>item.id===currentWarAssignmentEventId);if(!event)return;
  const config=getWarEventConfig(event),editable=isManagement();
  ["A","B","C","D"].slice(0,config.raidCount).forEach(letter=>{
-  renderRaid(`raid-${letter.toLowerCase()}`,letter,currentWarParties.filter(p=>p.raid===letter),{editable});
+  const raidRows=currentWarParties.filter(p=>p.raid===letter);
+  const raidInput=document.querySelector(`[data-war-name-kind="raid"][data-raid="${letter}"]`);
+  if(raidInput){const savedName=raidRows.find(p=>p.raid_name)?.raid_name||`Raid ${letter}`;if(document.activeElement!==raidInput)raidInput.value=savedName;}
+  renderRaid(`raid-${letter.toLowerCase()}`,letter,raidRows,{editable});
   addWarRaidExportButton(letter);
  });
  applyWarAssignmentMemberFilters();
@@ -5554,8 +5557,8 @@ async function saveWarMemberSkills(memberId,button){
 
 function renderRaid(containerId,raidName,parties=[],options={}){
  const container=$(containerId);if(!container)return;const canArrange=options.editable===true;
- container.innerHTML=Array.from({length:5},(_,i)=>{const n=i+1,p=parties.find(x=>Number(x.party_number)===n),members=p?.war_party_members||[],partyMemberIds=members.map(slot=>slot.member_id).filter(Boolean);
- return `<article class="party-card" data-party-card data-raid="${raidName}"><div class="party-header"><div class="party-heading-fields"><h3>${raidName}${n}</h3>${p?.party_name&&p.party_name!==`${raidName}${n}`?`<small class="war-party-role-label">${escapeHTML(p.party_name)}</small>`:""}</div></div><div class="party-slots">${Array.from({length:6},(_,j)=>{const pos=j+1,slot=members.find(x=>Number(x.position)===pos),member=allMembers.find(x=>x.user_id===slot?.member_id);
+ container.innerHTML=Array.from({length:5},(_,i)=>{const n=i+1,p=parties.find(x=>Number(x.party_number)===n),members=p?.war_party_members||[],partyMemberIds=members.map(slot=>slot.member_id).filter(Boolean),partyTitle=p?.party_name||`${raidName}${n}`;
+ return `<article class="party-card" data-party-card data-raid="${raidName}"><div class="party-header"><div class="party-heading-fields">${canArrange&&p?`<input class="war-name-input war-party-name-input" type="text" maxlength="40" aria-label="ชื่อตี้ ${raidName}${n}" data-war-name-kind="party" data-party-id="${escapeHTML(p.id)}" value="${escapeHTML(partyTitle)}">`:`<h3>${escapeHTML(partyTitle)}</h3>`}</div></div><div class="party-slots">${Array.from({length:6},(_,j)=>{const pos=j+1,slot=members.find(x=>Number(x.position)===pos),member=allMembers.find(x=>x.user_id===slot?.member_id);
  if(slot&&member){const info=getClassInfo(getMemberClass(member));return `<button class="party-slot party-slot-filled war-member-slot" type="button" data-war-manage-slot data-assignment-id="${escapeHTML(slot.id)}" data-party-id="${escapeHTML(p.id)}" data-position="${pos}" ${canArrange?'draggable="true"':""} style="--class-color:${info?.color||"#aaa"}" ${canArrange?"":"disabled"}><img class="war-slot-class-icon" src="${escapeHTML(info?.iconPath||"")}" alt="${escapeHTML(info?.name||"")}"><span class="war-member-identity"><strong class="slot-member-name">${escapeHTML(getMemberName(member))}</strong><small class="war-member-class">${escapeHTML(info?.name||getMemberClass(member))}</small></span><span class="war-member-skills" aria-label="Skill ของสมาชิก">${getMemberSkillIconsMarkup(member.user_id)}</span><span class="war-member-slot-edit">${canArrange?"MANAGE":""}</span></button>`;}
  return `<div class="party-slot ${canArrange&&p?"party-slot-editor":""}" ${canArrange&&p?`data-war-drop-slot data-party-id="${escapeHTML(p.id)}" data-position="${pos}"`:""}>${canArrange&&p?`<button class="war-slot-add-button" type="button" aria-label="เพิ่มสมาชิกในตำแหน่งนี้" data-war-add-slot data-party-id="${escapeHTML(p.id)}" data-position="${pos}"><span class="war-slot-add-icon" aria-hidden="true">+</span><span class="war-slot-add-label">ว่าง</span></button>`:'<span class="slot-empty war-empty-slot-display"><span class="war-slot-add-icon" aria-hidden="true">+</span><span class="war-slot-add-label">ว่าง</span></span>'}</div>`;
  }).join("")}</div></article>`;}).join("");
@@ -8037,15 +8040,19 @@ function registerWarCreationEvents(){
  document.body.addEventListener("click",event=>{if(event.target.closest("[data-war-skill-edit-close]"))$("war-skill-edit-modal")?.remove();});
 
  $("war-raid-boards")?.addEventListener("click",e=>{const add=e.target.closest("[data-war-add-slot]"),manage=e.target.closest("[data-war-manage-slot]");if(add)openWarAssignmentModal(add.dataset.partyId,Number(add.dataset.position));else if(manage)openWarAssignmentModal(manage.dataset.partyId,Number(manage.dataset.position),manage.dataset.assignmentId);});
- $("war-raid-boards")?.addEventListener("click",async e=>{
-  const raidButton=e.target.closest("[data-edit-raid-name]"),partyButton=e.target.closest("[data-edit-party-name]");
-  if(!isManagement()||isRolePreviewActive())return;
-  try{
-   if(raidButton){const raid=raidButton.dataset.editRaidName,rows=currentWarParties.filter(p=>p.raid===raid),old=rows.find(p=>p.raid_name)?.raid_name||`Raid ${raid}`,name=prompt("ตั้งชื่อกลุ่ม Raid",old);if(name===null)return;const clean=name.trim();if(!clean){alert("กรุณาระบุชื่อกลุ่ม");return;}const result=await supabaseClient.from("war_parties").update({raid_name:clean}).eq("event_id",currentWarAssignmentEventId).eq("raid",raid);if(result.error)throw result.error;
-   }else if(partyButton){const party=currentWarParties.find(p=>p.id===partyButton.dataset.editPartyName);if(!party)return;const old=party.party_name||`${party.raid}${party.party_number}`,name=prompt("ตั้งชื่อทีมย่อย",old);if(name===null)return;const clean=name.trim();if(!clean){alert("กรุณาระบุชื่อทีม");return;}const result=await supabaseClient.from("war_parties").update({party_name:clean}).eq("id",party.id);if(result.error)throw result.error;}
-   await loadSelectedWarEvent(currentWarAssignmentEventId);
-  }catch(error){alert("บันทึกชื่อไม่สำเร็จ: "+error.message);}
+ $("war-raid-boards")?.addEventListener("focusout",async e=>{
+  const input=e.target.closest("[data-war-name-kind]");if(!input||!isManagement()||isRolePreviewActive())return;
+  const kind=input.dataset.warNameKind,clean=input.value.trim();
+  const rows=kind==="raid"?currentWarParties.filter(p=>p.raid===input.dataset.raid):currentWarParties.filter(p=>p.id===input.dataset.partyId);
+  const previous=kind==="raid"?(rows.find(p=>p.raid_name)?.raid_name||`Raid ${input.dataset.raid}`):(rows[0]?.party_name||`${rows[0]?.raid||""}${rows[0]?.party_number||""}`);
+  if(!clean){input.value=previous;return;}if(clean===previous)return;
+  input.disabled=true;input.classList.add("is-saving");
+  try{const query=supabaseClient.from("war_parties").update(kind==="raid"?{raid_name:clean}:{party_name:clean});const result=kind==="raid"?await query.eq("event_id",currentWarAssignmentEventId).eq("raid",input.dataset.raid):await query.eq("id",input.dataset.partyId);if(result.error)throw result.error;rows.forEach(p=>{if(kind==="raid")p.raid_name=clean;else p.party_name=clean;});input.classList.remove("is-saving");input.classList.add("is-saved");}
+  catch(error){input.value=previous;input.classList.remove("is-saving");alert("บันทึกชื่อไม่สำเร็จ: "+error.message);}
+  finally{input.disabled=false;}
  });
+ $("war-raid-boards")?.addEventListener("keydown",e=>{const input=e.target.closest("[data-war-name-kind]");if(input&&e.key==="Enter"){e.preventDefault();input.blur();}});
+
  // Keep a local payload as a reliable fallback: browsers (notably Firefox) hide
  // DataTransfer.getData() during dragover, so drop zones must not depend on it.
  let activeWarDragPayload=null;
