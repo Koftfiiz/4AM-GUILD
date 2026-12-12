@@ -3474,6 +3474,28 @@ body #registration-screen.login-card::after {
   font: 15px var(--font);
 }
 .war-party-role::placeholder { color: #9f8d91; }
+
+.war-name-input {
+  min-width: 0;
+  width: min(100%, 240px);
+  min-height: 34px;
+  padding: 6px 9px;
+  color: var(--cream);
+  background: rgba(0,0,0,.34);
+  border: 1px solid rgba(205,160,120,.28);
+  border-radius: 4px;
+  font: 600 15px var(--font);
+}
+.war-name-input:focus { outline: none; border-color: #e05260; box-shadow: 0 0 0 2px rgba(224,82,96,.12); }
+.war-name-input.is-saving { opacity: .65; }
+.war-name-input.is-saved { border-color: #70c99a; }
+.war-raid-name-input { width: min(100%, 320px); font: 600 20px var(--display); }
+.raid-title-fields { min-width: 0; }
+.party-heading-fields .war-party-name-input { width: min(100%, 240px); }
+@media (max-width: 600px) {
+  .party-heading-fields .war-party-name-input, .war-raid-name-input { width: 100%; }
+}
+
 .war-party-role:focus { outline: none; border-color: var(--gold); }
 .war-party-role.is-saved { border-color: #70c99a; }
 .war-party-role-label {
