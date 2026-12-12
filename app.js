@@ -7843,6 +7843,8 @@ async function createWarSignupEvent(form){
   button.disabled=true;button.textContent=editId?"กำลังบันทึกการแก้ไข...":"กำลังสร้าง Event...";
   try{
     let result;
+    let shouldReopenDiscordSignup=false;
+    let discordReopenError=null;
     if(editId){
       const {data:existingEvent,error:existingError}=await supabaseClient.from("war_events").select("description,signup_closes_at,signup_opens_at,discord_message_id,status").eq("id",editId).single();
       if(existingError)throw existingError;
@@ -7854,7 +7856,7 @@ async function createWarSignupEvent(form){
       }
       // Re-open the existing Discord signup embed automatically when Management
       // extends an already-closed event while its signup opening time has arrived.
-      const shouldReopenDiscordSignup=Boolean(existingEvent?.discord_message_id)
+      shouldReopenDiscordSignup=Boolean(existingEvent?.discord_message_id)
         && existingEvent?.status!=="cancelled"
         && previousClose instanceof Date && Number.isFinite(previousClose.getTime())
         && previousClose.getTime()<=Date.now()
@@ -7864,7 +7866,6 @@ async function createWarSignupEvent(form){
       const savedDescription=[description,existingConfig?.[0]||""].filter(Boolean).join("\\\\n\\\\n")||null;
       result=await supabaseClient.from("war_events").update({event_name:name,registration_type:type,event_date:date,start_time:startTime,signup_opens_at:openDate.toISOString(),signup_closes_at:closeDate.toISOString(),leave_closes_at:leaveDate.toISOString(),leave_deadline_mode:$( "war-signup-leave-preset" ).value==="match_signup"?"match_signup":"custom",description:savedDescription}).eq("id",editId).select("id").single();
       if(result.error)throw result.error;
-      let discordReopenError=null;
       if(shouldReopenDiscordSignup){
         try{
           const {data:discordData,error:discordError}=await supabaseClient.functions.invoke("discord-guild-activity-notify",{body:{kind:"war_signup",event_id:editId,manual_send:true}});
@@ -7881,9 +7882,9 @@ async function createWarSignupEvent(form){
     }
     if(result.error)throw result.error;
     resetWarSignupForm();form.classList.add("hidden");message.classList.add("hidden");
-    const reopenNotice=typeof discordReopenError!=="undefined"&&discordReopenError
+    const reopenNotice=discordReopenError
       ?"\\n\\nแต่ระบบยังเปิดปุ่มลงชื่อใน Discord ไม่สำเร็จ: "+discordReopenError+"\\nกรุณากด UPDATE TO DISCORD ที่รายการวอร์อีกครั้ง"
-      :typeof shouldReopenDiscordSignup!=="undefined"&&shouldReopenDiscordSignup
+      :shouldReopenDiscordSignup
         ?"\\n\\nอัปเดต Embed ใน Discord และเปิดปุ่มเข้าร่วมวอร์อีกครั้งแล้ว":"";
     alert((editId?"แก้ไข Event เรียบร้อยแล้ว":"ยืนยันสร้าง Event ลงชื่อวอร์เรียบร้อยแล้ว")+reopenNotice);
     await loadWarSignups();
