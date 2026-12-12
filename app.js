@@ -7844,7 +7844,7 @@ async function createWarSignupEvent(form){
   try{
     let result;
     if(editId){
-      const {data:existingEvent,error:existingError}=await supabaseClient.from("war_events").select("description,signup_closes_at").eq("id",editId).single();
+      const {data:existingEvent,error:existingError}=await supabaseClient.from("war_events").select("description,signup_closes_at,signup_opens_at,discord_message_id,status").eq("id",editId).single();
       if(existingError)throw existingError;
       const previousClose=existingEvent?.signup_closes_at?new Date(existingEvent.signup_closes_at):null;
       const requestedClose=closeDate;
@@ -7852,16 +7852,40 @@ async function createWarSignupEvent(form){
         showError("หากเปลี่ยนเวลาปิดรับสมัคร เวลาที่ตั้งใหม่ต้องเป็นเวลาในอนาคต");
         return;
       }
-      const existingConfig=String(existingEvent?.description||"").match(/\[\[WAR_CONFIG:\s*\{[\s\S]*?\}\s*\]\]/);
-      const savedDescription=[description,existingConfig?.[0]||""].filter(Boolean).join("\\n\\n")||null;
+      // Re-open the existing Discord signup embed automatically when Management
+      // extends an already-closed event while its signup opening time has arrived.
+      const shouldReopenDiscordSignup=Boolean(existingEvent?.discord_message_id)
+        && existingEvent?.status!=="cancelled"
+        && previousClose instanceof Date && Number.isFinite(previousClose.getTime())
+        && previousClose.getTime()<=Date.now()
+        && requestedClose.getTime()>Date.now()
+        && openDate.getTime()<=Date.now();
+      const existingConfig=String(existingEvent?.description||"").match(/\\[\\[WAR_CONFIG:\\s*(\\{[\\s\\S]*?\\})\\s*\\]\\]/);
+      const savedDescription=[description,existingConfig?.[0]||""].filter(Boolean).join("\\\\n\\\\n")||null;
       result=await supabaseClient.from("war_events").update({event_name:name,registration_type:type,event_date:date,start_time:startTime,signup_opens_at:openDate.toISOString(),signup_closes_at:closeDate.toISOString(),leave_closes_at:leaveDate.toISOString(),leave_deadline_mode:$( "war-signup-leave-preset" ).value==="match_signup"?"match_signup":"custom",description:savedDescription}).eq("id",editId).select("id").single();
+      if(result.error)throw result.error;
+      let discordReopenError=null;
+      if(shouldReopenDiscordSignup){
+        try{
+          const {data:discordData,error:discordError}=await supabaseClient.functions.invoke("discord-guild-activity-notify",{body:{kind:"war_signup",event_id:editId,manual_send:true}});
+          if(discordError)throw discordError;
+          if(!discordData?.success||discordData?.skipped)throw new Error(discordData?.message||"Discord ไม่ได้อัปเดตประกาศ");
+        }catch(syncError){
+          discordReopenError=syncError?.message||"ไม่สามารถอัปเดต Embed บน Discord ได้";
+          console.error("Re-open Discord war signup after deadline extension:",syncError);
+        }
+      }
     }
     else {
       result=await supabaseClient.rpc("create_war_signup_event",{p_event_name:name,p_registration_type:type,p_event_date:date,p_start_time:startTime,p_signup_opens_at:openDate.toISOString(),p_signup_closes_at:closeDate.toISOString(),p_description:description||null,p_raid_count:type==="official"?2:Number($("war-signup-raid-count")?.value||4),p_leave_closes_at:leaveDate.toISOString(),p_leave_deadline_mode:$("war-signup-leave-preset")?.value==="match_signup"?"match_signup":"custom"});
     }
     if(result.error)throw result.error;
     resetWarSignupForm();form.classList.add("hidden");message.classList.add("hidden");
-    alert(editId?"แก้ไข Event เรียบร้อยแล้ว":"ยืนยันสร้าง Event ลงชื่อวอร์เรียบร้อยแล้ว");
+    const reopenNotice=typeof discordReopenError!=="undefined"&&discordReopenError
+      ?"\\n\\nแต่ระบบยังเปิดปุ่มลงชื่อใน Discord ไม่สำเร็จ: "+discordReopenError+"\\nกรุณากด UPDATE TO DISCORD ที่รายการวอร์อีกครั้ง"
+      :typeof shouldReopenDiscordSignup!=="undefined"&&shouldReopenDiscordSignup
+        ?"\\n\\nอัปเดต Embed ใน Discord และเปิดปุ่มเข้าร่วมวอร์อีกครั้งแล้ว":"";
+    alert((editId?"แก้ไข Event เรียบร้อยแล้ว":"ยืนยันสร้าง Event ลงชื่อวอร์เรียบร้อยแล้ว")+reopenNotice);
     await loadWarSignups();
   }catch(error){console.error("Save war signup event:",error);showError(error.message||"บันทึก Event ไม่สำเร็จ");}
   finally{button.disabled=false;button.textContent=$("war-signup-edit-id").value?"บันทึกการแก้ไข Event":"ยืนยันสร้าง Event ลงชื่อวอร์";}
