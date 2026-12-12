@@ -7862,7 +7862,7 @@ async function createWarSignupEvent(form){
         && previousClose.getTime()<=Date.now()
         && requestedClose.getTime()>Date.now()
         && openDate.getTime()<=Date.now();
-      const existingConfig=String(existingEvent?.description||"").match(/\\[\\[WAR_CONFIG:\\s*(\\{[\\s\\S]*?\\})\\s*\\]\\]/);
+      const existingConfig=String(existingEvent?.description||"").match(/\[\[WAR_CONFIG:\s*(\{[\s\S]*?\})\s*\]\]/);
       const savedDescription=[description,existingConfig?.[0]||""].filter(Boolean).join("\\\\n\\\\n")||null;
       result=await supabaseClient.from("war_events").update({event_name:name,registration_type:type,event_date:date,start_time:startTime,signup_opens_at:openDate.toISOString(),signup_closes_at:closeDate.toISOString(),leave_closes_at:leaveDate.toISOString(),leave_deadline_mode:$( "war-signup-leave-preset" ).value==="match_signup"?"match_signup":"custom",description:savedDescription}).eq("id",editId).select("id").single();
       if(result.error)throw result.error;
