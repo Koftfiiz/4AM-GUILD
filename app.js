@@ -7180,13 +7180,15 @@ function renderWarSignupRoster(signups,members,leaveRows,attendanceRows){
   const signupRows=(signups||[]).slice().sort((a,b)=>Number(a.queue_position)-Number(b.queue_position));
   const renderSignupList=items=>{
     if(!items.length)return '<div class="war-roster-empty">ยังไม่มีรายชื่อ</div>';
-    return '<div class="war-roster-list">'+items.map(row=>{
+    return '<div class="war-roster-list">'+items.map((row,index)=>{
       const member=memberMap.get(row.member_id)||{};
       const className=getMemberClass(member),info=getClassInfo(className);
       const icon=info?.iconPath?'<img class="war-roster-class-icon" src="'+escapeHTML(info.iconPath)+'" alt="'+escapeHTML(className)+'" loading="lazy">':'<span class="war-roster-class-fallback">✦</span>';
       const rounds=Array.isArray(row.available_rounds)?row.available_rounds.map(Number):[1,2];
       const availability=Number(row.queue_position)>60?(rounds.length===2?" · ทั้งสองรอบ":rounds.includes(1)?" · R1 เท่านั้น":" · R2 เท่านั้น"):"";
-      return '<div class="war-roster-row"><span class="war-roster-number">#'+Number(row.queue_position||0)+'</span>'+icon+'<strong>'+escapeHTML(getMemberName(member))+'</strong><span class="war-roster-row-note">คนลงชื่อวอร์'+availability+'</span></div>';
+      // Display a continuous sequence based only on current active signups.
+      // Keep queue_position for the separate 60-person reserve/round rules.
+      return '<div class="war-roster-row"><span class="war-roster-number">#'+(index+1)+'</span>'+icon+'<strong>'+escapeHTML(getMemberName(member))+'</strong><span class="war-roster-row-note">คนลงชื่อวอร์'+availability+'</span></div>';
     }).join("")+'</div>';
   };
   const leaveList=(leaveRows||[]).map(row=>({row,member:memberMap.get(row.member_id)})).filter(x=>x.member);
