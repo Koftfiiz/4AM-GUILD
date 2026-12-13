@@ -508,16 +508,75 @@ Deno.serve(async (request: Request) => {
         return jsonResponse({ success: false, error: error instanceof Error ? error.message : String(error) }, 502);
       }
     }
-    const dueDuckRace = await admin.from("duck_race_registration_sessions").select("id,channel_id,message_id").eq("status", "open").lte("closes_at", new Date().toISOString()).limit(50);
-    if (dueDuckRace.error) console.error("[DUCK RACE] Could not load expired sessions:", dueDuckRace.error.message);
-    else for (const due of dueDuckRace.data || []) {
-      const closed = await admin.from("duck_race_registration_sessions").update({ status: "closed", closed_at: new Date().toISOString() }).eq("id", due.id).eq("status", "open");
-      if (closed.error) { console.error("[DUCK RACE] Could not close session:", closed.error.message); continue; }
-      if (due.message_id && due.channel_id) {
-        const panel = await buildDuckRaceRegistrationPanel(admin, String(due.id));
-        const patched = await fetch("https://discord.com/api/v10/channels/" + due.channel_id + "/messages/" + due.message_id, { method: "PATCH", headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" }, body: JSON.stringify({ ...panel, allowed_mentions: { parse: [] } }) });
-        if (!patched.ok) console.error("[DUCK RACE] Could not update closed registration panel:", patched.status, (await patched.text()).slice(0, 300));
+    if (String(cronBody.kind || "") === "duckrace_auto_close") {
+      const now = new Date().toISOString();
+      const dueDuckRace = await admin.from("duck_race_registration_sessions")
+        .select("id,channel_id,message_id,status,panel_update_attempts")
+        .or("and(status.eq.open,closes_at.lte." + now + "),and(status.eq.closed,panel_updated_at.is.null)")
+        .order("closes_at", { ascending: true })
+        .limit(50);
+      if (dueDuckRace.error) {
+        console.error("[DUCK RACE] Could not load due sessions:", dueDuckRace.error.message);
+        return jsonResponse({ success: false, error: dueDuckRace.error.message }, 500);
       }
+
+      let closedCount = 0;
+      let updatedCount = 0;
+      let retryCount = 0;
+      const failures: string[] = [];
+
+      for (const due of dueDuckRace.data || []) {
+        if (due.status === "open") {
+          const closed = await admin.from("duck_race_registration_sessions")
+            .update({ status: "closed", closed_at: now })
+            .eq("id", due.id).eq("status", "open").select("id").maybeSingle();
+          if (closed.error) {
+            failures.push(String(due.id) + ": close failed: " + closed.error.message);
+            console.error("[DUCK RACE] Could not close session:", due.id, closed.error.message);
+            continue;
+          }
+          if (!closed.data) continue;
+          closedCount++;
+        }
+
+        if (!due.message_id || !due.channel_id) {
+          const reason = "Missing Discord panel message/channel ID";
+          await admin.from("duck_race_registration_sessions")
+            .update({ panel_update_attempts: Number(due.panel_update_attempts || 0) + 1, panel_update_error: reason })
+            .eq("id", due.id);
+          failures.push(String(due.id) + ": " + reason);
+          retryCount++;
+          continue;
+        }
+
+        try {
+          const panel = await buildDuckRaceRegistrationPanel(admin, String(due.id));
+          const patched = await fetch("https://discord.com/api/v10/channels/" + due.channel_id + "/messages/" + due.message_id, {
+            method: "PATCH",
+            headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" },
+            body: JSON.stringify({ ...panel, allowed_mentions: { parse: [] } })
+          });
+          if (!patched.ok) throw new Error("Discord API " + patched.status + ": " + (await patched.text()).slice(0, 300));
+          const saved = await admin.from("duck_race_registration_sessions").update({
+            panel_updated_at: new Date().toISOString(),
+            panel_update_attempts: Number(due.panel_update_attempts || 0) + 1,
+            panel_update_error: null
+          }).eq("id", due.id);
+          if (saved.error) throw new Error("Embed updated but sync marker failed: " + saved.error.message);
+          updatedCount++;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          await admin.from("duck_race_registration_sessions").update({
+            panel_update_attempts: Number(due.panel_update_attempts || 0) + 1,
+            panel_update_error: message
+          }).eq("id", due.id);
+          failures.push(String(due.id) + ": " + message);
+          console.error("[DUCK RACE] Closed panel update failed; will retry:", due.id, message);
+          retryCount++;
+        }
+      }
+
+      return jsonResponse({ success: failures.length === 0, checked: dueDuckRace.data?.length || 0, closed: closedCount, embeds_updated: updatedCount, retries_pending: retryCount, failures });
     }
 
     if (String(cronBody.kind || "") === "member_profile_sticky_sync") {
@@ -963,7 +1022,7 @@ Deno.serve(async (request: Request) => {
       const closedAt = new Date().toISOString();
       const { data: closedRows, error: closeError } = await supabase
         .from("duck_race_registration_sessions")
-        .update({ status: "closed", closes_at: closedAt, closed_at: closedAt })
+        .update({ status: "closed", closes_at: closedAt, closed_at: closedAt, panel_updated_at: null, panel_update_error: null })
         .eq("id", activeSession.id)
         .eq("status", "open")
         .select("id");
@@ -979,9 +1038,13 @@ Deno.serve(async (request: Request) => {
             body: JSON.stringify({ ...panel, allowed_mentions: { parse: [] } })
           });
           if (!patched.ok) throw new Error("Discord API " + patched.status + ": " + (await patched.text()).slice(0, 250));
+          const syncSaved = await supabase.from("duck_race_registration_sessions").update({ panel_updated_at: new Date().toISOString(), panel_update_attempts: 1, panel_update_error: null }).eq("id", activeSession.id);
+          if (syncSaved.error) throw new Error("Embed updated but sync marker failed: " + syncSaved.error.message);
           panelUpdated = true;
         } catch (error) {
-          console.error("[DUCK RACE] Manual close panel refresh failed:", error instanceof Error ? error.message : String(error));
+          const message = error instanceof Error ? error.message : String(error);
+          await supabase.from("duck_race_registration_sessions").update({ panel_update_attempts: 1, panel_update_error: message }).eq("id", activeSession.id);
+          console.error("[DUCK RACE] Manual close panel refresh failed; auto worker will retry:", message);
         }
       }
       return respond({ type: 4, data: { content: "🔒 ปิดรับลงชื่อ Duck Race เรียบร้อยแล้ว รายชื่อเดิมยังอยู่ครบ" + (panelUpdated ? " และอัปเดตประกาศในห้องนี้แล้ว" : " แต่ยังอัปเดตประกาศ Discord ไม่สำเร็จ กรุณาตรวจสอบข้อความประกาศ"), flags: 64 } });
@@ -1014,7 +1077,7 @@ Deno.serve(async (request: Request) => {
     const posted = await fetch("https://discord.com/api/v10/channels/" + channelId + "/messages", { method: "POST", headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" }, body: JSON.stringify({ ...panel, allowed_mentions: { parse: [] } }) });
     if (!posted.ok) { await supabase.from("duck_race_registration_sessions").update({ status: "closed", closed_at: new Date().toISOString() }).eq("id", sessionId); return respond({ type: 4, data: { content: "สร้างรอบแล้ว แต่ส่งประกาศลง Discord ไม่สำเร็จ (" + posted.status + "): " + (await posted.text()).slice(0, 300), flags: 64 } }); }
     const message = await posted.json();
-    const saved = await supabase.from("duck_race_registration_sessions").update({ message_id: String(message.id) }).eq("id", sessionId);
+    const saved = await supabase.from("duck_race_registration_sessions").update({ message_id: String(message.id), panel_updated_at: new Date().toISOString(), panel_update_attempts: 0, panel_update_error: null }).eq("id", sessionId);
     if (saved.error) console.error("[DUCK RACE] Could not save panel message ID:", saved.error.message);
     return respond({ type: 4, data: { content: "เปิดรับสมัคร Duck Race แล้วในห้อง <#" + channelId + "> เป็นเวลา **" + minutes + " นาที**", flags: 64 } });
   }
