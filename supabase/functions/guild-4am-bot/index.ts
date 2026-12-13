@@ -566,13 +566,15 @@ Deno.serve(async (request: Request) => {
           updatedCount++;
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
+          const messageWasDeleted = message.includes("Discord API 404");
           await admin.from("duck_race_registration_sessions").update({
+            panel_updated_at: messageWasDeleted ? new Date().toISOString() : null,
             panel_update_attempts: Number(due.panel_update_attempts || 0) + 1,
             panel_update_error: message
           }).eq("id", due.id);
           failures.push(String(due.id) + ": " + message);
-          console.error("[DUCK RACE] Closed panel update failed; will retry:", due.id, message);
-          retryCount++;
+          console.error(messageWasDeleted ? "[DUCK RACE] Closed panel message no longer exists:" : "[DUCK RACE] Closed panel update failed; will retry:", due.id, message);
+          if (!messageWasDeleted) retryCount++;
         }
       }
 
