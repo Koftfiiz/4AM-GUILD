@@ -499,6 +499,14 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ success: false, error: "Unauthorized" }, 401);
     }
     const cronBody = await request.json().catch(() => ({}));
+    if (String(cronBody.kind || "") === "register_duckrace_command") {
+      try {
+        const result = await ensureWebsiteSlashCommandRegistered();
+        return jsonResponse({ success: true, command: "/duckrace", ...result });
+      } catch (error) {
+        return jsonResponse({ success: false, error: error instanceof Error ? error.message : String(error) }, 502);
+      }
+    }
     const dueDuckRace = await admin.from("duck_race_registration_sessions").select("id,channel_id,message_id").eq("status", "open").lte("closes_at", new Date().toISOString()).limit(50);
     if (dueDuckRace.error) console.error("[DUCK RACE] Could not load expired sessions:", dueDuckRace.error.message);
     else for (const due of dueDuckRace.data || []) {
