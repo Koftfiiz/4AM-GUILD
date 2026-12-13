@@ -2742,7 +2742,16 @@ Deno.serve(async (request: Request) => {
           const response = await fetch(webhookUrl, { method: "POST", body: form });
           if (!response.ok) throw new Error("Duck Race export attachment failed (" + response.status + "): " + (await response.text()).slice(0, 500));
         } else {
-          const response = await fetch(webhookUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: result.data.content, flags: 64 }) });
+          // Preserve the complete interaction response (including embeds) when
+          // sending a deferred follow-up. MEMBER CENTER's current-profile view
+          // returns an embed without a content string.
+          const followupPayload = { ...result.data, flags: Number(result.data.flags || 64) };
+          delete followupPayload._duckrace_export_text;
+          const response = await fetch(webhookUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(followupPayload)
+          });
           if (!response.ok) throw new Error("Discord ephemeral follow-up failed (" + response.status + "): " + (await response.text()).slice(0, 500));
         }
       } else {
