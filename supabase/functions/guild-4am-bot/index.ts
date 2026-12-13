@@ -948,7 +948,7 @@ Deno.serve(async (request: Request) => {
     }
     if (subcommand === "close") {
       const channelId = String(interaction.channel_id || "");
-      if (!/^\\d{17,20}$/.test(channelId)) return respond({ type: 4, data: { content: "ไม่พบห้อง Discord ที่ใช้เปิดรับสมัคร Duck Race", flags: 64 } });
+      if (!/^\d{17,20}$/.test(channelId)) return respond({ type: 4, data: { content: "ไม่พบห้อง Discord ที่ใช้เปิดรับสมัคร Duck Race", flags: 64 } });
       const { data: activeSession, error: lookupError } = await supabase
         .from("duck_race_registration_sessions")
         .select("id,channel_id,message_id")
