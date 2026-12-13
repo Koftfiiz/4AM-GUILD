@@ -187,7 +187,7 @@ async function buildDuckRaceRegistrationPanel(admin: any, sessionId: string) {
   const { data: entries, error: entriesError } = await admin.from("duck_race_registration_entries").select("display_name,queue_number").eq("session_id", sessionId).eq("status", "joined").order("queue_number", { ascending: true });
   if (entriesError) throw new Error(entriesError.message);
   const rows = entries || [];
-  const duckRaceCoverUrl = "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/duck-race-cover.jpeg";
+  const duckRaceCoverUrl = "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/duck-race-cover.jpeg?v=20261213";
   const closed = session.status !== "open" || new Date(session.closes_at).getTime() <= Date.now();
   const deadline = new Date(session.closes_at).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
   const allLines = rows.map((entry: any) => String(entry.queue_number) + ". " + String(entry.display_name));
