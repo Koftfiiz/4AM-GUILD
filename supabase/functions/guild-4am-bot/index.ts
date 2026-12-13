@@ -114,9 +114,10 @@ async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: bool
       name: "duckrace",
       description: "เปิดระบบลงทะเบียน Duck Race",
       type: 1,
-      options: [{
-        type: 1, name: "open", description: "เปิดรับสมัคร Duck Race"
-      }]
+      options: [
+        { type: 1, name: "open", description: "เปิดรับสมัคร Duck Race" },
+        { type: 1, name: "close", description: "ปิดรับลงชื่อ Duck Race รอบที่เปิดอยู่ในห้องนี้" }
+      ]
     }
   ];
   async function discordCommandRequest(url: string, init: RequestInit): Promise<Response> {
@@ -941,9 +942,51 @@ Deno.serve(async (request: Request) => {
   if (interaction.type === 2 && interaction.data?.name === "duckrace") {
     if (!canManageDuckRace) return respond({ type: 4, data: { content: "คำสั่ง /duckrace สงวนสิทธิ์สำหรับ Developer, Leader และ Management เท่านั้น", flags: 64 } });
     const opts = Array.isArray(interaction.data.options) ? interaction.data.options : [];
-    const openOption = opts.find((item: any) => item.name === "open");
-    if (!openOption) return respond({ type: 4, data: { content: "กรุณาเลือก /duckrace open", flags: 64 } });
-    return respond({ type: 9, data: { custom_id: "duckrace_open_modal", title: "ตั้งเวลาปิดรับสมัคร Duck Race", components: [{ type: 1, components: [{ type: 4, custom_id: "duckrace_duration_minutes", label: "เปิดลงชื่อจับรางวัลกี่นาที ? (1-30)", style: 1, min_length: 1, max_length: 2, required: true, placeholder: "ตัวอย่าง 10" }] }] } });
+    const subcommand = String(opts[0]?.name || "");
+    if (subcommand === "open") {
+      return respond({ type: 9, data: { custom_id: "duckrace_open_modal", title: "ตั้งเวลาปิดรับสมัคร Duck Race", components: [{ type: 1, components: [{ type: 4, custom_id: "duckrace_duration_minutes", label: "เปิดลงชื่อจับรางวัลกี่นาที ? (1-30)", style: 1, min_length: 1, max_length: 2, required: true, placeholder: "ตัวอย่าง 10" }] }] } });
+    }
+    if (subcommand === "close") {
+      const channelId = String(interaction.channel_id || "");
+      if (!/^\\d{17,20}$/.test(channelId)) return respond({ type: 4, data: { content: "ไม่พบห้อง Discord ที่ใช้เปิดรับสมัคร Duck Race", flags: 64 } });
+      const { data: activeSession, error: lookupError } = await supabase
+        .from("duck_race_registration_sessions")
+        .select("id,channel_id,message_id")
+        .eq("guild_id", String(interaction.guild_id || ""))
+        .eq("channel_id", channelId)
+        .eq("status", "open")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (lookupError) return respond({ type: 4, data: { content: "ค้นหารอบ Duck Race ที่เปิดอยู่ไม่สำเร็จ: " + lookupError.message, flags: 64 } });
+      if (!activeSession) return respond({ type: 4, data: { content: "ไม่พบรอบ Duck Race ที่กำลังเปิดรับสมัครในห้องนี้", flags: 64 } });
+      const closedAt = new Date().toISOString();
+      const { data: closedRows, error: closeError } = await supabase
+        .from("duck_race_registration_sessions")
+        .update({ status: "closed", closes_at: closedAt, closed_at: closedAt })
+        .eq("id", activeSession.id)
+        .eq("status", "open")
+        .select("id");
+      if (closeError) return respond({ type: 4, data: { content: "ปิดรับสมัครไม่สำเร็จ: " + closeError.message, flags: 64 } });
+      if (!closedRows?.length) return respond({ type: 4, data: { content: "รอบนี้ถูกปิดไปแล้ว กรุณารีเฟรชและตรวจสอบอีกครั้ง", flags: 64 } });
+      let panelUpdated = false;
+      if (activeSession.message_id) {
+        try {
+          const panel = await buildDuckRaceRegistrationPanel(supabase, String(activeSession.id));
+          const patched = await fetch("https://discord.com/api/v10/channels/" + channelId + "/messages/" + activeSession.message_id, {
+            method: "PATCH",
+            headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" },
+            body: JSON.stringify({ ...panel, allowed_mentions: { parse: [] } })
+          });
+          if (!patched.ok) throw new Error("Discord API " + patched.status + ": " + (await patched.text()).slice(0, 250));
+          panelUpdated = true;
+        } catch (error) {
+          console.error("[DUCK RACE] Manual close panel refresh failed:", error instanceof Error ? error.message : String(error));
+        }
+      }
+      return respond({ type: 4, data: { content: "🔒 ปิดรับลงชื่อ Duck Race เรียบร้อยแล้ว รายชื่อเดิมยังอยู่ครบ" + (panelUpdated ? " และอัปเดตประกาศในห้องนี้แล้ว" : " แต่ยังอัปเดตประกาศ Discord ไม่สำเร็จ กรุณาตรวจสอบข้อความประกาศ"), flags: 64 } });
+    }
+    return respond({ type: 4, data: { content: "กรุณาเลือก /duckrace open หรือ /duckrace close", flags: 64 } });
   }
 
   if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("duckrace_join:")) {
