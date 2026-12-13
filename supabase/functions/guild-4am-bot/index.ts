@@ -186,6 +186,7 @@ async function buildDuckRaceRegistrationPanel(admin: any, sessionId: string) {
   const { data: entries, error: entriesError } = await admin.from("duck_race_registration_entries").select("display_name,queue_number").eq("session_id", sessionId).eq("status", "joined").order("queue_number", { ascending: true });
   if (entriesError) throw new Error(entriesError.message);
   const rows = entries || [];
+  const duckRaceCoverUrl = "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/duck-race-cover.jpeg";
   const closed = session.status !== "open" || new Date(session.closes_at).getTime() <= Date.now();
   const deadline = new Date(session.closes_at).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
   const allLines = rows.map((entry: any) => String(entry.queue_number) + ". " + String(entry.display_name));
@@ -195,7 +196,7 @@ async function buildDuckRaceRegistrationPanel(admin: any, sessionId: string) {
     for (const line of allLines) { if ((visible ? visible.length + 1 : 0) + line.length > 3200) break; visible += (visible ? "\n" : "") + line; shown++; }
     list = visible + "\n… และอีก " + (allLines.length - shown) + " รายชื่อ (คัดลอกได้ทั้งหมดหลังปิดรับสมัคร)";
   }
-  return { embeds: [{ title: "🦆 4AM GUILD · DUCK RACE REGISTRATION", description: (closed ? "🔒 **ปิดรับสมัครแล้ว**" : "🟢 **กำลังเปิดรับสมัคร**") + "\nปิดรับสมัคร: **" + deadline + " น.**\nผู้ลงทะเบียน: **" + rows.length + " คน**\n\n**รายชื่อเรียงตามคิว**\n" + list, color: 0xD92D45, footer: { text: "4AM GUILD · Duck Race Registration" } }], components: closed ? [{ type: 1, components: [{ type: 2, style: 3, label: "คัดลอกรายชื่อทั้งหมด", custom_id: "duckrace_copy:" + sessionId }] }] : [{ type: 1, components: [{ type: 2, style: 3, label: "ลงทะเบียน", custom_id: "duckrace_join:" + sessionId }, { type: 2, style: 2, label: "ถอนชื่อ", custom_id: "duckrace_withdraw:" + sessionId }] }] };
+  return { embeds: [{ title: "🦆 4AM GUILD · DUCK RACE REGISTRATION", description: (closed ? "🔒 **ปิดรับสมัครแล้ว**" : "🟢 **กำลังเปิดรับสมัคร**") + "\nปิดรับสมัคร: **" + deadline + " น.**\nผู้ลงทะเบียน: **" + rows.length + " คน**\n\n**รายชื่อเรียงตามคิว**\n" + list, color: 0xD92D45, footer: { text: "4AM GUILD · Duck Race Registration" }, image: { url: duckRaceCoverUrl } }], components: closed ? [{ type: 1, components: [{ type: 2, style: 3, label: "คัดลอกรายชื่อทั้งหมด", custom_id: "duckrace_copy:" + sessionId }] }] : [{ type: 1, components: [{ type: 2, style: 3, label: "ลงทะเบียน", custom_id: "duckrace_join:" + sessionId }, { type: 2, style: 2, label: "ถอนชื่อ", custom_id: "duckrace_withdraw:" + sessionId }] }] };
 }
 function getOption(options: Array<Record<string, unknown>>, name: string): string {
   const option = options.find((item) => item.name === name);
@@ -942,7 +943,7 @@ Deno.serve(async (request: Request) => {
     const opts = Array.isArray(interaction.data.options) ? interaction.data.options : [];
     const openOption = opts.find((item: any) => item.name === "open");
     if (!openOption) return respond({ type: 4, data: { content: "กรุณาเลือก /duckrace open", flags: 64 } });
-    return respond({ type: 9, data: { custom_id: "duckrace_open_modal", title: "ตั้งเวลาปิดรับสมัคร Duck Race", components: [{ type: 1, components: [{ type: 4, custom_id: "duckrace_duration_minutes", label: "เปิดรับสมัครกี่นาที? (1–1440)", style: 1, min_length: 1, max_length: 4, required: true, placeholder: "ตัวอย่าง 10" }] }] } });
+    return respond({ type: 9, data: { custom_id: "duckrace_open_modal", title: "ตั้งเวลาปิดรับสมัคร Duck Race", components: [{ type: 1, components: [{ type: 4, custom_id: "duckrace_duration_minutes", label: "เปิดลงชื่อจับรางวัลกี่นาที ? (1-30)", style: 1, min_length: 1, max_length: 2, required: true, placeholder: "ตัวอย่าง 10" }] }] } });
   }
 
   if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("duckrace_join:")) {
@@ -960,7 +961,7 @@ Deno.serve(async (request: Request) => {
     const minutes = Number(minutesText);
     const channelId = String(interaction.channel_id || "");
     const guildId = String(interaction.guild_id || "");
-    if (!/^\d{1,4}$/.test(minutesText) || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return respond({ type: 4, data: { content: "กรุณากรอกเวลาเป็นจำนวนนาที ตั้งแต่ 1 ถึง 1440 นาที", flags: 64 } });
+    if (!/^\d{1,2}$/.test(minutesText) || !Number.isInteger(minutes) || minutes < 1 || minutes > 30) return respond({ type: 4, data: { content: "กรุณากรอกเวลาเป็นจำนวนนาที ตั้งแต่ 1 ถึง 30 นาที", flags: 64 } });
     if (!/^\d{17,20}$/.test(channelId)) return respond({ type: 4, data: { content: "ไม่พบห้อง Discord ที่ใช้เปิดรับสมัคร", flags: 64 } });
     const closesAt = new Date(Date.now() + minutes * 60000).toISOString();
     const created = await supabase.from("duck_race_registration_sessions").insert({ guild_id: guildId, channel_id: channelId, created_by_discord_user_id: discordUserId, duration_minutes: minutes, closes_at: closesAt }).select("id").single();
