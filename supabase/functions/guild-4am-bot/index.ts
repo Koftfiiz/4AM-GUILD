@@ -115,8 +115,7 @@ async function ensureWebsiteSlashCommandRegistered(): Promise<{ registered: bool
       description: "เปิดระบบลงทะเบียน Duck Race",
       type: 1,
       options: [{
-        type: 1, name: "open", description: "เปิดรับสมัคร Duck Race ตามเวลาที่กำหนด",
-        options: [{ type: 4, name: "minutes", description: "จำนวนนาทีที่เปิดรับสมัคร (1–1440)", required: true, min_value: 1, max_value: 1440 }]
+        type: 1, name: "open", description: "เปิดรับสมัคร Duck Race"
       }]
     }
   ];
@@ -942,11 +941,27 @@ Deno.serve(async (request: Request) => {
     if (!canManageDuckRace) return respond({ type: 4, data: { content: "คำสั่ง /duckrace สงวนสิทธิ์สำหรับ Developer, Leader และ Management เท่านั้น", flags: 64 } });
     const opts = Array.isArray(interaction.data.options) ? interaction.data.options : [];
     const openOption = opts.find((item: any) => item.name === "open");
-    const nested = Array.isArray(openOption?.options) ? openOption.options : [];
-    const minutes = Number(nested.find((item: any) => item.name === "minutes")?.value);
+    if (!openOption) return respond({ type: 4, data: { content: "กรุณาเลือก /duckrace open", flags: 64 } });
+    return respond({ type: 9, data: { custom_id: "duckrace_open_modal", title: "ตั้งเวลาปิดรับสมัคร Duck Race", components: [{ type: 1, components: [{ type: 4, custom_id: "duckrace_duration_minutes", label: "เปิดรับสมัครกี่นาที? (1–1440)", style: 1, min_length: 1, max_length: 4, required: true, placeholder: "ตัวอย่าง 10" }] }] } });
+  }
+
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("duckrace_join:")) {
+    const sessionId = String(interaction.data.custom_id).slice("duckrace_join:".length);
+    if (!/^[0-9a-f-]{36}$/i.test(sessionId)) return respond({ type: 4, data: { content: "รอบลงทะเบียนไม่ถูกต้อง", flags: 64 } });
+    const { data: session } = await supabase.from("duck_race_registration_sessions").select("status,closes_at").eq("id", sessionId).maybeSingle();
+    if (!session || session.status !== "open" || new Date(session.closes_at).getTime() <= Date.now()) return respond({ type: 4, data: { content: "รอบนี้ปิดรับสมัครแล้ว", flags: 64 } });
+    return respond({ type: 9, data: { custom_id: "duckrace_name_submit:" + sessionId, title: "ลงทะเบียน Duck Race", components: [{ type: 1, components: [{ type: 4, custom_id: "duckrace_display_name", label: "ชื่อที่ต้องการใช้ใน Duck Race", style: 1, min_length: 1, max_length: 32, required: true, placeholder: "พิมพ์ชื่อของคุณในเกม Duck Race" }] }] } });
+  }
+
+  if (interaction.type === 5 && String(interaction.data?.custom_id || "") === "duckrace_open_modal") {
+    if (!canManageDuckRace) return respond({ type: 4, data: { content: "การเปิดรอบ Duck Race สงวนสิทธิ์สำหรับ Developer, Leader และ Management เท่านั้น", flags: 64 } });
+    const components = Array.isArray(interaction.data?.components) ? interaction.data.components : [];
+    const minutesText = String(components[0]?.components?.[0]?.value || "").trim();
+    const minutes = Number(minutesText);
     const channelId = String(interaction.channel_id || "");
     const guildId = String(interaction.guild_id || "");
-    if (!openOption || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440 || !/^\d{17,20}$/.test(channelId)) return respond({ type: 4, data: { content: "ใช้คำสั่ง /duckrace open minutes:<1–1440>", flags: 64 } });
+    if (!/^\d{1,4}$/.test(minutesText) || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) return respond({ type: 4, data: { content: "กรุณากรอกเวลาเป็นจำนวนนาที ตั้งแต่ 1 ถึง 1440 นาที", flags: 64 } });
+    if (!/^\d{17,20}$/.test(channelId)) return respond({ type: 4, data: { content: "ไม่พบห้อง Discord ที่ใช้เปิดรับสมัคร", flags: 64 } });
     const closesAt = new Date(Date.now() + minutes * 60000).toISOString();
     const created = await supabase.from("duck_race_registration_sessions").insert({ guild_id: guildId, channel_id: channelId, created_by_discord_user_id: discordUserId, duration_minutes: minutes, closes_at: closesAt }).select("id").single();
     if (created.error || !created.data?.id) return respond({ type: 4, data: { content: "เปิดรอบลงทะเบียนไม่สำเร็จ: " + (created.error?.message || "ไม่สามารถสร้างรอบได้"), flags: 64 } });
@@ -959,15 +974,6 @@ Deno.serve(async (request: Request) => {
     if (saved.error) console.error("[DUCK RACE] Could not save panel message ID:", saved.error.message);
     return respond({ type: 4, data: { content: "เปิดรับสมัคร Duck Race แล้วในห้อง <#" + channelId + "> เป็นเวลา **" + minutes + " นาที**", flags: 64 } });
   }
-
-  if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("duckrace_join:")) {
-    const sessionId = String(interaction.data.custom_id).slice("duckrace_join:".length);
-    if (!/^[0-9a-f-]{36}$/i.test(sessionId)) return respond({ type: 4, data: { content: "รอบลงทะเบียนไม่ถูกต้อง", flags: 64 } });
-    const { data: session } = await supabase.from("duck_race_registration_sessions").select("status,closes_at").eq("id", sessionId).maybeSingle();
-    if (!session || session.status !== "open" || new Date(session.closes_at).getTime() <= Date.now()) return respond({ type: 4, data: { content: "รอบนี้ปิดรับสมัครแล้ว", flags: 64 } });
-    return respond({ type: 9, data: { custom_id: "duckrace_name_submit:" + sessionId, title: "ลงทะเบียน Duck Race", components: [{ type: 1, components: [{ type: 4, custom_id: "duckrace_display_name", label: "ชื่อที่ต้องการใช้ใน Duck Race", style: 1, min_length: 1, max_length: 32, required: true, placeholder: "พิมพ์ชื่อของคุณในเกม Duck Race" }] }] } });
-  }
-
   if (interaction.type === 5 && String(interaction.data?.custom_id || "").startsWith("duckrace_name_submit:")) {
     const sessionId = String(interaction.data.custom_id).slice("duckrace_name_submit:".length);
     if (!/^[0-9a-f-]{36}$/i.test(sessionId)) return respond({ type: 4, data: { content: "รอบลงทะเบียนไม่ถูกต้อง", flags: 64 } });
