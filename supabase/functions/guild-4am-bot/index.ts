@@ -581,6 +581,36 @@ Deno.serve(async (request: Request) => {
       return jsonResponse({ success: failures.length === 0, checked: dueDuckRace.data?.length || 0, closed: closedCount, embeds_updated: updatedCount, retries_pending: retryCount, failures });
     }
 
+    if (String(cronBody.kind || "") === "duckrace_refresh_panel") {
+      const active = await admin.from("duck_race_registration_sessions")
+        .select("id,channel_id,message_id,panel_update_attempts")
+        .eq("status", "open")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      if (active.error) return jsonResponse({ success: false, error: active.error.message }, 500);
+      let updated = 0;
+      const failures: string[] = [];
+      for (const session of active.data || []) {
+        if (!session.channel_id || !session.message_id) {
+          failures.push(String(session.id) + ": missing channel/message ID");
+          continue;
+        }
+        try {
+          const panel = await buildDuckRaceRegistrationPanel(admin, String(session.id));
+          const response = await fetch("https://discord.com/api/v10/channels/" + session.channel_id + "/messages/" + session.message_id, {
+            method: "PATCH",
+            headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" },
+            body: JSON.stringify({ ...panel, allowed_mentions: { parse: [] } })
+          });
+          if (!response.ok) throw new Error("Discord API " + response.status + ": " + (await response.text()).slice(0, 300));
+          updated++;
+        } catch (error) {
+          failures.push(String(session.id) + ": " + (error instanceof Error ? error.message : String(error)));
+        }
+      }
+      return jsonResponse({ success: failures.length === 0, checked: active.data?.length || 0, embeds_updated: updated, failures });
+    }
+
     if (String(cronBody.kind || "") === "member_profile_sticky_sync") {
       const guildId = Deno.env.get("DISCORD_GUILD_ID") || "";
       if (!guildId) return jsonResponse({ success:false, error:"DISCORD_GUILD_ID is missing" },500);
