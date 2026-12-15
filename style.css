@@ -10363,3 +10363,11 @@ body.activity-lightbox-open{overflow:hidden}
   .portfolio-own-bond-profile{align-items:stretch;flex-direction:column;padding:17px}
   .portfolio-own-bond-manage{width:100%}
 }
+
+/* Personal announcement: Discord channel mention insertion and preview. */
+.personal-announcement-channel-mention-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px;margin-top:-4px;margin-bottom:16px}
+.personal-announcement-channel-mention-tools .personal-announcement-field{margin:0}
+.personal-announcement-channel-mention-tools>small{grid-column:1/-1;color:var(--text-muted,#a9a3a5);font-size:13px}
+.personal-announcement-channel-mention-tools .btn{min-height:42px;white-space:nowrap}
+.personal-announcement-channel-mention{display:inline-block;padding:0 5px;border-radius:4px;background:rgba(88,101,242,.2);color:#8ea1ff;font-weight:700}
+@media(max-width:650px){.personal-announcement-channel-mention-tools{grid-template-columns:1fr}.personal-announcement-channel-mention-tools .btn{width:100%}}
