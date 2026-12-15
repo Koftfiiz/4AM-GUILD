@@ -11316,7 +11316,18 @@ function updatePersonalAnnouncementPreview() {
   const preview = $("personal-announcement-live-preview");
   if (preview) {
     const heading = document.createElement("strong"); heading.textContent = "📢 " + (title || "หัวข้อประกาศ");
-    const paragraph = document.createElement("p"); paragraph.textContent = message || "รายละเอียดประกาศจะแสดงตรงนี้";
+    const paragraph = document.createElement("p");
+    if (!message) paragraph.textContent = "รายละเอียดประกาศจะแสดงตรงนี้";
+    else {
+      const mentionPattern = /<#(\d{17,20})>/g; let lastIndex = 0, match;
+      while ((match = mentionPattern.exec(message))) {
+        paragraph.append(document.createTextNode(message.slice(lastIndex, match.index)));
+        const channel = personalAnnouncementChannels.find(item => item.id === match[1]);
+        const mention = document.createElement("span"); mention.className = "personal-announcement-channel-mention"; mention.textContent = "#" + (channel?.name || "unknown-channel");
+        paragraph.append(mention); lastIndex = mentionPattern.lastIndex;
+      }
+      paragraph.append(document.createTextNode(message.slice(lastIndex)));
+    }
     const footer = document.createElement("small"); footer.textContent = "4AM GUILD · Personal Announcement";
     const images = document.createElement("div"); images.className = "personal-announcement-preview-images";
     const thumbnailUrl = String($("personal-announcement-thumbnail")?.value || "").trim();
@@ -11339,10 +11350,36 @@ function renderPersonalAnnouncementRoles() {
   }).join("");
 }
 function renderPersonalAnnouncementChannels() {
-  const select = $("personal-announcement-channel"); if (!select) return;
-  select.innerHTML = '<option value="">เลือกห้อง Discord...</option>' + personalAnnouncementChannels.map(channel =>
+  const select = $("personal-announcement-channel");
+  if (select) select.innerHTML = '<option value="">เลือกห้อง Discord...</option>' + personalAnnouncementChannels.map(channel =>
     '<option value="' + escapeHTML(channel.id) + '">' + (Number(channel.type) === 5 ? "📣 #" : "#") + escapeHTML(channel.name) + '</option>'
   ).join("");
+  const mentionSelect = $("personal-announcement-mention-channel");
+  if (mentionSelect) mentionSelect.innerHTML = '<option value="">เลือกห้องที่ต้องการแท็ก...</option>' + personalAnnouncementChannels.map(channel =>
+    '<option value="' + escapeHTML(channel.id) + '">' + (Number(channel.type) === 5 ? "📣 #" : "#") + escapeHTML(channel.name) + '</option>'
+  ).join("");
+  updatePersonalAnnouncementMentionButton();
+}
+function updatePersonalAnnouncementMentionButton() {
+  const select = $("personal-announcement-mention-channel"), button = $("personal-announcement-insert-channel-mention");
+  if (button) button.disabled = !select?.value;
+}
+function insertPersonalAnnouncementChannelMention() {
+  const select = $("personal-announcement-mention-channel"), textarea = $("personal-announcement-message");
+  const channel = personalAnnouncementChannels.find(item => item.id === select?.value);
+  if (!channel || !textarea) return;
+  const tag = "<#" + channel.id + ">";
+  const start = Number.isInteger(textarea.selectionStart) ? textarea.selectionStart : textarea.value.length;
+  const end = Number.isInteger(textarea.selectionEnd) ? textarea.selectionEnd : start;
+  const before = textarea.value.slice(0, start), after = textarea.value.slice(end);
+  const needsSpaceBefore = before.length > 0 && !/\\s$/.test(before);
+  const needsSpaceAfter = after.length > 0 && !/^\\s/.test(after);
+  const insertion = (needsSpaceBefore ? " " : "") + tag + (needsSpaceAfter ? " " : "");
+  textarea.value = before + insertion + after;
+  const cursor = before.length + insertion.length;
+  textarea.focus(); textarea.setSelectionRange(cursor, cursor);
+  select.value = "";
+  updatePersonalAnnouncementMentionButton(); updatePersonalAnnouncementPreview();
 }
 async function watchPersonalAnnouncementQueue(announcementId) {
   for (let attempt = 0; attempt < 24; attempt++) {
@@ -11510,6 +11547,8 @@ function registerPersonalAnnouncementEvents() {
   });
   $("personal-announcement-title")?.addEventListener("input", updatePersonalAnnouncementPreview);
   $("personal-announcement-message")?.addEventListener("input", updatePersonalAnnouncementPreview);
+  $("personal-announcement-mention-channel")?.addEventListener("change", updatePersonalAnnouncementMentionButton);
+  $("personal-announcement-insert-channel-mention")?.addEventListener("click", insertPersonalAnnouncementChannelMention);
   ["thumbnail", "image"].forEach(target => {
     document.querySelector('[data-personal-announcement-image-upload="' + target + '"]')?.addEventListener("click", () => $("personal-announcement-" + target + "-file")?.click());
     $("personal-announcement-" + target + "-file")?.addEventListener("change", event => {
