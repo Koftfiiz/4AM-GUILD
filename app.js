@@ -1891,6 +1891,16 @@ function getMemberSelectedBondIds(memberId) {
 function getMemberSelectedBondNames(memberId) {
   return getMemberSelectedBondIds(memberId).map(id => allMembers.find(member => member.user_id === id && member.active !== false)).filter(Boolean).map(getMemberName);
 }
+function getMemberBondConnectionNames(memberId) {
+  const partnerIds = [...new Set(guildMemberBonds
+    .filter(row => row.member_id === memberId || row.partner_member_id === memberId)
+    .map(row => row.member_id === memberId ? row.partner_member_id : row.member_id))];
+  return partnerIds
+    .map(id => allMembers.find(member => member.user_id === id && member.active !== false))
+    .filter(Boolean)
+    .map(getMemberName)
+    .sort((a,b) => a.localeCompare(b, "th"));
+}
 function getWarBondMarkup(memberId, partyMemberIds = []) {
   const partnerIds = [...new Set(guildMemberBonds.filter(row => row.member_id === memberId || row.partner_member_id === memberId).map(row => row.member_id === memberId ? row.partner_member_id : row.member_id))];
   const partners = partnerIds.map(id => ({ id, member: allMembers.find(member => member.user_id === id) })).filter(item => item.member && (item.member.active !== false || partyMemberIds.includes(item.id)));
@@ -1909,7 +1919,7 @@ function renderOwnBondProfileSection() {
   if (!member) { root.classList.add("hidden"); return; }
   root.classList.remove("hidden");
   const names = getMemberSelectedBondNames(member.user_id);
-  root.innerHTML = `<div class="portfolio-own-bond-copy"><span class="panel-kicker">YOUR CHARACTER CONNECTIONS</span><div class="portfolio-own-bond-title-row"><h3>สายใยผูกพันของคุณ</h3><span class="portfolio-own-bond-count">${names.length} คน</span></div><p>เลือกสมาชิกที่คุณมีสายใยผูกพันด้วย ระบบจะแสดงข้อมูลให้โดยอัตโนมัติในหน้าจัดตี้วอร์</p><div class="portfolio-own-bond-selected">${names.length ? names.map(name => `<span class="portfolio-own-bond-chip"><i></i>${escapeHTML(name)}</span>`).join("") : '<span class="portfolio-own-bond-empty">ยังไม่ได้เลือกสมาชิกสายใย</span>'}</div></div><button type="button" class="btn btn-outline portfolio-own-bond-manage" data-open-bond-profile>✦ จัดการสายใย</button>`;
+  root.innerHTML = `<div class="portfolio-own-bond-copy"><span class="panel-kicker">YOUR CHARACTER CONNECTIONS</span><div class="portfolio-own-bond-title-row"><h3>สายใยตัวละครของคุณ</h3><span class="portfolio-own-bond-count">${names.length} คน</span></div><p>รายชื่อสมาชิกที่คุณเชื่อมสายใยไว้ จะแสดงบนการ์ดสมาชิกและค้นหาได้จากชื่อสายใย</p><div class="portfolio-own-bond-selected">${names.length ? names.map(name => `<span class="portfolio-own-bond-chip"><i></i>${escapeHTML(name)}</span>`).join("") : '<span class="portfolio-own-bond-empty">ยังไม่ได้เลือกสมาชิกสายใย</span>'}</div></div><button type="button" class="btn btn-outline portfolio-own-bond-manage" data-open-bond-profile>✦ แก้ไขสายใยตัวละคร</button>`;
   root.querySelector("[data-open-bond-profile]")?.addEventListener("click", () => void openBondProfileEditor());
 }
 function renderBondMemberPicker() {
@@ -4002,7 +4012,7 @@ async function renderPortfolioMemberDirectory() {
   // Historical portfolios remain stored and visible in the management review center.
   const members=(allMembers||[]).filter(isCurrentGuildMemberRecord)
     .filter(m=>portfolioClassFilter==="all"||getMemberClass(m).toLowerCase()===portfolioClassFilter.toLowerCase())
-    .filter(m=>!search||[getMemberName(m),m.nickname,m.discord_name,getMemberClass(m)].filter(Boolean).join(" ").toLowerCase().includes(search))
+    .filter(m=>!search||[getMemberName(m),m.nickname,m.discord_name,getMemberClass(m),getMemberBondConnectionNames(m.user_id).join(" ")].filter(Boolean).join(" ").toLowerCase().includes(search))
     .sort((a,b)=>getMemberName(a).localeCompare(getMemberName(b),"th"));
   renderOwnBondProfileSection();
   if(!members.length){showEmpty(container,"ไม่พบสมาชิก","ลองค้นหาด้วยชื่อตัวละคร ชื่อเล่น หรือคลาสอาชีพ");return;}
@@ -4013,13 +4023,13 @@ async function renderPortfolioMemberDirectory() {
     // Fall back to the guild logo only when the member has no usable avatar.
     let src=m.member_cover_url?await resolveAvatarUrl({...m,avatar_url:m.member_cover_url}):await resolveAvatarUrl(m);
     if(!src||src===DEFAULT_AVATAR)src="/assets/4am-guild-logo.png?v=20261111b";
-    const bondNames = getMemberSelectedBondNames(m.user_id);
+    const bondNames = getMemberBondConnectionNames(m.user_id);
     return `<article class="portfolio-member-card" style="--class-color:${color}">
       <button type="button" class="portfolio-member-open" data-portfolio-member-id="${escapeHTML(m.user_id)}">
         <div class="portfolio-member-cover ${m.member_cover_url?"has-custom-cover":""} ${m.member_cover_crop_settings?.mode==="fit"?"has-fixed-cover-crop":""}"><img src="${escapeHTML(src)}" alt="รูปหน้าปก ${escapeHTML(getMemberName(m))}" loading="lazy"><span class="portfolio-member-count">${ps.length} แฟ้ม</span></div>
         <div class="portfolio-member-card-content"><div class="portfolio-member-class">${ci?.iconPath?`<img src="${escapeHTML(ci.iconPath)}" alt="">`:""}<span>${escapeHTML(cn||"ยังไม่ระบุคลาส")}</span></div>
         <h3>${escapeHTML(getMemberName(m))}</h3>
-        <div class="portfolio-member-bonds"><strong>สายใยผูกพันธ์</strong><span>${bondNames.length ? escapeHTML(bondNames.join(" · ")) : "ยังไม่ได้ระบุรายชื่อ"}</span></div>
+        <div class="portfolio-member-bonds"><strong>สายใยตัวละคร</strong><span>${bondNames.length ? escapeHTML(bondNames.join(" · ")) : "ยังไม่ได้ระบุสายใย"}</span></div>
         <span class="portfolio-member-open-label">${m.user_id===currentUser?.id?"แฟ้มผลงานของคุณ":"ดูแฟ้มผลงาน"} <span>↗</span></span></div>
       </button>
       ${m.user_id===currentUser?.id?'<button type="button" class="portfolio-member-cover-edit" data-bond-profile-edit="true" aria-label="แก้ไข Bond Profile" title="แก้ไข Bond Profile">✎</button>':""}
@@ -4178,8 +4188,8 @@ async function openPortfolioDetail(portfolioId, selectedVersionId = null) {
         historyToggle.setAttribute("aria-expanded", String(!expanded));
         if (list) list.classList.toggle("hidden", expanded);
         historyToggle.textContent = expanded
-          ? "ดูประวัติเวอร์ชั่นทั้งหมด (" + (historyToggle.dataset.count || "0") + ")"
-          : "ซ่อนประวัติเวอร์ชั่น";
+          ? "ดูประวัติแฟ้มทั้งหมด (" + (historyToggle.dataset.count || "0") + ")"
+          : "ซ่อนประวัติแฟ้ม";
         return;
       }
       const versionButton = event.target.closest("[data-portfolio-version-select]");
@@ -4225,14 +4235,14 @@ async function openPortfolioDetail(portfolioId, selectedVersionId = null) {
   window.portfolioLightboxIndex = 0;
 
   const classes = getPortfolioClasses(snapshot.game_class || portfolio.game_class);
-  const history = versions.length ? '<section class="portfolio-version-history"><div class="portfolio-version-history-heading"><h3>ประวัติเวอร์ชั่น</h3><button type="button" class="btn btn-outline portfolio-history-toggle" data-portfolio-history-toggle data-count="' + versions.length + '" aria-expanded="false">ดูประวัติเวอร์ชั่นทั้งหมด (' + versions.length + ')</button></div><div class="portfolio-version-list hidden" data-portfolio-history-list>' +
+  const history = versions.length ? '<section class="portfolio-version-history"><div class="portfolio-version-history-heading"><h3>ประวัติแฟ้ม</h3><button type="button" class="btn btn-outline portfolio-history-toggle" data-portfolio-history-toggle data-count="' + versions.length + '" aria-expanded="false">ดูประวัติแฟ้มทั้งหมด (' + versions.length + ')</button></div><div class="portfolio-version-list hidden" data-portfolio-history-list>' +
     versions.map(version => {
       const selected = version.id === activeVersion?.id;
       const patchLabel = getPortfolioSnapshotLabel(version);
       return '<div class="portfolio-version-row"><button type="button" class="portfolio-version-item ' + (selected ? 'is-active' : '') +
         '" data-portfolio-version-select="' + escapeHTML(version.id) + '" aria-pressed="' + selected + '">' +
         '<strong>' + escapeHTML(patchLabel) + '</strong><small>' + escapeHTML(formatDate(version.created_at)) + '</small></button>' +
-        (portfolio.member_id === currentUser?.id ? '<button type="button" class="portfolio-version-edit" data-portfolio-version-edit="' + escapeHTML(version.id) + '">แก้ไข Snapshot</button><button type="button" class="portfolio-version-rename" data-portfolio-version-rename="' + escapeHTML(version.id) + '" aria-label="เปลี่ยนเวอร์ชั่นแพทช์ ' + escapeHTML(patchLabel) + '">เปลี่ยน Patch</button><button type="button" class="portfolio-version-delete" data-portfolio-version-delete="' + escapeHTML(version.id) + '" aria-label="ลบ ' + escapeHTML(patchLabel) + '" title="ลบเฉพาะ Snapshot นี้">−</button>' : '') +
+        (portfolio.member_id === currentUser?.id ? '<button type="button" class="portfolio-version-edit" data-portfolio-version-edit="' + escapeHTML(version.id) + '">แก้ไขแฟ้ม Build นี้</button><button type="button" class="portfolio-version-rename" data-portfolio-version-rename="' + escapeHTML(version.id) + '" aria-label="เปลี่ยนเวอร์ชั่นแพทช์ ' + escapeHTML(patchLabel) + '">เปลี่ยน Patch</button><button type="button" class="portfolio-version-delete" data-portfolio-version-delete="' + escapeHTML(version.id) + '" aria-label="ลบ ' + escapeHTML(patchLabel) + '" title="ลบเฉพาะ Snapshot นี้">−</button>' : '') +
         '</div>';
     }).join("") + '</div></section>' : "";
 
@@ -4243,7 +4253,7 @@ async function openPortfolioDetail(portfolioId, selectedVersionId = null) {
     '<p class="portfolio-detail-owner">' + escapeHTML(owner ? getMemberName(owner) : "Guild Member") + '</p>' +
     '<div class="portfolio-card-tags">' + classes.map(name => '<span class="portfolio-card-tag">' + escapeHTML(name) + '</span>').join("") + '</div>' +
     '<p class="portfolio-version-current-label">กำลังดู ' + escapeHTML(getPortfolioSnapshotLabel(activeVersion || {})) + '</p>' +
-    (portfolio.member_id === currentUser?.id ? '<button type="button" class="btn btn-primary" data-portfolio-add-version="' + escapeHTML(portfolio.id) + '">＋ เพิ่มเวอร์ชันใหม่</button>' : '') +
+    (portfolio.member_id === currentUser?.id && activeVersion ? '<div class="portfolio-detail-owner-actions"><button type="button" class="btn btn-primary" data-portfolio-version-edit="' + escapeHTML(activeVersion.id) + '">' + (portfolioType === "cultivation_skills" ? 'แก้ไขแฟ้มเวอร์ชันนี้' : 'แก้ไขแฟ้ม Build นี้') + '</button><button type="button" class="btn btn-outline" data-portfolio-add-version="' + escapeHTML(portfolio.id) + '">＋ ส่งแฟ้มแพทช์ใหม่</button></div>' : '') +
     '</div>' +
     (snapshot.description ? '<div class="portfolio-detail-description"><h3>Description</h3><p>' + escapeHTML(snapshot.description) + '</p></div>' : '') +
     history +
@@ -4373,11 +4383,11 @@ async function renderPortfolios() {
             ${isOwner ? `
               <button type="button" class="portfolio-edit-button" data-portfolio-action="edit-folder" data-portfolio-id="${escapeHTML(portfolio.id)}" aria-label="แก้ไขข้อมูลแฟ้มผลงาน" title="แก้ไขข้อมูลแฟ้มผลงาน">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>
-                <span>แก้ไขแฟ้ม</span>
+                <span>แก้ไขแฟ้มภายในแพทช์</span>
               </button>
-              <button type="button" class="portfolio-add-version-button" data-portfolio-action="add-version" data-portfolio-id="${escapeHTML(portfolio.id)}" aria-label="เพิ่ม Version ใหม่" title="เพิ่ม Version ใหม่">
+              <button type="button" class="portfolio-add-version-button" data-portfolio-action="add-version" data-portfolio-id="${escapeHTML(portfolio.id)}" aria-label="ส่งแฟ้มแพทช์ใหม่" title="ส่งแฟ้มแพทช์ใหม่">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                <span>อัปเดตแฟ้ม</span>
+                <span>ส่งแฟ้มแพทช์ใหม่</span>
               </button>
               <button type="button" class="portfolio-delete-button" data-portfolio-action="delete" data-portfolio-id="${escapeHTML(portfolio.id)}" aria-label="ลบแฟ้มผลงาน" title="ลบแฟ้มผลงาน">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
@@ -4814,7 +4824,7 @@ async function startPortfolioVersionEdit(portfolioId, versionId) {
     renderPortfolioSelectedFiles();
     const heading = $("portfolio-form-heading");
     if (heading) {
-      heading.querySelector("h3").textContent = "แก้ไข Snapshot · " + getPortfolioSnapshotLabel(version);
+      heading.querySelector("h3").textContent = "แก้ไขแฟ้ม Build นี้ · " + getPortfolioSnapshotLabel(version);
       heading.querySelector("p").textContent = "แก้ไขเวอร์ชั่นแพทช์ รายละเอียด Class Tags และรูปภาพของ Snapshot นี้ โดยไม่กระทบประวัติ Snapshot อื่น";
     }
     const submit = $("portfolio-create-submit");
