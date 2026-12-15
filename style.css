@@ -10333,30 +10333,30 @@ body.activity-lightbox-open{overflow:hidden}
 .portfolio-detail-owner-actions .btn{min-height:42px}
 .portfolio-own-bond-profile{
   position:relative;isolation:isolate;overflow:hidden;
-  border:1px solid rgba(255,75,94,.72)!important;
-  border-left:5px solid #ff465d!important;
+  border:1px solid rgba(76,153,255,.78)!important;
+  border-left:5px solid #287bff!important;
   background:
-    radial-gradient(ellipse at 0% 50%,rgba(229,35,62,.34),transparent 58%),
-    linear-gradient(112deg,rgba(100,12,29,.96),rgba(39,10,19,.98) 55%,rgba(17,12,16,.99))!important;
-  box-shadow:0 0 0 1px rgba(255,61,83,.12),0 12px 34px rgba(0,0,0,.34),0 0 26px rgba(229,35,62,.12)!important;
+    radial-gradient(ellipse at 0% 50%,rgba(40,123,255,.34),transparent 58%),
+    linear-gradient(112deg,rgba(16,43,85,.98),rgba(15,27,49,.98) 55%,rgba(17,12,16,.99))!important;
+  box-shadow:0 0 0 1px rgba(40,123,255,.15),0 12px 34px rgba(0,0,0,.34),0 0 26px rgba(40,123,255,.16)!important;
 }
 .portfolio-own-bond-profile:before{
   content:"";position:absolute;inset:0 auto 0 0;width:0;pointer-events:none;
 }
 .portfolio-own-bond-profile:after{
   content:"";position:absolute;z-index:-1;right:-34px;top:-72px;width:190px;height:190px;
-  border:1px solid rgba(255,91,111,.17);border-radius:50%;
-  box-shadow:0 0 0 22px rgba(255,70,93,.035),0 0 0 48px rgba(255,70,93,.025);
+  border:1px solid rgba(143,197,255,.2);border-radius:50%;
+  box-shadow:0 0 0 22px rgba(40,123,255,.045),0 0 0 48px rgba(40,123,255,.03);
   pointer-events:none;
 }
-.portfolio-own-bond-title-row h3{color:#fff!important;text-shadow:0 1px 12px rgba(255,74,96,.22)}
-.portfolio-own-bond-count{background:rgba(255,62,86,.24)!important;border:1px solid rgba(255,112,129,.4);color:#fff!important;font-weight:900!important}
-.portfolio-own-bond-copy>p{color:#e0c4c9!important}
-.portfolio-own-bond-chip{border-color:rgba(255,105,124,.46)!important;background:rgba(206,37,62,.22)!important;color:#fff0f2!important}
-.portfolio-own-bond-chip i{background:#ff6479!important;box-shadow:0 0 11px rgba(255,73,99,.9)!important}
-.portfolio-own-bond-empty{color:#f0b7c0!important}
-.portfolio-own-bond-manage{min-height:42px;border-color:rgba(255,126,143,.65)!important;background:rgba(211,42,67,.2)!important;color:#fff!important}
-.portfolio-own-bond-manage:hover{background:rgba(229,48,76,.36)!important;border-color:#ff7185!important}
+.portfolio-own-bond-title-row h3{color:#fff!important;text-shadow:0 1px 12px rgba(72,151,255,.25)}
+.portfolio-own-bond-count{background:rgba(40,123,255,.25)!important;border:1px solid rgba(143,197,255,.48);color:#fff!important;font-weight:900!important}
+.portfolio-own-bond-copy>p{color:#d4e5fb!important}
+.portfolio-own-bond-chip{border-color:rgba(104,169,255,.52)!important;background:rgba(40,123,255,.23)!important;color:#fff!important}
+.portfolio-own-bond-chip i{background:#8fc5ff!important;box-shadow:0 0 11px rgba(72,151,255,.9)!important}
+.portfolio-own-bond-empty{color:#b9d7ff!important}
+.portfolio-own-bond-manage{min-height:42px;border-color:rgba(143,197,255,.7)!important;background:rgba(40,123,255,.24)!important;color:#fff!important}
+.portfolio-own-bond-manage:hover{background:rgba(40,123,255,.4)!important;border-color:#a9d2ff!important}
 @media(max-width:650px){
   .portfolio-detail-owner-actions{display:grid;grid-template-columns:1fr}
   .portfolio-detail-owner-actions .btn{width:100%}
