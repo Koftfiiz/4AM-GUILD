@@ -978,10 +978,10 @@ function showRegistrationScreen(errorMessage = "") {
           name="game_uid"
           type="text"
           inputmode="numeric"
-          pattern="[0-9]{5,12}"
+          pattern="[0-9]{5,15}"
           minlength="5"
-          maxlength="12"
-          placeholder="Enter UID (5–12 digits)"
+          maxlength="15"
+          placeholder="Enter UID"
           autocomplete="off"
           required
         >
@@ -1125,10 +1125,10 @@ async function registerGuildMember(event) {
     return;
   }
 
-  if (!/^[0-9]{5,12}$/.test(gameUID)) {
+  if (!/^[0-9]{5,15}$/.test(gameUID)) {
     showMessage(
       "registration-message",
-      "UID ตัวละครต้องเป็นตัวเลข 5–12 หลัก"
+      "กรุณาตรวจสอบ UID ตัวละคร"
     );
     return;
   }
@@ -2156,7 +2156,7 @@ async function saveMemberCardEditor(form) {
   if (!nickname || nickname.length > 40) { status.textContent = "กรุณากรอกชื่อเล่นไม่เกิน 40 ตัวอักษร"; return; }
   if (ageRaw && (!Number.isInteger(age) || age < 1 || age > 120)) { status.textContent = "อายุต้องเป็นตัวเลข 1–120 ปี"; return; }
   if (!CLASS_DATA.some(item => item.name === gameClass)) { status.textContent = "กรุณาเลือกอาชีพจากรายการ"; return; }
-  if (gameUID !== String(target.game_uid || "") && !/^[0-9]{5,12}$/.test(gameUID)) { status.textContent = "UID ตัวละครใหม่ต้องเป็นตัวเลข 5–12 หลัก"; return; }
+  if (gameUID !== String(target.game_uid || "") && !/^[0-9]{5,15}$/.test(gameUID)) { status.textContent = "กรุณาตรวจสอบ UID ตัวละครใหม่"; return; }
   const button = form.querySelector('button[type="submit"]');
   if (button) { button.disabled = true; button.textContent = "กำลังบันทึก..."; }
   status.textContent = "กำลังบันทึกข้อมูล...";
@@ -10547,8 +10547,8 @@ async function saveOwnGameUID(form) {
   const button = form.querySelector("button[type='submit']");
   const uid = String(input?.value || "").trim();
 
-  if (!/^[0-9]{5,12}$/.test(uid)) {
-    showMessage("game-uid-message", "UID ตัวละครต้องเป็นตัวเลข 5–12 หลัก");
+  if (!/^[0-9]{5,15}$/.test(uid)) {
+    showMessage("game-uid-message", "กรุณาตรวจสอบ UID ตัวละคร");
     return;
   }
 
@@ -10606,7 +10606,7 @@ async function saveOwnCharacterProfile(form) {
   if (nickname.length > 40) { showMessage("account-profile-status", "ชื่อเล่นต้องไม่เกิน 40 ตัวอักษร"); return; }
   if (ageRaw && (!Number.isInteger(age) || age < 1 || age > 120)) { showMessage("account-profile-status", "กรุณากรอกอายุเป็นตัวเลข 1–120 ปี"); return; }
   if (!CLASS_DATA.some(item => item.name === gameClass)) { showMessage("account-profile-status", "กรุณาเลือกอาชีพจากรายการ"); return; }
-  if (gameUID !== String(currentMember.game_uid || "") && !/^[0-9]{5,12}$/.test(gameUID)) { showMessage("account-profile-status", "UID ตัวละครใหม่ต้องเป็นตัวเลข 5–12 หลัก"); return; }
+  if (gameUID !== String(currentMember.game_uid || "") && !/^[0-9]{5,15}$/.test(gameUID)) { showMessage("account-profile-status", "กรุณาตรวจสอบ UID ตัวละครใหม่"); return; }
   if (button) { button.disabled = true; button.textContent = "กำลังบันทึก..."; }
   showMessage("account-profile-status", "กำลังบันทึกข้อมูลบัญชี...", "info");
   try {
@@ -10678,8 +10678,8 @@ function renderAccountDetails() {
           ${CLASS_DATA.map(item => '<option value="' + escapeHTML(item.name) + '" ' + (item.name === currentMember?.game_class ? 'selected' : '') + '>' + escapeHTML(item.name) + '</option>').join("")}
         </select>
       </div>
-      <label for="account-game-uid">UID ตัวละคร (5–12 หลัก)</label>
-      <input id="account-game-uid" name="game_uid" type="text" inputmode="numeric" pattern="[0-9]{5,12}" minlength="5" maxlength="12" placeholder="กรอก UID ใหม่ 5–12 หลัก" value="${escapeHTML(currentMember?.game_uid || "")}" autocomplete="off" required>
+      <label for="account-game-uid">UID ตัวละคร</label>
+      <input id="account-game-uid" name="game_uid" type="text" inputmode="numeric" pattern="[0-9]{5,15}" minlength="5" maxlength="15" placeholder="กรอก UID ใหม่ รูปแบบไม่ถูกต้อง" value="${escapeHTML(currentMember?.game_uid || "")}" autocomplete="off" required>
       <div class="account-profile-actions">
         <button type="button" class="btn btn-outline" id="account-edit-cancel">ยกเลิก</button>
         <button type="submit" class="btn btn-primary">ยืนยันข้อมูล</button>
@@ -12626,7 +12626,7 @@ function registerAppEventListeners() {
   $("account-details")?.addEventListener("input", (event) => {
     if (event.target.id !== "account-game-uid") return;
     const input = event.target;
-    const cleaned = String(input.value || "").replace(/[^0-9]/g, "").slice(0, 12);
+    const cleaned = String(input.value || "").replace(/[^0-9]/g, "").slice(0, 15);
     if (input.value !== cleaned) input.value = cleaned;
   });
 
