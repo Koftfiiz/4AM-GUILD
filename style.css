@@ -10350,7 +10350,7 @@ body.activity-lightbox-open{overflow:hidden}
   pointer-events:none;
 }
 .portfolio-own-bond-title-row h3{color:#fff!important;text-shadow:0 1px 12px rgba(255,74,96,.22)}
-.portfolio-own-bond-count{background:rgba(255,62,86,.24)!important;border:1px solid rgba(255,112,129,.4);color:#ffb2bc!important}
+.portfolio-own-bond-count{background:rgba(255,62,86,.24)!important;border:1px solid rgba(255,112,129,.4);color:#fff!important;font-weight:900!important}
 .portfolio-own-bond-copy>p{color:#e0c4c9!important}
 .portfolio-own-bond-chip{border-color:rgba(255,105,124,.46)!important;background:rgba(206,37,62,.22)!important;color:#fff0f2!important}
 .portfolio-own-bond-chip i{background:#ff6479!important;box-shadow:0 0 11px rgba(255,73,99,.9)!important}
