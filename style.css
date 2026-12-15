@@ -10326,3 +10326,17 @@ body.activity-lightbox-open{overflow:hidden}
  .war-individual-event-row{align-items:flex-start;flex-direction:column}
  .war-individual-profile-head img{width:54px;height:54px}
 }
+
+
+/* Portfolio: make the current Build edit action obvious and keep it usable on mobile. */
+.portfolio-detail-owner-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.portfolio-detail-owner-actions .btn{min-height:42px}
+.portfolio-own-bond-profile{position:relative;isolation:isolate}
+.portfolio-own-bond-profile:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;border-radius:16px 0 0 16px;background:#e54858}
+.portfolio-own-bond-manage{min-height:42px}
+@media(max-width:650px){
+  .portfolio-detail-owner-actions{display:grid;grid-template-columns:1fr}
+  .portfolio-detail-owner-actions .btn{width:100%}
+  .portfolio-own-bond-profile{align-items:stretch;flex-direction:column;padding:17px}
+  .portfolio-own-bond-manage{width:100%}
+}
