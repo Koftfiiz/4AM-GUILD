@@ -59,7 +59,7 @@
               directory.onerror = () => console.error("Member Management Center script failed to load.");
               directory.onload = () => {
                 const dungeon = document.createElement("script");
-                dungeon.src = "/dungeon-center.js?v=dungeon-center-20261217-r3";
+                dungeon.src = "/dungeon-center.js?v=dungeon-center-20261217-r4";
                 dungeon.onerror = () => console.error("Dungeon Center script failed to load.");
                 document.head.appendChild(dungeon);
               };
@@ -225,6 +225,8 @@
         </button>
 
         <button class="nav-item" data-page="war-center"><svg class="icon"><use href="#i-swords"/></svg><span>Guild War</span></button>
+
+        <button class="nav-item" data-page="dungeon-center"><svg class="icon"><use href="#i-skull"/></svg><span>Dungeon Center</span></button>
 
         <button class="nav-item" data-page="guides">
           <svg class="icon"><use href="#i-book-open"/></svg>
