@@ -34,7 +34,7 @@ const [r,u,p,m]=await Promise.all([
 db().from("dungeon_rounds").select("*").eq("event_id",S.event.id).order("round_number"),
 manager()
 ?db().from("dungeon_signups").select("*").eq("event_id",S.event.id).order("queue_position")
-:db().from("dungeon_signups").select("id,event_id,member_id,character_name_snapshot,game_class_snapshot,dps_text,status,signed_up_at").eq("event_id",S.event.id).eq("member_id",window.currentMember?.user_id||"").eq("status","registered"),
+:db().from("dungeon_signups").select("id,event_id,member_id,character_name_snapshot,game_class_snapshot,dps_text,status,signed_up_at").eq("event_id",S.event.id).eq("member_id",window.currentMember?.user_id||"").order("signed_up_at",{ascending:false}).limit(1),
 manager()?Promise.resolve({data:[],error:null}):db().rpc("get_dungeon_published_roster",{p_event_id:S.event.id}),
 db().rpc("get_my_dungeon_assignments",{p_event_id:S.event.id})
 ]);
@@ -70,9 +70,15 @@ function signup(h){
 if(!S.event){h.innerHTML='<section class="dc-panel dc-empty">ยังไม่มีกิจกรรมดันเจี้ยน</section>';return;}
 const e=S.event;
 const rounds=S.rounds.map(r=>'<button class="dc-round" data-round="'+r.id+'"><strong>รอบ '+String(r.round_number).padStart(2,"0")+'</strong><small>'+String(r.start_time).slice(0,5)+' น. · '+(r.team_preset==="two_tank"?"Tank 2 คน":"Tank 1 คน")+'</small></button>').join("")||'<p class="dc-empty">ยังไม่มีรอบ</p>';
+const ownSignup=S.signups[0];
+const memberStatus=ownSignup?.status==="registered"
+?"<span class=\"dc-status\">ลงทะเบียนแล้ว</span> · "+esc(ownSignup.character_name_snapshot)+" · DPS "+esc(ownSignup.dps_text)
+:ownSignup?.status==="withdrawn"
+?"<span class=\"dc-status bad\">ถอนชื่อแล้ว</span> · สามารถกลับไปลงชื่อใหม่ผ่านปุ่มใน Discord ได้"
+:"คุณยังไม่ได้ลงทะเบียน · กรุณาลงชื่อผ่านปุ่มใน Discord";
 const roster=manager()
 ?'<div class="dc-scroll"><table class="dc-table"><thead><tr><th>คิว</th><th>ตัวละคร</th><th>คลาส</th><th>DPS</th><th>ภาพ DPS</th></tr></thead><tbody>'+(S.signups.filter(x=>x.status==="registered").map(x=>'<tr><td>'+x.queue_position+'</td><td>'+esc(x.character_name_snapshot)+'</td><td>'+classHtml(x.game_class_snapshot)+'</td><td>'+esc(x.dps_text)+'</td><td>'+(x.screenshot_path?'<button class="dc-btn" type="button" data-shot="'+esc(x.screenshot_path)+'">เปิดภาพ</button>':'—')+'</td></tr>').join("")||'<tr><td colspan="5">ยังไม่มีผู้ลงทะเบียน</td></tr>')+'</tbody></table></div>'
-:'<p class="dc-muted">'+(S.signups[0]?"<span class=\"dc-status\">ลงทะเบียนแล้ว</span> · "+esc(S.signups[0].character_name_snapshot)+" · DPS "+esc(S.signups[0].dps_text):"คุณยังไม่ได้ลงทะเบียน · กรุณาลงชื่อผ่านปุ่มใน Discord")+'</p>';
+:'<p class="dc-muted">'+memberStatus+'</p>';
 const assignments='<section class="dc-panel"><h3>รอบและปาร์ตี้ที่ได้รับมอบหมาย</h3>'+(S.myAssignments.length?S.myAssignments.map(x=>'<article class="dc-event"><div><strong>ROUND '+String(x.round_number).padStart(2,"0")+' · PARTY '+x.party_number+'</strong><small>ตำแหน่ง '+x.slot_position+' · '+String(x.start_time).slice(0,5)+' น. · DPS '+esc(x.dps_text)+'</small></div></article>').join(""):'<p class="dc-muted">ยังไม่มีการจัดปาร์ตี้ให้คุณ หรือฝ่ายบริหารยังไม่ได้ประกาศผล</p>')+'</section>';
 h.innerHTML='<section class="dc-panel"><header class="dc-head"><div><h3>'+esc(e.dungeon_name)+(e.boss_name?' · '+esc(e.boss_name):'')+'</h3><p class="dc-muted">'+date(e.event_date)+' · '+esc(statusLabel(e.status))+'</p></div>'+(manager()&&!["cancelled","published"].includes(e.status)?'<button id="dc-add-round" class="dc-btn primary">+ เพิ่มรอบ</button>':'')+'</header>'+(manager()?'<form id="dc-round-form" class="dc-form" hidden><label class="dc-label">เวลาเริ่มรอบ<input class="dc-field" type="time" name="start_time" required></label><label class="dc-label">รูปแบบทีม<select class="dc-field" name="team_preset"><option value="one_tank">Tank รวม 1 คน</option><option value="two_tank">Tank รวม 2 คน</option></select></label><div><button class="dc-btn primary">บันทึกรอบ</button></div></form>':'')+'<div class="dc-rounds">'+rounds+'</div></section><section class="dc-panel"><h3>รายชื่อผู้ลงทะเบียน</h3><p class="dc-muted">'+(manager()?"หมายเลขคิวแสดงเฉพาะฝ่ายบริหาร":"สถานะการลงทะเบียนของคุณ")+'</p>'+roster+'</section>'+assignments;
 h.querySelectorAll("[data-shot]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;const q=await db().storage.from("dungeon-screenshots").createSignedUrl(b.dataset.shot,300);if(q.error){msg("เปิดภาพ DPS ไม่สำเร็จ: "+q.error.message,true);b.disabled=false;return;}const a=document.createElement("a");a.href=q.data.signedUrl;a.target="_blank";a.rel="noopener noreferrer";a.textContent="เปิดภาพ";b.replaceWith(a);}));
