@@ -278,23 +278,36 @@ Deno.serve(async (request) => {
       .map(x => {
         const className = String(x.member.game_class || "");
         const icon = classDiscordEmoji[className] || "";
-        return { position: Number(x.queue_position || 0), line: String(x.queue_position) + ". " + (icon ? icon + " " : "") + String(x.member.character_name || x.member.nickname || "สมาชิก") };
+        return {
+          position: Number(x.queue_position || 0),
+          line: String(x.queue_position) + ". " + (icon ? icon + " " : "") + String(x.member.character_name || x.member.nickname || "สมาชิก")
+        };
       })
       .sort((a, b) => a.position - b.position);
-    const rosterColumn = (lines: typeof rosterLines) => {
-      const value = lines.map(item => item.line).join("\n") || "—";
-      if (value.length > 1024) {
-        throw new Error("A 40-member Guild War queue column exceeds Discord's 1024-character field limit; shorten display names before publishing.");
+    signupFields.push({
+      name: "\u200b",
+      value: roleSummary[0] + "　" + roleSummary[1] + "\n" + roleSummary[2] + "　" + roleSummary[3] + "\n\n**ผู้ลงชื่อ (" + rosterLines.length + " คน)**",
+      inline: false
+    });
+    // Keep the roster in two visual columns (1–40 / 41–80).
+    // Split each side into 10-name inline fields so custom class emoji markup
+    // cannot exceed Discord's 1024-character limit for a single field.
+    for (let chunk = 0; chunk < 4; chunk++) {
+      const leftStart = chunk * 10 + 1;
+      const rightStart = 41 + chunk * 10;
+      const leftRows = rosterLines.filter(item => item.position >= leftStart && item.position < leftStart + 10);
+      const rightRows = rosterLines.filter(item => item.position >= rightStart && item.position < rightStart + 10);
+      const leftValue = leftRows.map(item => item.line).join("\n") || "\u200b";
+      const rightValue = rightRows.map(item => item.line).join("\n") || "\u200b";
+      if (leftValue.length > 1024 || rightValue.length > 1024) {
+        throw new Error("A 10-member Guild War queue segment exceeds Discord's 1024-character field limit.");
       }
-      return value;
-    };
-    const leftQueue = rosterLines.filter(item => item.position >= 1 && item.position <= 40);
-    const rightQueue = rosterLines.filter(item => item.position >= 41 && item.position <= 80);
-    signupFields.push(
-      { name: "\u200b", value: roleSummary[0] + "　" + roleSummary[1] + "\n" + roleSummary[2] + "　" + roleSummary[3] + "\n\n**ผู้ลงชื่อ (" + rosterLines.length + " คน)**", inline: false },
-      { name: "\u200b", value: rosterColumn(leftQueue), inline: true },
-      { name: "\u200b", value: rosterColumn(rightQueue), inline: true }
-    );
+      signupFields.push(
+        { name: "QUEUE " + String(leftStart).padStart(2, "0") + "–" + String(leftStart + 9).padStart(2, "0"), value: leftValue, inline: true },
+        { name: "QUEUE " + String(rightStart).padStart(2, "0") + "–" + String(rightStart + 9).padStart(2, "0"), value: rightValue, inline: true }
+      );
+      if (chunk < 3) signupFields.push({ name: "\u200b", value: "\u200b", inline: false });
+    }
     signupFields.push(
       {
         name: "สถานะการตอบรับ",
@@ -355,8 +368,7 @@ Deno.serve(async (request) => {
     const signupOpeningHasArrived = kind === "war_signup" && !!record.signup_opens_at
       && new Date(record.signup_opens_at).getTime() <= Date.now();
     const shouldMentionSignupRoles = kind === "war_signup"
-      && !record.discord_signup_open_notified_at
-      && (notifySignupOpen || (isFirstSignupPost && signupOpeningHasArrived));
+      && (notifySignupOpen || (!record.discord_signup_open_notified_at && isFirstSignupPost && signupOpeningHasArrived));
     const signupMentionRoles = ["1482073441501970513", "1571418707664568393", "1486243901684846722"];
     const messagePayload: any = { embeds: [embed], allowed_mentions: { parse: [] } };
     // Mention the configured Member + Management roles once when signup actually opens.
@@ -369,9 +381,9 @@ Deno.serve(async (request) => {
     if (kind === "war_signup") {
       const signupClosed = isSignupClosed || record.status === "cancelled";
       if (signupClosed) {
-        // Keep the closure notice immediately before the three live signup-status totals.
+        // Keep the closure notice after both roster columns and immediately before the live signup-status totals.
         // The GIF remains the final visual element of this original Embed.
-        embed.fields.splice(Math.max(0, embed.fields.length - 3), 0, {
+        embed.fields.splice(Math.max(0, embed.fields.length - 1), 0, {
           name: "🔒 ปิดการลงชื่อแล้ว",
           value: "การลงชื่อสำหรับกิจกรรมนี้สิ้นสุดแล้ว",
           inline: false
@@ -463,7 +475,7 @@ Deno.serve(async (request) => {
           discord_channel_id: channelId,
           discord_sent_at: new Date().toISOString(),
           discord_send_error: null,
-          ...(notifySignupOpen ? { discord_signup_open_notified_at: new Date().toISOString(), discord_signup_open_error: null } : {})
+          // The signup-open marker is saved only after the separate role ping succeeds.
         }
       : { discord_notified_at: new Date().toISOString(), discord_notification_error: null };
     if (kind === "war_signup") {
@@ -492,11 +504,59 @@ Deno.serve(async (request) => {
       const { error: updateError } = await admin.from(table).update(updatePayload).eq("id", recordId);
       if (updateError) return json({ success: false, message: "Discord sent, but notification state could not be saved" }, 500);
     }
+    let roleMentionMessageId: string | null = null;
+    if (kind === "war_signup" && shouldMentionSignupRoles) {
+      const { data: existingMention, error: mentionLookupError } = await admin.from("discord_embed_messages")
+        .select("message_id").eq("event_key", "war_signup_opened").eq("record_id", recordId).eq("message_type", "mention").maybeSingle();
+      if (mentionLookupError) return json({ success: false, message: "Embed posted, but role mention lookup failed", details: mentionLookupError.message }, 500);
+      if (existingMention?.message_id) {
+        roleMentionMessageId = String(existingMention.message_id);
+      } else {
+        const mentionContent = signupMentionRoles.map((roleId) => "<@&" + roleId + ">").join(" ");
+        const mentionResponse = await fetch("https://discord.com/api/v10/channels/" + channelId + "/messages", {
+          method: "POST",
+          headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            content: mentionContent,
+            allowed_mentions: { parse: [], roles: signupMentionRoles }
+          })
+        });
+        if (!mentionResponse.ok) {
+          const detail = (await mentionResponse.text()).slice(0, 500);
+          await admin.from("war_events").update({ discord_signup_open_error: "Embed posted, but role mention failed: " + detail }).eq("id", recordId);
+          return json({ success: false, message: "Embed posted, but role mention failed", details: detail, message_id: String(discordMessage.id) }, 502);
+        }
+        const mentionMessage = await mentionResponse.json();
+        roleMentionMessageId = String(mentionMessage.id);
+        const mentionSaved = await admin.from("discord_embed_messages").upsert({
+          event_key: "war_signup_opened", record_id: recordId, message_type: "mention",
+          channel_id: channelId, message_id: roleMentionMessageId,
+          source: "discord-guild-activity-notify", last_payload: { content: mentionContent, allowed_mentions: { parse: [], roles: signupMentionRoles } },
+          linked_by: authData.user?.id || null, linked_at: new Date().toISOString(), updated_at: new Date().toISOString()
+        }, { onConflict: "event_key,record_id,message_type" });
+        if (mentionSaved.error) {
+          const detail = "Role ping was sent (" + roleMentionMessageId + ") but registry save failed: " + mentionSaved.error.message;
+          await admin.from("war_events").update({
+            discord_signup_open_notified_at: new Date().toISOString(),
+            discord_signup_open_error: detail.slice(0, 1000)
+          }).eq("id", recordId);
+          return json({ success: false, message: "Role mention sent but registry save failed; reconcile before retrying", details: mentionSaved.error.message, mention_message_id: roleMentionMessageId }, 500);
+        }
+      }
+      const openedStateSaved = await admin.from("war_events").update({
+        discord_signup_open_notified_at: new Date().toISOString(),
+        discord_signup_open_error: null
+      }).eq("id", recordId);
+      if (openedStateSaved.error) {
+        return json({ success: false, message: "Role mention was sent, but signup-open state could not be saved", details: openedStateSaved.error.message, role_mention_message_id: roleMentionMessageId }, 500);
+      }
+    }
     return json({
       success: true,
       updated: hasPreviousWarMessage && !recreatedDeletedWarMessage,
       recreated: recreatedDeletedWarMessage,
       message_id: String(discordMessage.id),
+      role_mention_message_id: roleMentionMessageId,
       channel_id: channelId
     });
   } catch (error) {

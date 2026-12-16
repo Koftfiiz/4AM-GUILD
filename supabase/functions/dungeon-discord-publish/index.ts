@@ -58,7 +58,7 @@ Deno.serve(async (request: Request) => {
     const integration = integrationQ.data;
     if (integration.mode === "production" && integration.production_enabled !== true) return json({ success: false, message: "Production Discord publishing is disabled" }, 409);
 
-    const routeKey = action === "open_signup" ? "dungeon_signup_opened" : action === "publish_round" ? "dungeon_party_published" : "";
+    const routeKey = action === "open_signup" || action === "close_signup" ? "dungeon_signup_opened" : action === "publish_round" ? "dungeon_party_published" : "";
     if (!routeKey) return json({ success: false, message: "Unknown dungeon publishing action" }, 400);
     const routeQ = await admin.from("guild_discord_event_routes").select("enabled,channel_id")
       .eq("event_key", routeKey).maybeSingle();
@@ -121,6 +121,44 @@ Deno.serve(async (request: Request) => {
       return json({ success: true, action: oldMessageId ? "updated" : "posted", message_id: String(message.id) });
     }
 
+    if (action === "close_signup") {
+      const eventId = String(body.event_id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(eventId)) return json({ success: false, message: "Invalid dungeon event" }, 400);
+      const { data: eventRow, error: eventError } = await admin.from("dungeon_events")
+        .select("id,dungeon_name,boss_name,event_date,status,discord_channel_id,discord_forum_channel_id,discord_embed_message_id")
+        .eq("id", eventId).maybeSingle();
+      if (eventError || !eventRow) return json({ success: false, message: "Dungeon event not found" }, 404);
+      if (!eventRow.discord_channel_id || !/^\d{17,20}$/.test(String(eventRow.discord_channel_id))
+        || String(eventRow.discord_forum_channel_id || "") !== channelId
+        || !eventRow.discord_embed_message_id) {
+        return json({ success: false, message: "ไม่พบโพสต์เปิดลงชื่อประจำสัปดาห์ที่เชื่อมกับกิจกรรมนี้" }, 409);
+      }
+      const roundsQ = await admin.from("dungeon_rounds").select("round_number,start_time,team_preset")
+        .eq("event_id", eventId).order("round_number");
+      if (roundsQ.error) return json({ success: false, message: "Unable to load dungeon rounds" }, 500);
+      const roundsText = (roundsQ.data || []).map((r: any) =>
+        "รอบ " + String(r.round_number).padStart(2, "0") + " · " + timeLabel(r.start_time) + " น. · " + (r.team_preset === "two_tank" ? "Tank 2 คน" : "Tank 1 คน")
+      ).join("\n") || "ยังไม่มีรอบ";
+      const embed = {
+        title: "ลงดันประจำสัปดาห์",
+        description: "🔒 **ปิดรับสมัครแล้ว**\n\n**" + String(eventRow.dungeon_name || "ลงดันประจำสัปดาห์").slice(0, 180) + (eventRow.boss_name ? " · " + String(eventRow.boss_name).slice(0, 100) : "") + "**\n📅 **" + dateLabel(eventRow.event_date) + "**\n\nการลงชื่อสำหรับกิจกรรมนี้สิ้นสุดแล้ว",
+        color: 0x6B2732,
+        fields: [{ name: "รอบของสัปดาห์นี้", value: roundsText.slice(0, 1024), inline: false }],
+        footer: { text: "4AM GUILD · Dungeon Center · ปิดรับสมัครแล้ว" },
+        image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/dungeon-attendance.gif" },
+        timestamp: new Date().toISOString()
+      };
+      const threadId = String(eventRow.discord_channel_id);
+      const closeUrl = "https://discord.com/api/v10/channels/" + threadId + "/messages/" + String(eventRow.discord_embed_message_id);
+      const response = await fetch(closeUrl, {
+        method: "PATCH", headers, body: JSON.stringify({ embeds: [embed], components: [], allowed_mentions: { parse: [] } })
+      });
+      if (!response.ok) return json({ success: false, message: "Discord API " + response.status + ": " + (await response.text()).slice(0, 500) }, 502);
+      const saved = await admin.from("dungeon_events").update({ status: "closed", updated_at: new Date().toISOString() }).eq("id", eventId);
+      if (saved.error) return json({ success: false, message: "ปิด Embed แล้ว แต่บันทึกสถานะกิจกรรมไม่สำเร็จ: " + saved.error.message }, 500);
+      return json({ success: true, action: "closed", message_id: String(eventRow.discord_embed_message_id) });
+    }
+
     const roundId = String(body.round_id || "");
     if (!/^[0-9a-f-]{36}$/i.test(roundId)) return json({ success: false, message: "Invalid dungeon round" }, 400);
     const { data: round, error: roundError } = await admin.from("dungeon_rounds")
@@ -171,14 +209,14 @@ Deno.serve(async (request: Request) => {
         const account = accountMap.get(x.member_id);
         if (!account || !/^\d{17,20}$/.test(String(account))) throw new Error("สมาชิก " + signup.character_name_snapshot + " ยังไม่มีบัญชี Discord ที่ยืนยันแล้ว");
         mentions.push(String(account));
-        return (i + 1) + ". " + (icon ? icon + " " : "") + String(signup.character_name_snapshot || "สมาชิก").slice(0, 70) + " — " + String(signup.dps_text || "—").slice(0, 24);
+        return (i + 1) + ". " + (icon ? icon + " " : "") + String(signup.character_name_snapshot || "สมาชิก").slice(0, 70);
       });
     }
     const field1 = partyLines[1].join("\n");
     const field2 = partyLines[2].join("\n");
     if (field1.length > 1024 || field2.length > 1024) return json({ success: false, message: "รายชื่อ Party ยาวเกินขีดจำกัด Embed ของ Discord" }, 413);
     const embed = {
-      title: "4AM DUNGEON · ROUND " + String(round.round_number).padStart(2, "0"),
+      title: "DUNGEON PARTY — ROUND " + String(round.round_number).padStart(2, "0"),
       description: "**" + String(eventRow.dungeon_name || "Dungeon").slice(0, 160) + (eventRow.boss_name ? " · " + String(eventRow.boss_name).slice(0, 100) : "") + "**\n📅 " + dateLabel(eventRow.event_date) + "　🕒 " + timeLabel(round.start_time) + " น.",
       color: 0xD92D45,
       fields: [

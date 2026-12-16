@@ -2518,7 +2518,13 @@ Deno.serve(async (request: Request) => {
     const { data, error } = await supabase.rpc("dungeon_join_from_discord", {
       p_event_id: eventId, p_discord_user_id: discordUserId, p_dps_text: dpsText, p_screenshot_path: screenshotPath
     });
-    if (error || !data?.success) return respond({ type: 4, data: { content: error?.message || data?.message || "ลงชื่อดันเจี้ยนไม่สำเร็จ", flags: 64 } });
+    if (error || !data?.success) {
+      if (screenshotPath) {
+        const cleanup = await supabase.storage.from("dungeon-screenshots").remove([screenshotPath]);
+        if (cleanup.error) console.error("[DUNGEON SIGNUP] Failed to remove orphaned DPS screenshot:", cleanup.error.message);
+      }
+      return respond({ type: 4, data: { content: error?.message || data?.message || "ลงชื่อดันเจี้ยนไม่สำเร็จ", flags: 64 } });
+    }
     return respond({ type: 4, data: { content: "ลงชื่อดันเจี้ยนสำเร็จ!\nตัวละคร: **" + String(data.character_name || actor.character_name) + "**\nDPS: **" + dpsText + "**\nระบบบันทึกลำดับการลงทะเบียนให้เรียบร้อยแล้ว", flags: 64 } });
   }
 
@@ -2800,7 +2806,7 @@ Deno.serve(async (request: Request) => {
     customInteractionId === "warleave_availability"
   );
   // Opening a Discord modal must be acknowledged immediately; it cannot be deferred.
-  const memberProfileModalImmediate = interaction.type === 3 && (customInteractionId.startsWith("member_profile_start:") || customInteractionId.startsWith("member_profile_continue:") || customInteractionId.startsWith("duckrace_join:"));
+  const memberProfileModalImmediate = interaction.type === 3 && (customInteractionId.startsWith("member_profile_start:") || customInteractionId.startsWith("member_profile_continue:") || customInteractionId.startsWith("duckrace_join:") || customInteractionId.startsWith("dungeon_signup_confirm:"));
   const leaveFormButton = interaction.type === 3 && customInteractionId.startsWith("war_leave_form:");
   const refreshLeaveDeferred = interaction.type === 2 && interaction.data?.name === "refresh-leave-center";
   const checkinCommandDeferred = interaction.type === 2 && interaction.data?.name === "war-checkin";
