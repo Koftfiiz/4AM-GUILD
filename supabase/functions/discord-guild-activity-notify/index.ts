@@ -142,7 +142,7 @@ Deno.serve(async (request) => {
     if (kind === "war_signup") {
       table = "war_events";
       const { data, error } = await admin.from(table)
-         .select("id,event_name,event_date,start_time,registration_type,signup_opens_at,signup_closes_at,description,status,discord_message_id,discord_channel_id,discord_sent_at")
+         .select("id,event_name,event_date,start_time,registration_type,signup_opens_at,signup_closes_at,description,status,discord_message_id,discord_channel_id,discord_sent_at,discord_signup_open_notified_at")
         .eq("id", recordId).maybeSingle();
       if (error || !data) return json({ success: false, message: "War Signup Event not found" }, 404);
       record = data;
@@ -355,6 +355,7 @@ Deno.serve(async (request) => {
     const signupOpeningHasArrived = kind === "war_signup" && !!record.signup_opens_at
       && new Date(record.signup_opens_at).getTime() <= Date.now();
     const shouldMentionSignupRoles = kind === "war_signup"
+      && !record.discord_signup_open_notified_at
       && (notifySignupOpen || (isFirstSignupPost && signupOpeningHasArrived));
     const signupMentionRoles = ["1482073441501970513", "1571418707664568393", "1486243901684846722"];
     const messagePayload: any = { embeds: [embed], allowed_mentions: { parse: [] } };
