@@ -2467,8 +2467,8 @@ Deno.serve(async (request: Request) => {
       custom_id: "dungeon_signup_dps:" + eventId,
       title: "ลงชื่อดันเจี้ยน · กรอก DPS",
       components: [
-        { type: 1, components: [{ type: 4, custom_id: "dps_text", label: "ค่า DPS จากหุ่นฝึกซ้อม", style: 1, min_length: 1, max_length: 24, required: true, placeholder: "ตัวอย่าง 280K" }] },
-        { type: 1, components: [{ type: 4, custom_id: "screenshot_url", label: "ลิงก์ภาพ DPS (ไม่บังคับ)", style: 1, max_length: 500, required: false, placeholder: "วางลิงก์ภาพจาก Discord หรือเว็บไซต์ฝากรูป" }] }
+        { type: 18, label: "ค่า DPS จากหุ่นฝึกซ้อม", component: { type: 4, custom_id: "dps_text", style: 1, min_length: 1, max_length: 24, required: true, placeholder: "ตัวอย่าง 280K" } },
+        { type: 18, label: "ภาพหน้าจอ DPS (ไม่บังคับ)", description: "แนบภาพผลทดสอบจากหุ่นฝึกซ้อมได้ 1 รูป", component: { type: 19, custom_id: "dps_screenshot", min_values: 0, max_values: 1, required: false, file_types: ["image"] } }
       ]
     }});
   }
@@ -2483,13 +2483,29 @@ Deno.serve(async (request: Request) => {
     const actor = await linkedMember();
     if (!actor) return respond({ type: 4, data: { content: "ไม่พบการเชื่อมบัญชี Discord ที่ยืนยันแล้ว หรือสมาชิกถูกระงับ", flags: 64 } });
     const rows = Array.isArray(interaction.data?.components) ? interaction.data.components : [];
-    const values = rows.flatMap((row: any) => Array.isArray(row.components) ? row.components : []);
+    const values = rows.flatMap((row: any) => row.type === 18 ? [row.component].filter(Boolean) : Array.isArray(row.components) ? row.components : []);
     const dpsText = String(values.find((item: any) => item.custom_id === "dps_text")?.value || "").trim();
-    const screenshotUrl = String(values.find((item: any) => item.custom_id === "screenshot_url")?.value || "").trim();
+    const uploadIds = values.find((item: any) => item.custom_id === "dps_screenshot")?.values || [];
     if (!dpsText || dpsText.length > 24) return respond({ type: 4, data: { content: "กรุณาระบุค่า DPS เช่น 280K", flags: 64 } });
-    if (screenshotUrl && !/^https:\/\//i.test(screenshotUrl)) return respond({ type: 4, data: { content: "ลิงก์ภาพต้องขึ้นต้นด้วย https://", flags: 64 } });
+    let screenshotPath: string | null = null;
+    if (uploadIds.length) {
+      const attachment = interaction.data?.resolved?.attachments?.[String(uploadIds[0])];
+      if (!attachment?.url || !["image/jpeg", "image/png", "image/webp"].includes(String(attachment.content_type || "")) || Number(attachment.size || 0) > 10485760) {
+        return respond({ type: 4, data: { content: "ภาพ DPS ต้องเป็น JPG, PNG หรือ WebP และมีขนาดไม่เกิน 10 MB", flags: 64 } });
+      }
+      const imageResponse = await fetch(String(attachment.url));
+      if (!imageResponse.ok) return respond({ type: 4, data: { content: "ดาวน์โหลดภาพจาก Discord ไม่สำเร็จ กรุณาลองแนบใหม่อีกครั้ง", flags: 64 } });
+      const imageBytes = new Uint8Array(await imageResponse.arrayBuffer());
+      const safeFilename = String(attachment.filename || "dps-image").replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80);
+      const path = eventId + "/" + actor.user_id + "/" + Date.now() + "-" + safeFilename;
+      const uploaded = await supabase.storage.from("dungeon-screenshots").upload(path, imageBytes, {
+        contentType: String(attachment.content_type), upsert: false
+      });
+      if (uploaded.error) return respond({ type: 4, data: { content: "บันทึกภาพ DPS ไม่สำเร็จ: " + uploaded.error.message, flags: 64 } });
+      screenshotPath = path;
+    }
     const { data, error } = await supabase.rpc("dungeon_join_from_discord", {
-      p_event_id: eventId, p_discord_user_id: discordUserId, p_dps_text: dpsText, p_screenshot_path: screenshotUrl || null
+      p_event_id: eventId, p_discord_user_id: discordUserId, p_dps_text: dpsText, p_screenshot_path: screenshotPath
     });
     if (error || !data?.success) return respond({ type: 4, data: { content: error?.message || data?.message || "ลงชื่อดันเจี้ยนไม่สำเร็จ", flags: 64 } });
     return respond({ type: 4, data: { content: "ลงชื่อดันเจี้ยนสำเร็จ!\nตัวละคร: **" + String(data.character_name || actor.character_name) + "**\nDPS: **" + dpsText + "**\nระบบบันทึกลำดับการลงทะเบียนให้เรียบร้อยแล้ว", flags: 64 } });
