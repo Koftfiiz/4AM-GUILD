@@ -2444,11 +2444,22 @@ Deno.serve(async (request: Request) => {
     if (existing) return respond({ type: 4, data: { content: "คุณลงชื่อกิจกรรมนี้ไว้แล้ว", flags: 64 } });
     const classIcon = MEMBER_PROFILE_CLASS_EMOJIS[String(actor.game_class || "")];
     const classLabel = classIcon ? "<:" + classIcon.name + ":" + classIcon.id + ">" : "";
+    const guildId = Deno.env.get("DISCORD_GUILD_ID") || "@me";
+    const profileUrl = "https://discord.com/channels/" + guildId + "/" + MEMBER_PROFILE_CHANNEL_ID;
     return respond({ type: 4, data: {
-      content: "**ยืนยันตัวละครก่อนลงชื่อดันเจี้ยน**\nตัวละคร: " + String(actor.character_name || "—") + "\nคลาส: " + classLabel + " " + String(actor.game_class || "—") + "\n\nหากข้อมูลไม่ถูกต้อง กรุณาแก้ไขผ่าน /edit-profile ก่อนกลับมาลงชื่อ",
+      embeds: [{
+        title: "ตรวจสอบข้อมูลตัวละครของคุณ",
+        description: "ข้อมูลนี้ถูกต้องหรือไม่?\n\nสมาชิกตรวจสอบชื่อตัวละครและคลาสอาชีพของตัวเอง\nหากไม่ใช่ข้อมูลปัจจุบันของคุณ\nรบกวนแก้ไขข้อมูลตัวละครตัวเองให้เป็นปัจจุบัน\nโดยการกดปุ่ม \"ไปแก้ไขข้อมูล\"",
+        color: 0xD92D45,
+        fields: [
+          { name: "ชื่อตัวละคร", value: String(actor.character_name || "—").slice(0, 100), inline: true },
+          { name: "คลาสอาชีพ", value: (classLabel ? classLabel + " " : "") + String(actor.game_class || "—"), inline: true }
+        ],
+        footer: { text: "4AM GUILD · Dungeon Center" }
+      }],
       components: [{ type: 1, components: [
-        { type: 2, style: 3, label: "ยืนยันตัวละครและกรอก DPS", custom_id: "dungeon_signup_confirm:" + eventId },
-        { type: 2, style: 2, label: "ยกเลิก", custom_id: "dungeon_signup_cancel" }
+        { type: 2, style: 3, label: "ยืนยันข้อมูล", custom_id: "dungeon_signup_confirm:" + eventId },
+        { type: 2, style: 5, label: "ไปแก้ไขข้อมูล", url: profileUrl }
       ]}],
       flags: 64,
       allowed_mentions: { parse: [] }
