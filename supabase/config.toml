@@ -30,3 +30,9 @@ verify_jwt = false
 
 [functions.guild-4am-bot]
 verify_jwt = false
+
+[functions.dungeon-weekly-scheduler]
+verify_jwt = false
+
+[functions.dungeon-discord-publish]
+verify_jwt = true
