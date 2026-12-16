@@ -264,8 +264,22 @@ Deno.serve(async (request) => {
       const roleRows = roleGroups.get(role) || [];
       return roleIcons[role] + " **" + role + " · " + roleRows.length + " คน**";
     });
+    const classDiscordEmoji: Record<string, string> = {
+      Ironclad: "<:4am_ironclad:1580650316599140442>",
+      Bloodstrom: "<:4am_bloodstrom:1580650319598067792>",
+      Celestune: "<:4am_celestune:1580650321942675486>",
+      Numina: "<:4am_numina:1580650324782481561>",
+      Sylph: "<:4am_sylph:1580650327617835038>",
+      Nightwaker: "<:4am_nightwaker:1580650330780074035>",
+      Dragonsvelte: "<:4am_dragonsvelte:1580650333028487452>",
+      Mystech: "<:4am_mystech:1580650335502868490>"
+    };
     const rosterLines = warSignupMembers
-      .map(x => ({ position: Number(x.queue_position || 0), line: String(x.queue_position) + ". " + String(x.member.character_name || x.member.nickname || "สมาชิก") }))
+      .map(x => {
+        const className = String(x.member.game_class || "");
+        const icon = classDiscordEmoji[className] || "";
+        return { position: Number(x.queue_position || 0), line: String(x.queue_position) + ". " + (icon ? icon + " " : "") + String(x.member.character_name || x.member.nickname || "สมาชิก") };
+      })
       .sort((a, b) => a.position - b.position);
     const rosterColumn = (lines: typeof rosterLines) => {
       const value = lines.map(item => item.line).join("\n") || "—";
@@ -347,12 +361,9 @@ Deno.serve(async (request) => {
     // Mention the configured Member + Management roles once when signup actually opens.
     // Early/manual drafts do not ping; routine refreshes always clear all mentions.
     if (kind === "war_signup") {
-      messagePayload.content = shouldMentionSignupRoles
-        ? "<@&1482073441501970513> <@&1571418707664568393> <@&1486243901684846722>"
-        : "";
-      messagePayload.allowed_mentions = shouldMentionSignupRoles
-        ? { parse: [], roles: signupMentionRoles }
-        : { parse: [] };
+      // Role notifications are posted separately after the signup Embed.
+      messagePayload.content = "";
+      messagePayload.allowed_mentions = { parse: [] };
     }
     if (kind === "war_signup") {
       const signupClosed = isSignupClosed || record.status === "cancelled";
