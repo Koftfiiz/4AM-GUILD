@@ -2492,7 +2492,7 @@ Deno.serve(async (request: Request) => {
       p_event_id: eventId, p_discord_user_id: discordUserId, p_dps_text: dpsText, p_screenshot_path: screenshotUrl || null
     });
     if (error || !data?.success) return respond({ type: 4, data: { content: error?.message || data?.message || "ลงชื่อดันเจี้ยนไม่สำเร็จ", flags: 64 } });
-    return respond({ type: 4, data: { content: "ลงชื่อดันเจี้ยนสำเร็จ!\nตัวละคร: **" + String(data.character_name || actor.character_name) + "**\nDPS: **" + dpsText + "**\nหมายเลขคิวของคุณ: **" + String(data.queue_position) + "**", flags: 64 } });
+    return respond({ type: 4, data: { content: "ลงชื่อดันเจี้ยนสำเร็จ!\nตัวละคร: **" + String(data.character_name || actor.character_name) + "**\nDPS: **" + dpsText + "**\nระบบบันทึกลำดับการลงทะเบียนให้เรียบร้อยแล้ว", flags: 64 } });
   }
 
   if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("dungeon_signup_withdraw:")) {
