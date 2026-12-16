@@ -10720,6 +10720,8 @@ const DISCORD_EVENT_ROUTE_DEFINITIONS = [
   ["war_roster_published", "ประกาศตี้วอร์"],
   ["war_checkin_opened", "ยืนยันความพร้อมก่อนลงวอร์"],
   ["war_attendance_finalized", "สรุปผลการเข้าร่วมวอร์"],
+  ["dungeon_signup_opened", "เปิดรับสมัครดันเจี้ยน"],
+  ["dungeon_party_published", "ประกาศตี้ดันเจี้ยน"],
   ["portfolio_published", "แจ้งเตือนการทำแฟ้มผลงาน"]
 ];
 
@@ -10871,6 +10873,7 @@ async function saveDiscordChannelSelection(select) {
 const DEFAULT_DISCORD_ROUTE_GROUPS = [
   { id: "general", title: "แจ้งเตือนทั่วไป", keys: ["member_joined"] },
   { id: "war", title: "Guild War", keys: ["war_signup_opened", "war_signup_closed", "war_leave_discord_submitted", "war_roster_published", "war_checkin_opened", "war_attendance_finalized"] },
+  { id: "dungeon", title: "Dungeon Center", keys: ["dungeon_signup_opened", "dungeon_party_published"] },
   { id: "portfolio", title: "แฟ้มผลงาน", keys: ["portfolio_published"] },
   { id: "guild", title: "Guild Community", keys: ["guild_activity_published", "guild_activity_comment", "duck_race_results"] },
   { id: "feedback", title: "แจ้งปัญหา / Feedback", keys: ["feedback_submitted"] }
