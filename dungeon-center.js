@@ -53,9 +53,10 @@ if(q.error)throw q.error;
 if(!q.data?.success)throw new Error(q.data?.message||"เปิดรับสมัครไม่สำเร็จ");
 msg("เปิดรับสมัครและอัปเดต Embed ใน Discord Forum แล้ว");
 }else{
-const q=await db().from("dungeon_events").update({status:"closed",updated_at:new Date().toISOString()}).eq("id",b.dataset.status);
+const q=await db().functions.invoke("dungeon-discord-publish",{body:{action:"close_signup",event_id:b.dataset.status}});
 if(q.error)throw q.error;
-msg("ปิดรับสมัครแล้ว");
+if(!q.data?.success)throw new Error(q.data?.message||"ปิดรับสมัครไม่สำเร็จ");
+msg("ปิดรับสมัครและอัปเดต Embed ใน Discord Forum แล้ว");
 }
 await load();
 }catch(e){msg(e.message,true);}
