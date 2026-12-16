@@ -11,7 +11,7 @@ const POST_DESCRIPTION = [
   "**วิธีลงชื่อ**",
   "",
   "1. กดปุ่ม `ลงชื่อเข้าร่วม` เพื่อสมัครเข้าร่วมดันเจี้ยน",
-  "2. กรอกชื่อตัวละครและค่า DPS ตามที่ระบบกำหนด",
+  "2. ตรวจสอบและยืนยันชื่อตัวละครกับคลาสอาชีพที่ระบบแสดง จากนั้นกรอกค่า DPS",
   "3. หากต้องการถอนชื่อ ให้กดปุ่ม `ถอนชื่อ`",
   "4. สามารถกลับมาลงชื่อใหม่ได้ โดยจะได้รับคิวใหม่ต่อท้ายสมาชิกคนอื่น"
 ].join("\n");
@@ -147,11 +147,6 @@ Deno.serve(async (request: Request) => {
 
     if (eventRow.discord_channel_id && eventRow.discord_embed_message_id
       && eventRow.discord_forum_channel_id === forumChannelId) {
-      const updated = await fetch(forumApi + "/threads", {
-        method: "GET",
-        headers: { Authorization: "Bot " + botToken }
-      }).catch(() => null);
-      void updated;
       const patch = await fetch(
         "https://discord.com/api/v10/channels/" + eventRow.discord_channel_id + "/messages/" + eventRow.discord_embed_message_id,
         {
