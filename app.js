@@ -53,6 +53,7 @@ const supabaseClient = window.supabase.createClient(
     }
   }
 );
+window.supabaseClient = supabaseClient;
 
 // ==========================================
 // GLOBAL STATE
@@ -147,6 +148,7 @@ var PAGE_TITLES = {
   members: "รายชื่อสมาชิก",
   "member-management": "ศูนย์จัดการสมาชิก",
   "war-center": "Guild War",
+  "dungeon-center": "Dungeon Center",
   war: "จัดตี้วอร์",
   "war-attendance": "ประกาศรายชื่อวอร์",
   "war-signup": "ลงชื่อวอร์",
@@ -10236,6 +10238,7 @@ const GUILD_URL_ROUTES = Object.freeze({
   "/members/list": { page: "members" },
   "/members/manage": { page: "member-management" },
   "/guildwar": { page: "war-center", warTab: "overview" },
+  "/dungeons": { page: "dungeon-center" },
   "/guildwar/overview": { page: "war-center", warTab: "overview" },
   "/guildwar/signup": { page: "war-center", warTab: "signup" },
   "/guildwar/announcement": { page: "war-center", warTab: "roster" },
@@ -10268,6 +10271,7 @@ const GUILD_MAIN_ROUTE_PATHS = Object.freeze({
   members: "/members",
   "member-management": "/members/manage",
   "war-center": "/guildwar",
+  "dungeon-center": "/dungeons",
   war: "/guildwar/party",
   "war-attendance": "/guildwar/announcement",
   "war-signup": "/guildwar/signup",
