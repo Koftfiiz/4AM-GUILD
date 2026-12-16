@@ -112,7 +112,12 @@ msg("บันทึกการจัดตี้ครบ 12 คนเรี�
 });
 $("dc-publish").addEventListener("click",async()=>{try{const q=await db().functions.invoke("dungeon-discord-publish",{body:{action:"publish_round",round_id:r.id}});if(q.error)throw q.error;if(!q.data?.success)throw new Error(q.data?.message||"ประกาศไม่สำเร็จ");msg("ประกาศ Discord เรียบร้อย");await load();}catch(e){msg("ประกาศ Discord ไม่สำเร็จ: "+e.message,true);}});
 }
-function history(h){h.innerHTML='<section class="dc-panel"><h3>ประวัติการลงดันเจี้ยน</h3>'+(S.events.filter(x=>["closed","published","cancelled"].includes(x.status)).map(x=>'<article class="dc-event"><div><strong>'+esc(x.dungeon_name)+'</strong><small>'+date(x.event_date)+' · '+esc(statusLabel(x.status))+'</small></div><button class="dc-btn" data-hist="'+x.id+'">ดูรายละเอียด</button></article>').join("")||'<p class="dc-empty">ยังไม่มีประวัติ</p>')+'</section>';h.querySelectorAll("[data-hist]").forEach(b=>b.addEventListener("click",()=>{S.event=S.events.find(x=>x.id===b.dataset.hist);S.tab="signup";load();}));}
+function history(h){
+const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Bangkok"});
+const past=S.events.filter(x=>["closed","published","cancelled"].includes(x.status)||String(x.event_date||"").slice(0,10)<today);
+h.innerHTML='<section class="dc-panel"><h3>ประวัติการลงดันเจี้ยน</h3>'+(past.map(x=>'<article class="dc-event"><div><strong>'+esc(x.dungeon_name)+'</strong><small>'+date(x.event_date)+' · '+esc(x.status==="open"?"กิจกรรมที่ผ่านมา":statusLabel(x.status))+'</small></div><button class="dc-btn" data-hist="'+x.id+'">ดูรายละเอียด</button></article>').join("")||'<p class="dc-empty">ยังไม่มีประวัติ</p>')+'</section>';
+h.querySelectorAll("[data-hist]").forEach(b=>b.addEventListener("click",()=>{S.event=S.events.find(x=>x.id===b.dataset.hist);S.tab="signup";load();}));
+}
 function start(){ensure();}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start();
 window.dungeonCenterLoad=load;
