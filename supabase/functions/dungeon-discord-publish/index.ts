@@ -114,7 +114,7 @@ Deno.serve(async (request: Request) => {
       if (!response.ok) return json({ success: false, message: "Discord API " + response.status + ": " + (await response.text()).slice(0, 500) }, 502);
       const message = await response.json();
       const saved = await admin.from("dungeon_events").update({
-        status: "open", discord_channel_id: channelId, discord_embed_message_id: String(message.id),
+        status: "open", discord_channel_id: threadId, discord_forum_channel_id: channelId, discord_embed_message_id: String(message.id),
         updated_at: new Date().toISOString()
       }).eq("id", eventId);
       if (saved.error) return json({ success: false, message: "ประกาศแล้ว แต่บันทึก Message ID ไม่สำเร็จ: " + saved.error.message }, 500);
