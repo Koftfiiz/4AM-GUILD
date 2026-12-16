@@ -171,14 +171,14 @@ Deno.serve(async (request: Request) => {
         const account = accountMap.get(x.member_id);
         if (!account || !/^\d{17,20}$/.test(String(account))) throw new Error("สมาชิก " + signup.character_name_snapshot + " ยังไม่มีบัญชี Discord ที่ยืนยันแล้ว");
         mentions.push(String(account));
-        return (i + 1) + ". " + (icon ? icon + " " : "") + String(signup.character_name_snapshot || "สมาชิก").slice(0, 70) + " — " + String(signup.dps_text || "—").slice(0, 24);
+        return (i + 1) + ". " + (icon ? icon + " " : "") + String(signup.character_name_snapshot || "สมาชิก").slice(0, 70);
       });
     }
     const field1 = partyLines[1].join("\n");
     const field2 = partyLines[2].join("\n");
     if (field1.length > 1024 || field2.length > 1024) return json({ success: false, message: "รายชื่อ Party ยาวเกินขีดจำกัด Embed ของ Discord" }, 413);
     const embed = {
-      title: "4AM DUNGEON · ROUND " + String(round.round_number).padStart(2, "0"),
+      title: "DUNGEON PARTY — ROUND " + String(round.round_number).padStart(2, "0"),
       description: "**" + String(eventRow.dungeon_name || "Dungeon").slice(0, 160) + (eventRow.boss_name ? " · " + String(eventRow.boss_name).slice(0, 100) : "") + "**\n📅 " + dateLabel(eventRow.event_date) + "　🕒 " + timeLabel(round.start_time) + " น.",
       color: 0xD92D45,
       fields: [
