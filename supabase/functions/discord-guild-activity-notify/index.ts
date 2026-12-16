@@ -284,6 +284,11 @@ Deno.serve(async (request) => {
         };
       })
       .sort((a, b) => a.position - b.position);
+    signupFields.push({
+      name: "\u200b",
+      value: roleSummary[0] + "　" + roleSummary[1] + "\n" + roleSummary[2] + "　" + roleSummary[3] + "\n\n**ผู้ลงชื่อ (" + rosterLines.length + " คน)**",
+      inline: false
+    });
     // Keep the roster in two visual columns (1–40 / 41–80).
     // Split each side into 10-name inline fields so custom class emoji markup
     // cannot exceed Discord's 1024-character limit for a single field.
@@ -292,8 +297,8 @@ Deno.serve(async (request) => {
       const rightStart = 41 + chunk * 10;
       const leftRows = rosterLines.filter(item => item.position >= leftStart && item.position < leftStart + 10);
       const rightRows = rosterLines.filter(item => item.position >= rightStart && item.position < rightStart + 10);
-      const leftValue = leftRows.map(item => item.line).join("\\n") || "\\u200b";
-      const rightValue = rightRows.map(item => item.line).join("\\n") || "\\u200b";
+      const leftValue = leftRows.map(item => item.line).join("\n") || "\u200b";
+      const rightValue = rightRows.map(item => item.line).join("\n") || "\u200b";
       if (leftValue.length > 1024 || rightValue.length > 1024) {
         throw new Error("A 10-member Guild War queue segment exceeds Discord's 1024-character field limit.");
       }
@@ -301,13 +306,8 @@ Deno.serve(async (request) => {
         { name: "QUEUE " + String(leftStart).padStart(2, "0") + "–" + String(leftStart + 9).padStart(2, "0"), value: leftValue, inline: true },
         { name: "QUEUE " + String(rightStart).padStart(2, "0") + "–" + String(rightStart + 9).padStart(2, "0"), value: rightValue, inline: true }
       );
-      if (chunk < 3) signupFields.push({ name: "\\u200b", value: "\\u200b", inline: false });
+      if (chunk < 3) signupFields.push({ name: "\u200b", value: "\u200b", inline: false });
     }
-    signupFields.push(
-      { name: "\u200b", value: roleSummary[0] + "　" + roleSummary[1] + "\n" + roleSummary[2] + "　" + roleSummary[3] + "\n\n**ผู้ลงชื่อ (" + rosterLines.length + " คน)**", inline: false },
-      { name: "\u200b", value: leftQueue || "\u200b", inline: true },
-      { name: "\u200b", value: rightQueue || "\u200b", inline: true }
-    );
     signupFields.push(
       {
         name: "สถานะการตอบรับ",
