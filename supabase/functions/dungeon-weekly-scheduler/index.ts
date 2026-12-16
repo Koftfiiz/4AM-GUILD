@@ -41,7 +41,7 @@ function thaiDate(value: string) {
   return day + "/" + month + "/" + year;
 }
 
-function weeklyEmbed(rounds: any[] = []) {
+function weeklyEmbed(rounds: any[] = [], closed = false) {
   const roundsText = rounds.length
     ? rounds.map((round: any) =>
       "รอบ " + String(round.round_number).padStart(2, "0") + " · " + String(round.start_time || "").slice(0, 5) + " น. · " + (round.team_preset === "two_tank" ? "Tank 2 คน" : "Tank 1 คน")
@@ -49,13 +49,13 @@ function weeklyEmbed(rounds: any[] = []) {
     : "ยังไม่มีรอบ · ฝ่ายบริหารจะเพิ่มรอบในภายหลัง";
   return {
     title: "ลงดันประจำสัปดาห์",
-    description: POST_DESCRIPTION,
-    color: 0xD92D45,
+    description: POST_DESCRIPTION + (closed ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
+    color: closed ? 0x6B2732 : 0xD92D45,
     fields: [{ name: "รอบที่เปิดรับสมัคร", value: roundsText.slice(0, 1024), inline: false }],
     image: {
       url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/dungeon-attendance.gif"
     },
-    footer: { text: "4AM GUILD · Dungeon Center" }
+    footer: { text: closed ? "4AM GUILD · Dungeon Center · ปิดรับสมัครแล้ว" : "4AM GUILD · Dungeon Center" }
   };
 }
 
@@ -151,8 +151,9 @@ Deno.serve(async (request: Request) => {
     const roundsQ = await admin.from("dungeon_rounds").select("round_number,start_time,team_preset")
       .eq("event_id", eventRow.id).order("round_number");
     if (roundsQ.error) return json({ success: false, message: "Unable to load weekly dungeon rounds: " + roundsQ.error.message }, 500);
-    const embed = weeklyEmbed(roundsQ.data || []);
-    const components = signupComponents(String(eventRow.id));
+    const signupIsOpen = eventRow.status === "open";
+    const embed = weeklyEmbed(roundsQ.data || [], !signupIsOpen);
+    const components = signupIsOpen ? signupComponents(String(eventRow.id)) : [];
 
     if (eventRow.discord_channel_id && eventRow.discord_embed_message_id
       && eventRow.discord_forum_channel_id === forumChannelId) {
