@@ -27,7 +27,7 @@ try{
 const q=await db().from("dungeon_events").select("*").order("event_date",{ascending:false}).limit(80);
 if(q.error)throw q.error;
 S.events=q.data||[];
-if(!S.event||!S.events.some(x=>x.id===S.event.id))S.event=S.events[0]||null;
+S.event=S.event?(S.events.find(x=>x.id===S.event.id)||S.events[0]||null):(S.events[0]||null);
 if(S.event){
 const [r,u,p,m]=await Promise.all([
 db().from("dungeon_rounds").select("*").eq("event_id",S.event.id).order("round_number"),
