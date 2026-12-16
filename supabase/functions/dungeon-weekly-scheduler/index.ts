@@ -41,11 +41,17 @@ function thaiDate(value: string) {
   return day + "/" + month + "/" + year;
 }
 
-function weeklyEmbed() {
+function weeklyEmbed(rounds: any[] = []) {
+  const roundsText = rounds.length
+    ? rounds.map((round: any) =>
+      "รอบ " + String(round.round_number).padStart(2, "0") + " · " + String(round.start_time || "").slice(0, 5) + " น. · " + (round.team_preset === "two_tank" ? "Tank 2 คน" : "Tank 1 คน")
+    ).join("\n")
+    : "ยังไม่มีรอบ · ฝ่ายบริหารจะเพิ่มรอบในภายหลัง";
   return {
     title: "ลงดันประจำสัปดาห์",
     description: POST_DESCRIPTION,
     color: 0xD92D45,
+    fields: [{ name: "รอบที่เปิดรับสมัคร", value: roundsText.slice(0, 1024), inline: false }],
     image: {
       url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/dungeon-attendance.gif"
     },
@@ -142,7 +148,10 @@ Deno.serve(async (request: Request) => {
       "Content-Type": "application/json"
     };
     const forumApi = "https://discord.com/api/v10/channels/" + forumChannelId;
-    const embed = weeklyEmbed();
+    const roundsQ = await admin.from("dungeon_rounds").select("round_number,start_time,team_preset")
+      .eq("event_id", eventRow.id).order("round_number");
+    if (roundsQ.error) return json({ success: false, message: "Unable to load weekly dungeon rounds: " + roundsQ.error.message }, 500);
+    const embed = weeklyEmbed(roundsQ.data || []);
     const components = signupComponents(String(eventRow.id));
 
     if (eventRow.discord_channel_id && eventRow.discord_embed_message_id
