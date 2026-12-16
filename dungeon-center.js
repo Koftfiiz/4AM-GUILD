@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const C={Ironclad:["#e9c84a","Tank"],Bloodstrom:["#e34b55","DPS"],Celestune:["#5b9bff","DPS"],Numina:["#c17bff","DPS"],Sylph:["#f3a7d9","Sylph"],Nightwaker:["#83cfff","DPS"],Dragonsvelte:["#72cf87","DPS"],Mystech:["#e8dc82","DPS"]};
 const icon=c=>"/assets/class-icon/"+encodeURIComponent(c)+".png";
-const S={events:[],event:null,rounds:[],signups:[],publicRoster:[],round:null,slots:{},loadedRound:null,tab:"overview",myAssignments:[]};
+const S={events:[],event:null,rounds:[],signups:[],publicRoster:[],round:null,slots:{},loadedRound:null,tab:"overview",myAssignments:[],bound:false};
 const db=()=>window.supabaseClient;
 const manager=()=>{const m=window.currentMember||{};return !!window.currentUser&&m.active===true&&m.membership_status==="active"&&["developer","leader","management"].includes(String(m.role||"").toLowerCase())&&!(window.isRolePreviewActive&&window.isRolePreviewActive());};
 const msg=(s,bad)=>{const n=$("dungeon-status");if(n){n.textContent=s;n.className="dc-status"+(bad?" bad":"");}};
@@ -12,9 +12,12 @@ function styles(){if($("dc-style"))return;const x=document.createElement("style"
 function ensure(){if(!$("page-dungeon-center")){$("page-war-center")?.insertAdjacentHTML("afterend",'<section id="page-dungeon-center" class="page page-padded hidden"><header class="dc-head"><div><span class="section-kicker" style="color:#f05a68">4AM GUILD · DUNGEON OPERATIONS</span><h2>Dungeon Center</h2><p class="dc-muted">จัดการกิจกรรม รอบลงดัน และจัดปาร์ตี้</p></div><button id="dc-refresh" class="dc-btn">↻ รีเฟรช</button></header><nav class="dc-tabs"><button data-dct="overview" class="active">ภาพรวม</button><button data-dct="signup">ลงชื่อดันเจี้ยน</button><button data-dct="parties">จัดตี้ดันเจี้ยน</button><button data-dct="history">ประวัติการลงดันเจี้ยน</button></nav><div id="dc-view"></div><p id="dungeon-status" class="dc-status"></p></section>');}
 if(!$('[data-page="dungeon-center"]')){$('.sidebar-nav [data-page="war-center"]')?.insertAdjacentHTML("afterend",'<button class="nav-item" data-page="dungeon-center"><svg class="icon"><use href="#i-skull"/></svg><span>Dungeon Center</span></button>');}
 if(typeof PAGE_TITLES!=="undefined")PAGE_TITLES["dungeon-center"]="Dungeon Center";styles();
+if(!S.bound){
 document.querySelectorAll('[data-page="dungeon-center"]').forEach(b=>b.addEventListener("click",()=>load()));
 $("dc-refresh")?.addEventListener("click",load);
 document.querySelectorAll("[data-dct]").forEach(b=>b.addEventListener("click",()=>{S.tab=b.dataset.dct;render();}));
+S.bound=true;
+}
 }
 async function load(){
 ensure();
