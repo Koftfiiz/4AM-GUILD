@@ -159,11 +159,41 @@ Deno.serve(async (request: Request) => {
       return json({ success: true, created: false, event_id: eventRow.id, weekly_start_date: monday, thread_id: eventRow.discord_channel_id });
     }
 
+    const threadName = "ลงดันประจำสัปดาห์ " + thaiDate(monday);
+    // Recover a post created before a transient database failure, preventing duplicate weekly Forum posts.
+    const [activeThreadsResponse, archivedThreadsResponse] = await Promise.all([
+      fetch(forumApi + "/threads/active", { headers: { Authorization: "Bot " + botToken } }),
+      fetch(forumApi + "/threads/archived/public?limit=100", { headers: { Authorization: "Bot " + botToken } })
+    ]);
+    const activeThreads = activeThreadsResponse.ok ? await activeThreadsResponse.json() : { threads: [] };
+    const archivedThreads = archivedThreadsResponse.ok ? await archivedThreadsResponse.json() : { threads: [] };
+    const existingThread = [...(activeThreads.threads || []), ...(archivedThreads.threads || [])]
+      .find((thread: any) => String(thread.name || "") === threadName);
+    if (existingThread?.id) {
+      const recoveredThreadId = String(existingThread.id);
+      const recoveredMessageId = recoveredThreadId;
+      const patched = await fetch("https://discord.com/api/v10/channels/" + recoveredThreadId + "/messages/" + recoveredMessageId, {
+        method: "PATCH",
+        headers: discordHeaders,
+        body: JSON.stringify({ embeds: [embed], components, allowed_mentions: { parse: [] } })
+      });
+      if (!patched.ok) return json({ success: false, message: "Existing weekly Forum post recovery failed: " + patched.status + " " + (await patched.text()).slice(0, 400) }, 502);
+      const recoveredSave = await admin.from("dungeon_events").update({
+        status: "open",
+        discord_channel_id: recoveredThreadId,
+        discord_forum_channel_id: forumChannelId,
+        discord_embed_message_id: recoveredMessageId,
+        updated_at: new Date().toISOString()
+      }).eq("id", eventRow.id);
+      if (recoveredSave.error) return json({ success: false, message: "Existing Forum post recovered but event link could not be saved: " + recoveredSave.error.message }, 500);
+      return json({ success: true, created: false, recovered: true, event_id: eventRow.id, weekly_start_date: monday, thread_id: recoveredThreadId });
+    }
+
     const post = await fetch(forumApi + "/threads", {
       method: "POST",
       headers: discordHeaders,
       body: JSON.stringify({
-        name: "ลงดันประจำสัปดาห์ " + thaiDate(monday),
+        name: threadName,
         auto_archive_duration: 10080,
         message: {
           embeds: [embed],
