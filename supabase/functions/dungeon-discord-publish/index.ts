@@ -35,7 +35,7 @@ Deno.serve(async (request: Request) => {
     const botToken = Deno.env.get("DISCORD_BOT_TOKEN") || "";
     if (!supabaseUrl || !anonKey || !serviceKey || !botToken) return json({ success: false, message: "Discord integration is not configured" }, 503);
 
-    const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+    const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
     if (!token) return json({ success: false, message: "Authentication required" }, 401);
     const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data: authData, error: authError } = await authClient.auth.getUser(token);
@@ -64,7 +64,7 @@ Deno.serve(async (request: Request) => {
       .eq("event_key", routeKey).maybeSingle();
     if (routeQ.error || !routeQ.data || routeQ.data.enabled !== true) return json({ success: false, message: "กรุณาเปิดใช้งานและกำหนดห้อง Discord สำหรับรายการนี้ใน Discord Integration Settings ก่อน" }, 409);
     const channelId = integration.mode === "test" ? String(integration.test_channel_id || "") : String(routeQ.data.channel_id || "");
-    if (!/^\\d{17,20}$/.test(channelId)) return json({ success: false, message: "ไม่พบห้อง Discord ปลายทางที่ถูกต้อง" }, 409);
+    if (!/^\d{17,20}$/.test(channelId)) return json({ success: false, message: "ไม่พบห้อง Discord ปลายทางที่ถูกต้อง" }, 409);
 
     const headers = { Authorization: "Bot " + botToken, "Content-Type": "application/json" };
     let discordUrl = "https://discord.com/api/v10/channels/" + channelId + "/messages";
@@ -77,7 +77,7 @@ Deno.serve(async (request: Request) => {
         .eq("id", eventId).maybeSingle();
       if (eventError || !eventRow) return json({ success: false, message: "Dungeon event not found" }, 404);
       if (eventRow.status === "cancelled" || eventRow.status === "published") return json({ success: false, message: "กิจกรรมนี้ไม่สามารถเปิดรับสมัครได้" }, 409);
-      if (!eventRow.discord_channel_id || !/^\\d{17,20}$/.test(String(eventRow.discord_channel_id))
+      if (!eventRow.discord_channel_id || !/^\d{17,20}$/.test(String(eventRow.discord_channel_id))
         || String(eventRow.discord_forum_channel_id || "") !== channelId) {
         return json({ success: false, message: "ยังไม่มีโพสต์ประจำสัปดาห์ใน Discord Forum ที่เชื่อมกับกิจกรรมนี้" }, 409);
       }
@@ -89,10 +89,10 @@ Deno.serve(async (request: Request) => {
       if (!(roundsQ.data || []).length) return json({ success: false, message: "กรุณาเพิ่มรอบลงดันเจี้ยนอย่างน้อย 1 รอบก่อนเปิดรับสมัคร" }, 409);
       const roundsText = roundsQ.data.map((r: any) =>
         "รอบ " + String(r.round_number).padStart(2, "0") + " · " + timeLabel(r.start_time) + " น. · " + (r.team_preset === "two_tank" ? "Tank 2 คน" : "Tank 1 คน")
-      ).join("\\n");
+      ).join("\n");
       const embed = {
         title: "ลงดันประจำสัปดาห์",
-        description: "ลงชื่อลงดันเจี้ยนประจำสัปดาห์ สมาชิกกดปุ่มด้านล่างเพื่อลงชื่อ\\n\\n**วิธีลงชื่อ**\\n\\n1. กดปุ่ม `ลงชื่อเข้าร่วม` เพื่อสมัครเข้าร่วมดันเจี้ยน\\n2. ตรวจสอบและยืนยันชื่อตัวละครกับคลาสอาชีพ จากนั้นกรอกค่า DPS\\n3. หากต้องการถอนชื่อ ให้กดปุ่ม `ถอนชื่อ`\\n4. สามารถกลับมาลงชื่อใหม่ได้ โดยจะได้รับคิวใหม่ต่อท้ายสมาชิกคนอื่น\\n\\n**" + String(eventRow.dungeon_name || "ลงดันประจำสัปดาห์").slice(0, 180) + (eventRow.boss_name ? " · " + String(eventRow.boss_name).slice(0, 100) : "") + "**\\n📅 **" + dateLabel(eventRow.event_date) + "**",
+        description: "ลงชื่อลงดันเจี้ยนประจำสัปดาห์ สมาชิกกดปุ่มด้านล่างเพื่อลงชื่อ\n\n**วิธีลงชื่อ**\n\n1. กดปุ่ม `ลงชื่อเข้าร่วม` เพื่อสมัครเข้าร่วมดันเจี้ยน\n2. ตรวจสอบและยืนยันชื่อตัวละครกับคลาสอาชีพ จากนั้นกรอกค่า DPS\n3. หากต้องการถอนชื่อ ให้กดปุ่ม `ถอนชื่อ`\n4. สามารถกลับมาลงชื่อใหม่ได้ โดยจะได้รับคิวใหม่ต่อท้ายสมาชิกคนอื่น\n\n**" + String(eventRow.dungeon_name || "ลงดันประจำสัปดาห์").slice(0, 180) + (eventRow.boss_name ? " · " + String(eventRow.boss_name).slice(0, 100) : "") + "**\n📅 **" + dateLabel(eventRow.event_date) + "**",
         color: 0xD92D45,
         fields: [{ name: "รอบที่เปิดรับสมัคร", value: roundsText.slice(0, 1024), inline: false }],
         footer: { text: "4AM GUILD · Dungeon Center · ลงชื่อผ่านปุ่มด้านล่าง" },
@@ -130,7 +130,7 @@ Deno.serve(async (request: Request) => {
     const { data: eventRow, error: eventError } = await admin.from("dungeon_events")
       .select("id,dungeon_name,boss_name,event_date,discord_channel_id,discord_forum_channel_id").eq("id", round.event_id).maybeSingle();
     if (eventError || !eventRow) return json({ success: false, message: "Dungeon event not found" }, 404);
-    if (!eventRow.discord_channel_id || !/^\\d{17,20}$/.test(String(eventRow.discord_channel_id))
+    if (!eventRow.discord_channel_id || !/^\d{17,20}$/.test(String(eventRow.discord_channel_id))
       || String(eventRow.discord_forum_channel_id || "") !== channelId) {
       return json({ success: false, message: "กิจกรรมนี้ยังไม่มีโพสต์ประจำสัปดาห์ใน Discord Forum" }, 409);
     }
@@ -169,17 +169,17 @@ Deno.serve(async (request: Request) => {
         if (!signup || signup.member_id !== x.member_id) throw new Error("Signup snapshot is no longer valid");
         const icon = CLASS_EMOJI[String(signup.game_class_snapshot || "")] || "";
         const account = accountMap.get(x.member_id);
-        if (!account || !/^\\d{17,20}$/.test(String(account))) throw new Error("สมาชิก " + signup.character_name_snapshot + " ยังไม่มีบัญชี Discord ที่ยืนยันแล้ว");
+        if (!account || !/^\d{17,20}$/.test(String(account))) throw new Error("สมาชิก " + signup.character_name_snapshot + " ยังไม่มีบัญชี Discord ที่ยืนยันแล้ว");
         mentions.push(String(account));
         return (i + 1) + ". " + (icon ? icon + " " : "") + String(signup.character_name_snapshot || "สมาชิก").slice(0, 70) + " — " + String(signup.dps_text || "—").slice(0, 24);
       });
     }
-    const field1 = partyLines[1].join("\\n");
-    const field2 = partyLines[2].join("\\n");
+    const field1 = partyLines[1].join("\n");
+    const field2 = partyLines[2].join("\n");
     if (field1.length > 1024 || field2.length > 1024) return json({ success: false, message: "รายชื่อ Party ยาวเกินขีดจำกัด Embed ของ Discord" }, 413);
     const embed = {
       title: "4AM DUNGEON · ROUND " + String(round.round_number).padStart(2, "0"),
-      description: "**" + String(eventRow.dungeon_name || "Dungeon").slice(0, 160) + (eventRow.boss_name ? " · " + String(eventRow.boss_name).slice(0, 100) : "") + "**\\n📅 " + dateLabel(eventRow.event_date) + "　🕒 " + timeLabel(round.start_time) + " น.",
+      description: "**" + String(eventRow.dungeon_name || "Dungeon").slice(0, 160) + (eventRow.boss_name ? " · " + String(eventRow.boss_name).slice(0, 100) : "") + "**\n📅 " + dateLabel(eventRow.event_date) + "　🕒 " + timeLabel(round.start_time) + " น.",
       color: 0xD92D45,
       fields: [
         { name: "PARTY 1", value: field1, inline: true },
