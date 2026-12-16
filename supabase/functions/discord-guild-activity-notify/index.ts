@@ -275,23 +275,33 @@ Deno.serve(async (request) => {
       Mystech: "<:4am_mystech:1580650335502868490>"
     };
     const rosterLines = warSignupMembers
-      .map(x => ({
-        position: Number(x.queue_position || 0),
-        line: String(x.queue_position) + ". " + ((classDiscordEmoji[String(x.member.game_class || "")] || "") ? classDiscordEmoji[String(x.member.game_class || "")] + " " : "") + String(x.member.character_name || x.member.nickname || "สมาชิก")
-      }))
+      .map(x => {
+        const className = String(x.member.game_class || "");
+        const icon = classDiscordEmoji[className] || "";
+        return {
+          position: Number(x.queue_position || 0),
+          line: String(x.queue_position) + ". " + (icon ? icon + " " : "") + String(x.member.character_name || x.member.nickname || "สมาชิก")
+        };
+      })
       .sort((a, b) => a.position - b.position);
-    // Match the established Embed layout: exactly two inline roster fields.
-    // Keep full character names and split only by queue position, never by text length.
-    const leftQueue = rosterLines
-      .filter(item => item.position >= 1 && item.position <= 40)
-      .map(item => item.line)
-      .join("\n");
-    const rightQueue = rosterLines
-      .filter(item => item.position >= 41 && item.position <= 80)
-      .map(item => item.line)
-      .join("\n");
-    if (leftQueue.length > 1024 || rightQueue.length > 1024) {
-      throw new Error("A Guild War queue column exceeds Discord's 1024-character field limit.");
+    // Keep the roster in two visual columns (1–40 / 41–80).
+    // Split each side into 10-name inline fields so custom class emoji markup
+    // cannot exceed Discord's 1024-character limit for a single field.
+    for (let chunk = 0; chunk < 4; chunk++) {
+      const leftStart = chunk * 10 + 1;
+      const rightStart = 41 + chunk * 10;
+      const leftRows = rosterLines.filter(item => item.position >= leftStart && item.position < leftStart + 10);
+      const rightRows = rosterLines.filter(item => item.position >= rightStart && item.position < rightStart + 10);
+      const leftValue = leftRows.map(item => item.line).join("\\n") || "\\u200b";
+      const rightValue = rightRows.map(item => item.line).join("\\n") || "\\u200b";
+      if (leftValue.length > 1024 || rightValue.length > 1024) {
+        throw new Error("A 10-member Guild War queue segment exceeds Discord's 1024-character field limit.");
+      }
+      signupFields.push(
+        { name: "QUEUE " + String(leftStart).padStart(2, "0") + "–" + String(leftStart + 9).padStart(2, "0"), value: leftValue, inline: true },
+        { name: "QUEUE " + String(rightStart).padStart(2, "0") + "–" + String(rightStart + 9).padStart(2, "0"), value: rightValue, inline: true }
+      );
+      if (chunk < 3) signupFields.push({ name: "\\u200b", value: "\\u200b", inline: false });
     }
     signupFields.push(
       { name: "\u200b", value: roleSummary[0] + "　" + roleSummary[1] + "\n" + roleSummary[2] + "　" + roleSummary[3] + "\n\n**ผู้ลงชื่อ (" + rosterLines.length + " คน)**", inline: false },
