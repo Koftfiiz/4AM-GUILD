@@ -2430,6 +2430,80 @@ Deno.serve(async (request: Request) => {
     return respond({ type: 4, data: { content: "ส่งคำแจ้งลาวอร์เรียบร้อยแล้ว\\nกิจกรรม: **" + String(leaveEvent.event_name || "กิจกรรมวอร์").slice(0,180) + "**\\nตัวละคร: **" + String(actor.character_name || "สมาชิก 4AM").slice(0,100) + "**", flags: 64 } });
   }
 
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("dungeon_signup_join:")) {
+    const eventId = String(interaction.data.custom_id).slice("dungeon_signup_join:".length);
+    if (!/^[0-9a-f-]{36}$/i.test(eventId)) return respond({ type: 4, data: { content: "กิจกรรมดันเจี้ยนไม่ถูกต้อง", flags: 64 } });
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord และยืนยันสมาชิก 4AM GUILD ก่อนลงชื่อ", flags: 64 } });
+    const { data: eventRow, error } = await supabase.from("dungeon_events").select("id,dungeon_name,boss_name,event_date,status,signup_opens_at,signup_closes_at").eq("id", eventId).maybeSingle();
+    if (error || !eventRow || eventRow.status !== "open") return respond({ type: 4, data: { content: "กิจกรรมนี้ยังไม่เปิดรับสมัครหรือปิดรับสมัครแล้ว", flags: 64 } });
+    const now = Date.now();
+    if (eventRow.signup_opens_at && now < new Date(eventRow.signup_opens_at).getTime()) return respond({ type: 4, data: { content: "ยังไม่ถึงเวลาเปิดรับสมัคร", flags: 64 } });
+    if (eventRow.signup_closes_at && now >= new Date(eventRow.signup_closes_at).getTime()) return respond({ type: 4, data: { content: "ปิดรับสมัครแล้ว", flags: 64 } });
+    const { data: existing } = await supabase.from("dungeon_signups").select("id,queue_position").eq("event_id", eventId).eq("member_id", actor.user_id).eq("status", "registered").maybeSingle();
+    if (existing) return respond({ type: 4, data: { content: "คุณลงชื่อกิจกรรมนี้ไว้แล้ว", flags: 64 } });
+    const classIcon = MEMBER_PROFILE_CLASS_EMOJIS[String(actor.game_class || "")];
+    const classLabel = classIcon ? "<:" + classIcon.name + ":" + classIcon.id + ">" : "";
+    return respond({ type: 4, data: {
+      content: "**ยืนยันตัวละครก่อนลงชื่อดันเจี้ยน**\nตัวละคร: " + String(actor.character_name || "—") + "\nคลาส: " + classLabel + " " + String(actor.game_class || "—") + "\n\nหากข้อมูลไม่ถูกต้อง กรุณาแก้ไขผ่าน /edit-profile ก่อนกลับมาลงชื่อ",
+      components: [{ type: 1, components: [
+        { type: 2, style: 3, label: "ยืนยันตัวละครและกรอก DPS", custom_id: "dungeon_signup_confirm:" + eventId },
+        { type: 2, style: 2, label: "ยกเลิก", custom_id: "dungeon_signup_cancel" }
+      ]}],
+      flags: 64,
+      allowed_mentions: { parse: [] }
+    }});
+  }
+
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("dungeon_signup_confirm:")) {
+    const eventId = String(interaction.data.custom_id).slice("dungeon_signup_confirm:".length);
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord และยืนยันสมาชิก 4AM GUILD ก่อนลงชื่อ", flags: 64 } });
+    const { data: eventRow } = await supabase.from("dungeon_events").select("id,status,signup_opens_at,signup_closes_at").eq("id", eventId).maybeSingle();
+    if (!eventRow || eventRow.status !== "open" || (eventRow.signup_opens_at && Date.now() < new Date(eventRow.signup_opens_at).getTime()) || (eventRow.signup_closes_at && Date.now() >= new Date(eventRow.signup_closes_at).getTime())) {
+      return respond({ type: 4, data: { content: "กิจกรรมนี้ยังไม่เปิดรับสมัครหรือปิดรับสมัครแล้ว", flags: 64 } });
+    }
+    return respond({ type: 9, data: {
+      custom_id: "dungeon_signup_dps:" + eventId,
+      title: "ลงชื่อดันเจี้ยน · กรอก DPS",
+      components: [
+        { type: 1, components: [{ type: 4, custom_id: "dps_text", label: "ค่า DPS จากหุ่นฝึกซ้อม", style: 1, min_length: 1, max_length: 24, required: true, placeholder: "ตัวอย่าง 280K" }] },
+        { type: 1, components: [{ type: 4, custom_id: "screenshot_url", label: "ลิงก์ภาพ DPS (ไม่บังคับ)", style: 1, max_length: 500, required: false, placeholder: "วางลิงก์ภาพจาก Discord หรือเว็บไซต์ฝากรูป" }] }
+      ]
+    }});
+  }
+
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "") === "dungeon_signup_cancel") {
+    return respond({ type: 4, data: { content: "ยกเลิกการลงชื่อแล้ว", flags: 64 } });
+  }
+
+  if (interaction.type === 5 && String(interaction.data?.custom_id || "").startsWith("dungeon_signup_dps:")) {
+    const eventId = String(interaction.data.custom_id).slice("dungeon_signup_dps:".length);
+    if (!/^[0-9a-f-]{36}$/i.test(eventId)) return respond({ type: 4, data: { content: "กิจกรรมดันเจี้ยนไม่ถูกต้อง", flags: 64 } });
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "ไม่พบการเชื่อมบัญชี Discord ที่ยืนยันแล้ว หรือสมาชิกถูกระงับ", flags: 64 } });
+    const rows = Array.isArray(interaction.data?.components) ? interaction.data.components : [];
+    const values = rows.flatMap((row: any) => Array.isArray(row.components) ? row.components : []);
+    const dpsText = String(values.find((item: any) => item.custom_id === "dps_text")?.value || "").trim();
+    const screenshotUrl = String(values.find((item: any) => item.custom_id === "screenshot_url")?.value || "").trim();
+    if (!dpsText || dpsText.length > 24) return respond({ type: 4, data: { content: "กรุณาระบุค่า DPS เช่น 280K", flags: 64 } });
+    if (screenshotUrl && !/^https:\/\//i.test(screenshotUrl)) return respond({ type: 4, data: { content: "ลิงก์ภาพต้องขึ้นต้นด้วย https://", flags: 64 } });
+    const { data, error } = await supabase.rpc("dungeon_join_from_discord", {
+      p_event_id: eventId, p_discord_user_id: discordUserId, p_dps_text: dpsText, p_screenshot_path: screenshotUrl || null
+    });
+    if (error || !data?.success) return respond({ type: 4, data: { content: error?.message || data?.message || "ลงชื่อดันเจี้ยนไม่สำเร็จ", flags: 64 } });
+    return respond({ type: 4, data: { content: "ลงชื่อดันเจี้ยนสำเร็จ!\nตัวละคร: **" + String(data.character_name || actor.character_name) + "**\nDPS: **" + dpsText + "**\nหมายเลขคิวของคุณ: **" + String(data.queue_position) + "**", flags: 64 } });
+  }
+
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("dungeon_signup_withdraw:")) {
+    const eventId = String(interaction.data.custom_id).slice("dungeon_signup_withdraw:".length);
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord และยืนยันสมาชิกก่อนถอนชื่อ", flags: 64 } });
+    const { data, error } = await supabase.rpc("dungeon_withdraw_from_discord", { p_event_id: eventId, p_discord_user_id: discordUserId });
+    if (error || !data?.success) return respond({ type: 4, data: { content: error?.message || data?.message || "ถอนชื่อไม่สำเร็จ", flags: 64 } });
+    return respond({ type: 4, data: { content: "ถอนชื่อดันเจี้ยนเรียบร้อยแล้ว หากลงชื่อใหม่จะได้รับคิวใหม่ต่อท้ายรายชื่อปัจจุบัน", flags: 64 } });
+  }
+
   if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("war_signup_join:")) {
     const eventId = String(interaction.data.custom_id).slice("war_signup_join:".length);
     if (!/^[0-9a-f-]{36}$/i.test(eventId)) {
