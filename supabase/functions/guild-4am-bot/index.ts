@@ -2800,7 +2800,7 @@ Deno.serve(async (request: Request) => {
     customInteractionId === "warleave_availability"
   );
   // Opening a Discord modal must be acknowledged immediately; it cannot be deferred.
-  const memberProfileModalImmediate = interaction.type === 3 && (customInteractionId.startsWith("member_profile_start:") || customInteractionId.startsWith("member_profile_continue:") || customInteractionId.startsWith("duckrace_join:"));
+  const memberProfileModalImmediate = interaction.type === 3 && (customInteractionId.startsWith("member_profile_start:") || customInteractionId.startsWith("member_profile_continue:") || customInteractionId.startsWith("duckrace_join:") || customInteractionId.startsWith("dungeon_signup_confirm:"));
   const leaveFormButton = interaction.type === 3 && customInteractionId.startsWith("war_leave_form:");
   const refreshLeaveDeferred = interaction.type === 2 && interaction.data?.name === "refresh-leave-center";
   const checkinCommandDeferred = interaction.type === 2 && interaction.data?.name === "war-checkin";
