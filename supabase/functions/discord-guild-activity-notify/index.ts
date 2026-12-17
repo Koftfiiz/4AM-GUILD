@@ -264,30 +264,17 @@ Deno.serve(async (request) => {
       const roleRows = roleGroups.get(role) || [];
       return roleIcons[role] + " **" + role + " · " + roleRows.length + " คน**";
     });
-    // Use compact native class symbols so the complete 40-member column
-    // remains below Discord's 1,024-character field limit.
-    const classDiscordEmoji: Record<string, string> = {
-      Ironclad: "🛡️",
-      Bloodstrom: "🩸",
-      Celestune: "🔷",
-      Numina: "🟣",
-      Sylph: "🌸",
-      Nightwaker: "🌙",
-      Dragonsvelte: "🐉",
-      Mystech: "⚙️"
-    };
+    // Match the original Guild War Embed: character names only, no class icons.
     const rosterLines = warSignupMembers
       .map(x => {
-        const className = String(x.member.game_class || "");
-        const icon = classDiscordEmoji[className] || "";
         return {
           position: Number(x.queue_position || 0),
-          line: String(x.queue_position) + ". " + (icon ? icon + " " : "") + String(x.member.character_name || x.member.nickname || "สมาชิก")
+          line: String(x.queue_position) + ". " + String(x.member.character_name || x.member.nickname || "สมาชิก")
         };
       })
       .sort((a, b) => a.position - b.position);
     const rosterColumn = (lines: typeof rosterLines) => {
-      const value = lines.map(item => item.line).join("\n") || "—";
+      const value = lines.map(item => item.line).join("\n") || "\u200b";
       if (value.length > 1024) {
         throw new Error("A 40-member Guild War queue column exceeds Discord's 1024-character field limit; shorten display names before publishing.");
       }
@@ -373,13 +360,7 @@ Deno.serve(async (request) => {
     if (kind === "war_signup") {
       const signupClosed = isSignupClosed || record.status === "cancelled";
       if (signupClosed) {
-        // Keep the closure notice after both roster columns and immediately before the live signup-status totals.
-        // The GIF remains the final visual element of this original Embed.
-        embed.fields.splice(Math.max(0, embed.fields.length - 1), 0, {
-          name: "🔒 ปิดการลงชื่อแล้ว",
-          value: "การลงชื่อสำหรับกิจกรรมนี้สิ้นสุดแล้ว",
-          inline: false
-        });
+        // Preserve the original five-field Embed structure when registration closes.
         // Explicitly clear the previous action row when updating an existing Discord post.
         messagePayload.components = [];
       } else {
