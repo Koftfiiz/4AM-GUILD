@@ -373,7 +373,7 @@ Deno.serve(async (request) => {
       if (signupClosed) {
         // Keep the closure notice after both roster columns and immediately before the live signup-status totals.
         // The GIF remains the final visual element of this original Embed.
-        embed.fields.splice(Math.max(0, embed.fields.length - 3), 0, {
+        embed.fields.splice(Math.max(0, embed.fields.length - 1), 0, {
           name: "🔒 ปิดการลงชื่อแล้ว",
           value: "การลงชื่อสำหรับกิจกรรมนี้สิ้นสุดแล้ว",
           inline: false
