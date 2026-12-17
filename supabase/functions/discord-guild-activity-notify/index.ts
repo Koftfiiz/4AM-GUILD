@@ -284,30 +284,20 @@ Deno.serve(async (request) => {
         };
       })
       .sort((a, b) => a.position - b.position);
-    signupFields.push({
-      name: "\u200b",
-      value: roleSummary[0] + "　" + roleSummary[1] + "\n" + roleSummary[2] + "　" + roleSummary[3] + "\n\n**ผู้ลงชื่อ (" + rosterLines.length + " คน)**",
-      inline: false
-    });
-    // Keep the roster in two visual columns (1–40 / 41–80).
-    // Split each side into 10-name inline fields so custom class emoji markup
-    // cannot exceed Discord's 1024-character limit for a single field.
-    for (let chunk = 0; chunk < 4; chunk++) {
-      const leftStart = chunk * 10 + 1;
-      const rightStart = 41 + chunk * 10;
-      const leftRows = rosterLines.filter(item => item.position >= leftStart && item.position < leftStart + 10);
-      const rightRows = rosterLines.filter(item => item.position >= rightStart && item.position < rightStart + 10);
-      const leftValue = leftRows.map(item => item.line).join("\n") || "\u200b";
-      const rightValue = rightRows.map(item => item.line).join("\n") || "\u200b";
-      if (leftValue.length > 1024 || rightValue.length > 1024) {
-        throw new Error("A 10-member Guild War queue segment exceeds Discord's 1024-character field limit.");
+    const rosterColumn = (lines: typeof rosterLines) => {
+      const value = lines.map(item => item.line).join("\n") || "—";
+      if (value.length > 1024) {
+        throw new Error("A 40-member Guild War queue column exceeds Discord's 1024-character field limit; shorten display names before publishing.");
       }
-      signupFields.push(
-        { name: "QUEUE " + String(leftStart).padStart(2, "0") + "–" + String(leftStart + 9).padStart(2, "0"), value: leftValue, inline: true },
-        { name: "QUEUE " + String(rightStart).padStart(2, "0") + "–" + String(rightStart + 9).padStart(2, "0"), value: rightValue, inline: true }
-      );
-      if (chunk < 3) signupFields.push({ name: "\u200b", value: "\u200b", inline: false });
-    }
+      return value;
+    };
+    const leftQueue = rosterLines.filter(item => item.position >= 1 && item.position <= 40);
+    const rightQueue = rosterLines.filter(item => item.position >= 41 && item.position <= 80);
+    signupFields.push(
+      { name: "\u200b", value: roleSummary[0] + "　" + roleSummary[1] + "\n" + roleSummary[2] + "　" + roleSummary[3] + "\n\n**ผู้ลงชื่อ (" + rosterLines.length + " คน)**", inline: false },
+      { name: "\u200b", value: rosterColumn(leftQueue), inline: true },
+      { name: "\u200b", value: rosterColumn(rightQueue), inline: true }
+    );
     signupFields.push(
       {
         name: "สถานะการตอบรับ",
@@ -383,7 +373,7 @@ Deno.serve(async (request) => {
       if (signupClosed) {
         // Keep the closure notice after both roster columns and immediately before the live signup-status totals.
         // The GIF remains the final visual element of this original Embed.
-        embed.fields.splice(Math.max(0, embed.fields.length - 1), 0, {
+        embed.fields.splice(Math.max(0, embed.fields.length - 3), 0, {
           name: "🔒 ปิดการลงชื่อแล้ว",
           value: "การลงชื่อสำหรับกิจกรรมนี้สิ้นสุดแล้ว",
           inline: false
