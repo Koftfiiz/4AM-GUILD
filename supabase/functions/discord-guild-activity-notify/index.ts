@@ -264,15 +264,17 @@ Deno.serve(async (request) => {
       const roleRows = roleGroups.get(role) || [];
       return roleIcons[role] + " **" + role + " · " + roleRows.length + " คน**";
     });
+    // Use compact native class symbols so the complete 40-member column
+    // remains below Discord's 1,024-character field limit.
     const classDiscordEmoji: Record<string, string> = {
-      Ironclad: "<:4am_ironclad:1580650316599140442>",
-      Bloodstrom: "<:4am_bloodstrom:1580650319598067792>",
-      Celestune: "<:4am_celestune:1580650321942675486>",
-      Numina: "<:4am_numina:1580650324782481561>",
-      Sylph: "<:4am_sylph:1580650327617835038>",
-      Nightwaker: "<:4am_nightwaker:1580650330780074035>",
-      Dragonsvelte: "<:4am_dragonsvelte:1580650333028487452>",
-      Mystech: "<:4am_mystech:1580650335502868490>"
+      Ironclad: "🛡️",
+      Bloodstrom: "🩸",
+      Celestune: "🔷",
+      Numina: "🟣",
+      Sylph: "🌸",
+      Nightwaker: "🌙",
+      Dragonsvelte: "🐉",
+      Mystech: "⚙️"
     };
     const rosterLines = warSignupMembers
       .map(x => {
