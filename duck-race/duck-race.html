@@ -1749,7 +1749,8 @@ async function openLuckySetup(isPreRace){
     if(!savedConfig)throw new Error('ไม่พบการตั้งค่า Lucky Draw ก่อนแข่ง กรุณากลับไปตั้งค่าแล้วเริ่มการแข่งขันใหม่');
     const rankedResults=order().map((entry,index)=>({
       rank:index+1,
-      label:String(entry.r.label??'Duck').trim().slice(0,48)
+      label:String(entry.r.label??'Duck').trim().slice(0,48),
+      discord_user_id:/^\d{17,20}$/.test(String(entry.r.discord_user_id||''))?String(entry.r.discord_user_id):null
     }));
     const resultCount=rankedResults.length;
     if(!resultCount)throw new Error('ไม่พบอันดับการแข่งขันสำหรับจับรางวัล');
@@ -1763,7 +1764,8 @@ async function openLuckySetup(isPreRace){
       manualFallbackWinners=selectedRanks.map((rank,index)=>({
         prize_number:index+1,
         race_rank:rank,
-        duck_label:rankedResults[rank-1].label
+        duck_label:rankedResults[rank-1].label,
+        discord_user_id:rankedResults[rank-1].discord_user_id
       }));
       luckyDrawWinners=manualFallbackWinners;
       luckyDrawMode=savedConfig.reveal_mode;
