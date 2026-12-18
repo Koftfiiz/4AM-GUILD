@@ -5315,7 +5315,7 @@ function renderWarLayout(eventId = selectedWarEventId) {
   publishButton?.classList.toggle("hidden",!isManagement()||!confirmed);
   if(publishButton)publishButton.textContent=published?"Publish อัปเดตรายชื่อ":"Publish";
   $("war-export-image")?.classList.toggle("hidden",!confirmed);
-  const sync=$("war-sync-discord");sync?.classList.toggle("hidden",!isManagement()||!confirmed);if(sync){const supported=config.raidCount===2;sync.disabled=!supported||isRolePreviewActive();sync.title=supported?"เผยแพร่ภาพ Raid A และ Raid B ไป Discord และอัปเดตโพสต์เดิมเมื่อแก้ไขตี้":"การเผยแพร่แบบ 2 ภาพรองรับ Event ที่มี 2 Raid เท่านั้น";sync.textContent="โพสต์ตี้วอร์ลง Discord";}
+  const sync=$("war-sync-discord");sync?.classList.toggle("hidden",!isManagement()||!confirmed);if(sync){const supported=config.raidCount>=1&&config.raidCount<=4;sync.disabled=!supported||isRolePreviewActive();sync.title="โพสต์ภาพทุก Raid และโซนสำรอง พร้อมข้อความแท็ก 3 Role แยกต่างหาก";sync.textContent="โพสต์ตี้วอร์ลง Discord";}
   const label=$("war-detail-stage-label");if(label)label.textContent=published?"PUBLISHED · สมาชิกมองเห็นแล้ว":confirmed?"DRAFT · ยืนยันรายชื่อแล้ว":"กำลังจัดตี้ · ยังไม่ยืนยัน";
   const notice=$("war-edit-notice");if(notice)notice.textContent=published?"วอร์นี้เผยแพร่แล้ว · ฝ่ายบริหารยังสามารถแก้ไขและบันทึกการจัดตี้ได้":"เลือก + ADD เพื่อจัดสมาชิกผ่านหน้าต่าง Party Management";
   if(boards)boards.innerHTML=letters.map((letter)=>`<div class="raid-section" data-raid-section="${letter}"><div class="raid-title"><span class="raid-badge raid-${letter.toLowerCase()}">${letter}</span><div class="raid-title-fields"><input class="war-name-input war-raid-name-input" type="text" maxlength="40" aria-label="ชื่อ Raid ${letter}" data-war-name-kind="raid" data-raid="${letter}" value="Raid ${letter}"><p>${config.mode==="practice"?"Practice battle formation":"Official battle formation"}</p></div></div><div id="raid-${letter.toLowerCase()}" class="raid-grid"></div></div>`).join("");
@@ -5351,6 +5351,7 @@ function renderAllWarParties(){
   renderRaid(`raid-${letter.toLowerCase()}`,letter,raidRows,{editable});
   addWarRaidExportButton(letter);
  });
+ renderWarReserveSection();
  applyWarAssignmentMemberFilters();
 }
 function addWarRaidExportButton(raidName){
@@ -5361,9 +5362,29 @@ function addWarRaidExportButton(raidName){
  button.type="button";
  button.className="btn btn-outline btn-sm war-raid-image-button";
  button.textContent="บันทึกเป็นรูปภาพ";
- button.setAttribute("aria-label",`บันทึก Raid ${raidName} เป็นรูปภาพ`);
+ button.setAttribute("aria-label",raidName==="R"?"บันทึกโซนสำรองเป็นรูปภาพ":`บันทึก Raid ${raidName} เป็นรูปภาพ`);
  button.addEventListener("click",()=>exportWarImage(raidName,currentWarAssignmentEventId));
  header.appendChild(button);
+}
+function renderWarReserveSection(){
+ const boards=$("war-raid-boards");if(!boards)return;
+ let section=boards.querySelector('[data-raid-section="R"]');
+ if(!section){
+  section=document.createElement("section");section.className="raid-section war-reserve-section";section.dataset.raidSection="R";
+  section.innerHTML='<div class="raid-title"><span class="raid-badge raid-reserve">R</span><div class="raid-title-fields"><h2>สำรอง</h2><p>สมาชิกสำรอง · ลากสมาชิกเข้าออกได้ตามต้องการ</p></div></div><div class="war-reserve-dropzone" data-war-reserve-dropzone><div class="war-reserve-members" id="war-reserve-members"></div></div>';
+  boards.appendChild(section);
+ }
+ const assigned=getAssignedWarMemberIds();
+ const reserveRows=warAssignmentRosterSnapshot.filter(row=>row.roster_status==="reserve"&&!assigned.has(row.member_id));
+ const reserveIds=new Set(reserveRows.map(row=>row.member_id));
+ warAssignmentSignups.filter(row=>row.status!=="cancelled"&&Number(row.queue_position)>=61&&!assigned.has(row.member_id)).forEach(row=>reserveIds.add(row.member_id));
+ const members=[...reserveIds].map(id=>allMembers.find(member=>member.user_id===id)).filter(Boolean);
+ const list=section.querySelector("#war-reserve-members");
+ if(list)list.innerHTML=members.length?members.map(member=>{
+  const info=getClassInfo(getMemberClass(member));
+  return `<button class="war-reserve-member" type="button" data-war-reserve-member="${escapeHTML(member.user_id)}" ${isManagement()&&!isRolePreviewActive()?'draggable="true"':""} style="--class-color:${info?.color||"#aaa"}"><img src="${escapeHTML(info?.iconPath||"")}" alt=""><span>${escapeHTML(getMemberName(member))}</span></button>`;
+ }).join(""):'<p class="war-reserve-empty">ลากสมาชิกมาวางที่นี่เพื่อกำหนดเป็นสำรอง</p>';
+ addWarRaidExportButton("R");
 }
 function getAssignedWarMemberIds(exceptAssignmentId = null) {
   return new Set(currentWarPartyAssignments
@@ -5593,10 +5614,10 @@ function renderWarAssignmentToolbar(raidCount=2){
  applyWarAssignmentMemberFilters();
 }
 function applyWarAssignmentMemberFilters(){
- const assignedIds=getAssignedWarMemberIds(),q=warAssignmentSearch.trim().toLowerCase(),leaveIds=new Set([...warAssignmentLeaves.filter(x=>x.status!=="rejected").map(x=>x.member_id),...warAssignmentRosterSnapshot.filter(x=>x.roster_status==="leave").map(x=>x.member_id)]),sourceMembers=warAssignmentFilter==="leave"?allMembers.filter(m=>leaveIds.has(m.user_id)):warAssignmentFilter==="absent"?allMembers.filter(m=>m.active===true):getWarAssignmentRosterMembers(),members=sourceMembers.filter(m=>{if(warAssignmentFilter!=="leave"&&assignedIds.has(m.user_id))return false;const st=warMemberStatus(m.user_id);if(warAssignmentFilter==="leave"&&!st.leave)return false;if(warAssignmentFilter==="reserve"&&!st.reserve)return false;if(warAssignmentFilter==="absent"&&!st.absent)return false;if(["A","B","C","D"].includes(warAssignmentFilter)&&st.raid!==warAssignmentFilter)return false;if(warAssignmentClassFilter!=="all"&&getMemberClass(m).toLowerCase()!==warAssignmentClassFilter.toLowerCase())return false;return !q||getMemberName(m).toLowerCase().includes(q)||String(m.game_uid||"").includes(q);});
+ const assignedIds=getAssignedWarMemberIds(),q=warAssignmentSearch.trim().toLowerCase(),leaveIds=new Set([...warAssignmentLeaves.filter(x=>x.status!=="rejected").map(x=>x.member_id),...warAssignmentRosterSnapshot.filter(x=>x.roster_status==="leave").map(x=>x.member_id)]),sourceMembers=warAssignmentFilter==="leave"?allMembers.filter(m=>leaveIds.has(m.user_id)):warAssignmentFilter==="absent"?allMembers.filter(m=>m.active===true):getWarAssignmentRosterMembers(),members=sourceMembers.filter(m=>{if(warAssignmentFilter!=="leave"&&assignedIds.has(m.user_id))return false;const st=warMemberStatus(m.user_id);if(warAssignmentFilter!=="reserve"&&st.reserve)return false;if(warAssignmentFilter==="leave"&&!st.leave)return false;if(warAssignmentFilter==="reserve"&&!st.reserve)return false;if(warAssignmentFilter==="absent"&&!st.absent)return false;if(["A","B","C","D"].includes(warAssignmentFilter)&&st.raid!==warAssignmentFilter)return false;if(warAssignmentClassFilter!=="all"&&getMemberClass(m).toLowerCase()!==warAssignmentClassFilter.toLowerCase())return false;return !q||getMemberName(m).toLowerCase().includes(q)||String(m.game_uid||"").includes(q);});
  const out=$("war-assignment-results");if(out){out.innerHTML=members.length?members.map(m=>{const info=getClassInfo(getMemberClass(m)),status=warMemberStatus(m.user_id),readOnly=status.leave||status.absent;if(readOnly)return `<div class="war-assignment-member-pill is-leave-readonly" aria-label="สมาชิกสถานะ ${status.leave?"ลาวอร์":"ขาดวอร์"}: ${escapeHTML(getMemberName(m))}" title="${status.leave?"ลาวอร์":"ขาดวอร์"} · ไม่สามารถลากเข้าปาร์ตี้ได้" style="--class-color:${info?.color||"#aaa"}"><img src="${escapeHTML(info?.iconPath||"")}" alt=""><span>${escapeHTML(getMemberName(m))}</span></div>`;return `<button class="war-assignment-member-pill" data-war-pool-member="${escapeHTML(m.user_id)}" ${isManagement()?'draggable="true"':""} type="button" style="--class-color:${info?.color||"#aaa"}" title="${escapeHTML(getMemberName(m))}"><img src="${escapeHTML(info?.iconPath||"")}" alt=""><span>${escapeHTML(getMemberName(m))}</span></button>`;}).join(""):'<p class="war-assignment-no-results">ไม่พบสมาชิกที่ตรงกับตัวกรอง</p>';}
  document.querySelectorAll("[data-war-filter]").forEach(b=>b.classList.toggle("is-active",b.dataset.warFilter===warAssignmentFilter));document.querySelectorAll("[data-war-class-filter]").forEach(b=>b.classList.toggle("is-active",b.dataset.warClassFilter===warAssignmentClassFilter));
- document.querySelectorAll("[data-raid-section]").forEach(s=>s.classList.toggle("hidden",["leave","absent"].includes(warAssignmentFilter)||(warAssignmentFilter!=="all"&&s.dataset.raidSection!==warAssignmentFilter)));
+ document.querySelectorAll("[data-raid-section]").forEach(s=>{if(s.dataset.raidSection==="R")return;s.classList.toggle("hidden",["leave","absent"].includes(warAssignmentFilter)||(warAssignmentFilter!=="all"&&s.dataset.raidSection!==warAssignmentFilter));});
 }
 function closeWarAssignmentModal(){$("war-assignment-modal")?.remove();warAssignmentModalSlot=null;}
 function openWarAssignmentModal(partyId,position,assignmentId=null){
@@ -6215,30 +6236,26 @@ const warRaidImageCache=new Map();
 function getWarRaidImageCacheKey(eventId,raid){return eventId+":"+raid;}
 async function generateWarRaidImageBlob(event,raid,eventId){
   const section=document.querySelector('#war-raid-boards [data-raid-section="'+raid+'"]');
-  if(!section)throw new Error("ไม่พบตาราง Raid "+raid);
-  const filename="4AM-War-Raid-"+raid+"-"+getWarExportDate(eventId)+".jpg";
+  if(!section)throw new Error(raid==="R"?"ไม่พบโซนสำรอง":"ไม่พบตาราง Raid "+raid);
+  const filename=raid==="R"?"4AM-War-Reserve-"+getWarExportDate(eventId)+".jpg":"4AM-War-Raid-"+raid+"-"+getWarExportDate(eventId)+".jpg";
   const blob=await captureWarDomElement(section,filename,event,true);
   warRaidImageCache.set(getWarRaidImageCacheKey(eventId,raid),{blob,filename,createdAt:Date.now()});
   return {blob,filename};
 }
 let warDiscordSyncInProgress=false;
+function getWarRaidLetters(event){return ["A","B","C","D"].slice(0,getWarEventConfig(event).raidCount);}
 async function syncWarPartyImagesToDiscord(eventId=selectedWarEventId,automatic=false){
   const event=allWarEvents.find(item=>item.id===eventId);
   if(!event||!event.is_draft_confirmed||!isManagement()||isRolePreviewActive())return false;
-  if(getWarEventConfig(event).raidCount!==2){
-    const message="การเผยแพร่แบบ 2 ภาพรองรับ Event ที่มี Raid A และ Raid B เท่านั้น";
-    const status=$("war-sync-status");if(status){status.textContent=message;status.className="message error";}
-    if(!automatic)alert(message);
-    return false;
-  }
+  const raids=getWarRaidLetters(event),images=[...raids,"R"];
   if(warDiscordSyncInProgress)return false;
   warDiscordSyncInProgress=true;
   const button=$("war-sync-discord"),status=$("war-sync-status");
   const originalText=button?.textContent||"โพสต์ตี้วอร์ลง Discord";
   if(button){button.disabled=true;button.textContent="กำลังส่งภาพไป Discord...";}
-  if(status){status.textContent="กำลังสร้างและส่งภาพ Raid A และ Raid B...";status.className="message info";}
+  if(status){status.textContent="กำลังสร้างและส่งภาพ "+raids.map(x=>"Raid "+x).join(", ")+" และโซนสำรอง...";status.className="message info";}
   try{
-    for(const raid of ["A","B"]){
+    for(const [index,raid] of images.entries()){
       const cached=warRaidImageCache.get(getWarRaidImageCacheKey(eventId,raid));
       const image=cached&&Date.now()-cached.createdAt<30000?cached:await generateWarRaidImageBlob(event,raid,eventId);
       const {blob,filename}=image;
@@ -6246,11 +6263,13 @@ async function syncWarPartyImagesToDiscord(eventId=selectedWarEventId,automatic=
       form.set("event_id",eventId);
       form.set("raid",raid);
       form.set("image",blob,filename);
+      form.set("notify_roles",String(!automatic&&index===images.length-1));
       const result=await supabaseClient.functions.invoke("war-party-discord-publish",{body:form});
-      if(result.error)throw new Error(result.data?.message||result.error.message||"ส่งภาพ Raid "+raid+" ไม่สำเร็จ");
-      if(result.data?.success!==true)throw new Error(result.data?.message||"ส่งภาพ Raid "+raid+" ไม่สำเร็จ");
+      if(result.error)throw new Error(result.data?.message||result.error.message||"ส่งภาพ "+(raid==="R"?"สำรอง":"Raid "+raid)+" ไม่สำเร็จ");
+      if(result.data?.success!==true)throw new Error(result.data?.message||"ส่งภาพ "+(raid==="R"?"สำรอง":"Raid "+raid)+" ไม่สำเร็จ");
+      if(result.data?.notification_error)throw new Error("ส่งภาพครบแล้ว แต่แท็ก 3 Role ไม่สำเร็จ: "+result.data.notification_error);
     }
-    if(status){status.textContent=automatic?"Discord อัปเดตภาพ Raid A และ Raid B ตามการแก้ไขตี้แล้ว":"เผยแพร่ภาพ Raid A และ Raid B ไป Discord เรียบร้อยแล้ว";status.className="message success";}
+    if(status){status.textContent=automatic?"Discord อัปเดตภาพ Raid และโซนสำรองตามการแก้ไขตี้แล้ว":"เผยแพร่ภาพ Raid และโซนสำรอง พร้อมส่งข้อความแท็ก 3 Role แยกต่างหากแล้ว";status.className="message success";}
     return true;
   }catch(error){
     console.error("War Party Discord image sync failed:",error);
@@ -6264,13 +6283,15 @@ async function syncWarPartyImagesToDiscord(eventId=selectedWarEventId,automatic=
 }
 async function autoSyncWarDiscordIfLinked(eventId){
   if(!eventId||warDiscordSyncInProgress||!isManagement()||isRolePreviewActive())return;
-  for(const raid of ["A","B"])warRaidImageCache.delete(getWarRaidImageCacheKey(eventId,raid));
+  const event=allWarEvents.find(item=>item.id===eventId);if(!event)return;
+  const messageTypes=[...getWarRaidLetters(event).map(x=>"raid_"+x.toLowerCase()),"reserve"];
+  for(const raid of [...getWarRaidLetters(event),"R"])warRaidImageCache.delete(getWarRaidImageCacheKey(eventId,raid));
   const {data,error}=await supabaseClient.from("discord_embed_messages")
     .select("message_type").eq("event_key","war_party_images").eq("record_id",eventId)
-    .in("message_type",["raid_a","raid_b"]);
+    .in("message_type",messageTypes);
   if(error){console.warn("War Party Discord registry check failed:",error);return;}
   const linked=new Set((data||[]).map(row=>row.message_type));
-  if(linked.has("raid_a")&&linked.has("raid_b"))await syncWarPartyImagesToDiscord(eventId,true);
+  if(messageTypes.every(type=>linked.has(type)))await syncWarPartyImagesToDiscord(eventId,true);
 }
 
 function getWarExportDate(eventId){
@@ -8163,7 +8184,7 @@ function registerWarCreationEvents(){
  const getWarDragPayload=e=>{try{const transfer=e?.dataTransfer;const raw=transfer?.getData("application/x-4am-war-member")||transfer?.getData("text/plain")||"";if(raw){const payload=JSON.parse(raw);if(payload&&typeof payload==="object")return payload;}}catch{}return activeWarDragPayload||{};};
  const startWarDrag=(e,source)=>{if(!isManagement()||isRolePreviewActive()||!e.dataTransfer)return;activeWarDragPayload=source;e.dataTransfer.effectAllowed="move";const payload=JSON.stringify(source);try{e.dataTransfer.setData("application/x-4am-war-member",payload);}catch(error){console.debug("Custom drag type unavailable; using text/plain fallback.",error);}try{e.dataTransfer.setData("text/plain",payload);}catch(error){console.debug("Plain-text drag payload unavailable; using in-memory fallback.",error);}e.target.closest("[draggable=\"true\"]")?.classList.add("is-war-dragging");};
  $("war-assignment-toolbar")?.addEventListener("dragstart",e=>{const pill=e.target.closest("[data-war-pool-member]");if(!pill)return;startWarDrag(e,{type:"pool",memberId:pill.dataset.warPoolMember});});
- $("war-raid-boards")?.addEventListener("dragstart",e=>{const slot=e.target.closest("[data-war-manage-slot]");if(!slot||!slot.dataset.assignmentId)return;startWarDrag(e,{type:"assigned",assignmentId:slot.dataset.assignmentId,memberId:currentWarPartyAssignments.find(x=>x.id===slot.dataset.assignmentId)?.member_id});});
+ $("war-raid-boards")?.addEventListener("dragstart",e=>{const reserve=e.target.closest("[data-war-reserve-member]");if(reserve){startWarDrag(e,{type:"reserve",memberId:reserve.dataset.warReserveMember});return;}const slot=e.target.closest("[data-war-manage-slot]");if(!slot||!slot.dataset.assignmentId)return;startWarDrag(e,{type:"assigned",assignmentId:slot.dataset.assignmentId,memberId:currentWarPartyAssignments.find(x=>x.id===slot.dataset.assignmentId)?.member_id});});
  document.addEventListener("dragend",e=>{activeWarDragPayload=null;document.querySelectorAll(".is-war-dragging,.is-war-drop-active").forEach(el=>el.classList.remove("is-war-dragging","is-war-drop-active"));});
  $("war-raid-boards")?.addEventListener("dragover",e=>{const target=e.target.closest("[data-war-drop-slot]");if(!target||!isManagement()||isRolePreviewActive())return;e.preventDefault();e.dataTransfer.dropEffect="move";target.classList.add("is-war-drop-active");});
  $("war-raid-boards")?.addEventListener("dragleave",e=>{const target=e.target.closest("[data-war-drop-slot]");if(target&&!target.contains(e.relatedTarget))target.classList.remove("is-war-drop-active");});
@@ -8174,7 +8195,7 @@ function registerWarCreationEvents(){
   if(!party||!position||!payload.memberId)return;
   const slots=party.war_party_members||[];
   if(slots.some(x=>Number(x.position)===position)){alert("ช่องนี้มีสมาชิกอยู่แล้ว");return;}
-  if(payload.type==="pool"){
+  if(payload.type==="pool"||payload.type==="reserve"){
    if(getAssignedWarMemberIds().has(payload.memberId)){alert("สมาชิกคนนี้ถูกจัดลงปาร์ตี้แล้ว");return;}
    try{const saved=await persistWarMemberToPartySlot(payload.memberId,{partyId,position});if(saved){target.classList.add("is-war-drop-saved");setTimeout(()=>target.classList.remove("is-war-drop-saved"),650);}}
    catch(error){console.error("War drag assignment failed:",error);alert("จัดสมาชิกไม่สำเร็จ: "+(error.message||"กรุณาลองใหม่"));}
@@ -8189,6 +8210,32 @@ function registerWarCreationEvents(){
     await loadSelectedWarEvent(currentWarAssignmentEventId);void autoSyncWarDiscordIfLinked(currentWarAssignmentEventId);
    }catch(error){console.error("War drag move failed:",error);alert("ย้ายสมาชิกไม่สำเร็จ: "+(error.message||"กรุณาลองใหม่"));}
   }
+ });
+ // Dedicated reserve drop zone: reserve status is persisted in the event roster snapshot.
+ const reserveDropZone=$("war-raid-boards");
+ const saveMemberAsReserve=async(memberId,assignmentId=null)=>{
+  if(!memberId||!currentWarAssignmentEventId)throw new Error("ไม่พบสมาชิกหรือกิจกรรมวอร์");
+  const status=warMemberStatus(memberId);
+  if(status.leave||status.absent)throw new Error("สมาชิกที่ลาวอร์หรือขาดวอร์ไม่สามารถย้ายเข้ารายชื่อสำรองได้");
+  if(assignmentId){
+   const removed=await supabaseClient.from("war_party_members").delete().eq("id",assignmentId);
+   if(removed.error)throw removed.error;
+  }
+  const updated=await supabaseClient.from("war_event_roster_snapshots").update({roster_status:"reserve"}).eq("event_id",currentWarAssignmentEventId).eq("member_id",memberId).select("member_id").maybeSingle();
+  if(updated.error)throw updated.error;
+  if(!updated.data)throw new Error("ไม่พบข้อมูล Snapshot ของสมาชิกคนนี้");
+  await loadSelectedWarEvent(currentWarAssignmentEventId);
+  void autoSyncWarDiscordIfLinked(currentWarAssignmentEventId);
+ };
+ reserveDropZone?.addEventListener("dragover",e=>{const zone=e.target.closest("[data-war-reserve-dropzone]");if(!zone||!isManagement()||isRolePreviewActive())return;e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect="move";zone.classList.add("is-war-drop-active");});
+ reserveDropZone?.addEventListener("dragleave",e=>{const zone=e.target.closest("[data-war-reserve-dropzone]");if(zone&&!zone.contains(e.relatedTarget))zone.classList.remove("is-war-drop-active");});
+ reserveDropZone?.addEventListener("drop",async e=>{
+  const zone=e.target.closest("[data-war-reserve-dropzone]");if(!zone)return;
+  const payload=getWarDragPayload(e);if(!["pool","assigned"].includes(payload.type))return;
+  e.preventDefault();e.stopPropagation();zone.classList.remove("is-war-drop-active");
+  if(!isManagement()||isRolePreviewActive())return;
+  try{await saveMemberAsReserve(payload.memberId,payload.assignmentId||null);}
+  catch(error){console.error("Move member to war reserve failed:",error);alert("ย้ายสมาชิกไปโซนสำรองไม่สำเร็จ: "+(error.message||"กรุณาลองใหม่"));}
  });
  // Return an assigned member to the unassigned pool by dropping it over the member list.
  const warPoolDropZone=$("war-assignment-toolbar");
