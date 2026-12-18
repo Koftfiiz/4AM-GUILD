@@ -164,8 +164,8 @@ html,body{margin:0!important;width:100%;height:100%;overflow:hidden}
 #duck-race-root .lucky-result .num{color:#ff5968}
 #duck-race-root .lucky-result .race-rank{color:#c5bfc1}
 #duck-race-root .lucky-secondary{background:#1b1517;border:1px solid #6b3039;color:#fff;min-height:42px}
-#duck-race-root #luckySendDiscord{background:#5865F2;border:1px solid #7180ff;color:#fff;min-height:44px;transition:background .18s,border-color .18s,transform .18s}
-#duck-race-root #luckySendDiscord:hover:not(:disabled){background:#4752c4;border-color:#8792ff;transform:translateY(-1px)}
+#duck-race-root #luckySendDiscord,
+#duck-race-root #luckySendDiscord:disabled{background:#383838;border:1px solid #555;color:#999;min-height:44px;opacity:1;cursor:not-allowed;filter:none;transform:none;box-shadow:none}
 #duck-race-root #luckyCopy{background:#7C3AED;border:1px solid #9b6bff;color:#fff;min-height:44px;transition:background .18s,border-color .18s,transform .18s}
 #duck-race-root #luckyCopy:hover:not(:disabled){background:#6D28D9;border-color:#b08aff;transform:translateY(-1px)}
 #duck-race-root #luckyCopy.is-copied{background:#16834A;border-color:#32b66f;color:#fff}
@@ -1618,9 +1618,10 @@ function renderLuckyResults(){
   const activeRevealMode=luckyDrawRecord?.reveal_mode||luckyDrawMode;
   // "Reveal all at once" means wait for the announcement button, then reveal every winner together.
   const count=activeRevealMode==='all'?(luckyDrawRevealed>0?luckyDrawWinners.length:0):Math.min(luckyDrawRevealed,luckyDrawWinners.length);
-  $('luckySendDiscord').disabled=count<luckyDrawWinners.length;
+  // Discord destination selection is not available yet; keep sending disabled.
+  $('luckySendDiscord').disabled=true;
+  $('luckySendDiscord').textContent='SEND TO DISCORD';
   $('luckyCopy').disabled=count<luckyDrawWinners.length;
-  $('luckySendDiscord').textContent=count<luckyDrawWinners.length?'เปิดเผยผลครบก่อนส่ง Discord':'SEND TO DISCORD';
   luckyDrawWinners.slice(0,count).forEach(w=>{
     const row=document.createElement('div');row.className='lucky-result';
     const number=document.createElement('div');number.className='num';number.textContent='#'+w.prize_number;
@@ -2004,18 +2005,7 @@ $('luckyCopy').onclick=async()=>{
     $('luckyStatus').textContent='คัดลอกไม่สำเร็จ: '+(error.message||'กรุณาเปิดหน้าเว็บผ่าน HTTPS');
   }
 };
-$('luckySendDiscord').onclick=async()=>{
-  if(!luckyDrawRecord?.id){$('luckyStatus').textContent='ยังไม่มีผล Lucky Draw ให้ส่ง';return;}
-  const button=$('luckySendDiscord');button.disabled=true;button.textContent='กำลังส่งไป Discord...';
-  try{
-    const data=await luckyInvoke({action:'send_lucky_draw_to_discord',draw_id:luckyDrawRecord.id});
-    $('luckyStatus').textContent='ส่งผล Lucky Draw ไป Discord สำเร็จแล้ว'+(data.mode==='test'?' (TEST MODE · #ทดสอบบอท)':'');
-    button.textContent='ส่งผลแล้ว ✓';
-  }catch(error){
-    $('luckyStatus').textContent='ส่ง Discord ไม่สำเร็จ: '+(error.message||'กรุณาลองใหม่');
-    button.disabled=false;button.textContent='SEND TO DISCORD';
-  }
-};
+// SEND TO DISCORD remains disabled until channel selection is implemented.
 $('luckyClose').onclick=()=>$('luckyM').classList.add('hide');
 
 $('sendResultsDiscord').onclick=async()=>{
