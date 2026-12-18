@@ -10371,3 +10371,16 @@ body.activity-lightbox-open{overflow:hidden}
 .personal-announcement-channel-mention-tools .btn{min-height:42px;white-space:nowrap}
 .personal-announcement-channel-mention{display:inline-block;padding:0 5px;border-radius:4px;background:rgba(88,101,242,.2);color:#8ea1ff;font-weight:700}
 @media(max-width:650px){.personal-announcement-channel-mention-tools{grid-template-columns:1fr}.personal-announcement-channel-mention-tools .btn{width:100%}}
+
+
+/* War reserve zone */
+.war-reserve-section .raid-title h2 { margin: 0; font: 700 20px var(--display); color: #f3e8e9; }
+.raid-badge.raid-reserve { background: linear-gradient(180deg, #a5283a, #59121d); box-shadow: 0 0 14px rgba(200,30,46,.28); }
+.war-reserve-dropzone { min-height: 76px; padding: 14px; border: 1px dashed rgba(217,45,69,.48); border-radius: 8px; background: rgba(26,8,12,.42); transition: border-color .18s, background .18s; }
+.war-reserve-dropzone.is-war-drop-active { border-color: #ef5368; background: rgba(100,18,32,.22); }
+.war-reserve-members { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.war-reserve-member { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; max-width: 100%; padding: 7px 11px; border: 1px solid var(--class-color, #777); border-radius: 6px; color: #f5e9eb; background: rgba(8,6,8,.88); font: 600 15px var(--font, inherit); cursor: grab; }
+.war-reserve-member img { width: 23px; height: 23px; object-fit: contain; flex: 0 0 auto; }
+.war-reserve-member span { overflow-wrap: anywhere; }
+.war-reserve-member.is-war-dragging { opacity: .42; }
+.war-reserve-empty { margin: 0; color: var(--muted); font-size: 15px; }
