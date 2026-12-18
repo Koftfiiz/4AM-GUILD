@@ -6207,7 +6207,7 @@ async function captureWarDomElement(element,filename,event=null,returnBlob=false
   } finally {
     delete element.dataset.warExportCaptureTarget;
   }
-  const blob=await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error("สร้างไฟล์ PNG ไม่สำเร็จ")),"image/png"));
+  const blob=await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error("สร้างไฟล์ภาพไม่สำเร็จ")),returnBlob?"image/jpeg":"image/png",returnBlob?0.86:undefined));
   if(returnBlob)return blob;
   deliverWarPng(blob,filename);
 }
@@ -6231,7 +6231,7 @@ async function syncWarPartyImagesToDiscord(eventId=selectedWarEventId,automatic=
     for(const raid of ["A","B"]){
       const section=document.querySelector('#war-raid-boards [data-raid-section="'+raid+'"]');
       if(!section)throw new Error("ไม่พบตาราง Raid "+raid);
-      const filename="4AM-War-Raid-"+raid+"-"+getWarExportDate(eventId)+".png";
+      const filename="4AM-War-Raid-"+raid+"-"+getWarExportDate(eventId)+".jpg";
       const blob=await captureWarDomElement(section,filename,event,true);
       const form=new FormData();
       form.set("event_id",eventId);
