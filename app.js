@@ -8222,7 +8222,7 @@ const SYSTEM_ROLE_OPTIONS = [
 let systemRoleMembers = [];
 let systemRoleFilter = "all";
 
-function systemRoleLabel(role) {
+function systemRoleRank(role) {\n  return ({ member: 0, admin: 1, management: 2, leader: 3, developer: 4 })[String(role || "member").toLowerCase()] ?? -1;\n}\n\nfunction systemRoleLabel(role) {
   const labels = {
     developer: "4AM Dev",
     leader: "Leader",
@@ -8284,13 +8284,16 @@ function renderSystemRoleMembers() {
     return;
   }
 
+  const actorRole = isDeveloper() ? "developer" : String(currentMember?.role || "member").toLowerCase();
+  const actorRank = systemRoleRank(actorRole);
   container.innerHTML = members.map(member => {
     const role = String(member.role || "member").toLowerCase();
     const isProtected = role === "developer";
     const isSelf = member.user_id === currentUser?.id;
-    const locked = isProtected || isSelf;
+    const aboveActor = systemRoleRank(role) > actorRank;
+    const locked = isProtected || isSelf || aboveActor;
     const options = SYSTEM_ROLE_OPTIONS.map(option => `
-      <option value="${option.value}" ${role === option.value ? "selected" : ""}>
+      <option value="${option.value}" ${role === option.value ? "selected" : ""} ${systemRoleRank(option.value) > actorRank ? "disabled" : ""}>
         ${option.label}
       </option>
     `).join("");
@@ -8377,13 +8380,19 @@ async function saveSystemRole(selectElement) {
     if (status) status.textContent = "ข้อมูล Role ไม่ถูกต้อง";
     return;
   }
-  if (member.user_id === currentUser?.id || String(member.role || "").toLowerCase() === "developer") {
+  const actorRole = isDeveloper() ? "developer" : String(currentMember?.role || "member").toLowerCase();
+  const actorRank = systemRoleRank(actorRole);
+  const previousRole = String(member.role || "member").toLowerCase();
+  if (member.user_id === currentUser?.id || previousRole === "developer") {
     selectElement.value = selectElement.dataset.originalRole || member.role;
     if (status) status.textContent = "บัญชีนี้ถูกป้องกันไม่ให้เปลี่ยน Role";
     return;
   }
-
-  const previousRole = String(member.role || "member").toLowerCase();
+  if (systemRoleRank(previousRole) > actorRank || systemRoleRank(newRole) > actorRank) {
+    selectElement.value = selectElement.dataset.originalRole || member.role;
+    if (status) status.textContent = "คุณไม่สามารถจัดการหรือกำหนด Role ที่สูงกว่าสิทธิ์ของคุณได้";
+    return;
+  }
   if (newRole === previousRole) return;
 
   // Save immediately after the dropdown changes; do not depend on a
