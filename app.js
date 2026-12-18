@@ -8222,7 +8222,11 @@ const SYSTEM_ROLE_OPTIONS = [
 let systemRoleMembers = [];
 let systemRoleFilter = "all";
 
-function systemRoleRank(role) {\n  return ({ member: 0, admin: 1, management: 2, leader: 3, developer: 4 })[String(role || "member").toLowerCase()] ?? -1;\n}\n\nfunction systemRoleLabel(role) {
+function systemRoleRank(role) {
+  return ({ member: 0, admin: 1, management: 2, leader: 3, developer: 4 })[String(role || "member").toLowerCase()] ?? -1;
+}
+
+function systemRoleLabel(role) {
   const labels = {
     developer: "4AM Dev",
     leader: "Leader",
@@ -8339,8 +8343,8 @@ function renderSystemRoleMembers() {
 }
 
 async function loadSystemRoleMembers() {
-  if (!isDeveloper()) {
-    alert("หน้านี้อนุญาตเฉพาะ Developer");
+  if (!isManagement() || isRolePreviewActive()) {
+    alert("หน้านี้อนุญาตเฉพาะ Developer, Leader และ Management");
     openGuildPage("dashboard");
     return;
   }
@@ -8366,8 +8370,8 @@ async function loadSystemRoleMembers() {
 }
 
 async function saveSystemRole(selectElement) {
-  if (!isDeveloper()) {
-    alert("เฉพาะ Developer เท่านั้นที่เปลี่ยน System Role ได้");
+  if (!isManagement() || isRolePreviewActive()) {
+    alert("เฉพาะ Developer, Leader และ Management ที่ไม่ได้อยู่ในโหมด Preview เท่านั้น");
     return;
   }
 
