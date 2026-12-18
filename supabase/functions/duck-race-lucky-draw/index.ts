@@ -332,8 +332,7 @@ Deno.serve(async (request) => {
         lucky_draw_id: draw.id,
         prize_number: index + 1,
         race_rank: Number(item.rank),
-        duck_label: String(item.label),
-        discord_user_id: /^\d{17,20}$/.test(String(item.discord_user_id || "")) ? String(item.discord_user_id) : null
+        duck_label: String(item.label)
       }));
 
       const { error: winnersError } =
@@ -350,11 +349,11 @@ Deno.serve(async (request) => {
       return json({
         success: true,
         draw,
-        winners: winners.map((item: any) => ({
-          prize_number: item.prize_number,
-          race_rank: item.race_rank,
-          duck_label: item.duck_label,
-          discord_user_id: item.discord_user_id
+        winners: selected.map((item: any, index: number) => ({
+          prize_number: index + 1,
+          race_rank: Number(item.rank),
+          duck_label: String(item.label),
+          discord_user_id: /^\d{17,20}$/.test(String(item.discord_user_id || "")) ? String(item.discord_user_id) : null
         }))
       });
     }
@@ -446,7 +445,7 @@ Deno.serve(async (request) => {
       const identityByRank = new Map<number, string>();
       for (const entry of (Array.isArray(raceIdentity.results) ? raceIdentity.results : [])) {
         const id = String(entry?.discord_user_id || "");
-        if (Number.isInteger(Number(entry?.rank)) && /^\\d{17,20}$/.test(id)) identityByRank.set(Number(entry.rank), id);
+        if (Number.isInteger(Number(entry?.rank)) && /^\d{17,20}$/.test(id)) identityByRank.set(Number(entry.rank), id);
       }
 
       const enrichedWinners = winners.map((winner: any) => ({
@@ -462,7 +461,7 @@ Deno.serve(async (request) => {
         const description = chunk.map((winner: any) =>
           "**Prize #" + winner.prize_number + "** — " + String(winner.duck_label).slice(0, 80) +
           " (อันดับการแข่งขัน: " + winner.race_rank + ")"
-        ).join("\\n");
+        ).join("\n");
         const userIds = [...new Set(chunk.map((winner: any) => winner.discord_user_id).filter((id: any) => typeof id === "string"))];
         const embed = {
           title: chunks.length > 1
