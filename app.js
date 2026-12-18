@@ -6211,6 +6211,16 @@ async function captureWarDomElement(element,filename,event=null,returnBlob=false
   if(returnBlob)return blob;
   deliverWarPng(blob,filename);
 }
+const warRaidImageCache=new Map();
+function getWarRaidImageCacheKey(eventId,raid){return eventId+":"+raid;}
+async function generateWarRaidImageBlob(event,raid,eventId){
+  const section=document.querySelector('#war-raid-boards [data-raid-section="'+raid+'"]');
+  if(!section)throw new Error("ไม่พบตาราง Raid "+raid);
+  const filename="4AM-War-Raid-"+raid+"-"+getWarExportDate(eventId)+".jpg";
+  const blob=await captureWarDomElement(section,filename,event,true);
+  warRaidImageCache.set(getWarRaidImageCacheKey(eventId,raid),{blob,filename,createdAt:Date.now()});
+  return {blob,filename};
+}
 let warDiscordSyncInProgress=false;
 async function syncWarPartyImagesToDiscord(eventId=selectedWarEventId,automatic=false){
   const event=allWarEvents.find(item=>item.id===eventId);
@@ -6229,10 +6239,9 @@ async function syncWarPartyImagesToDiscord(eventId=selectedWarEventId,automatic=
   if(status){status.textContent="กำลังสร้างและส่งภาพ Raid A และ Raid B...";status.className="message info";}
   try{
     for(const raid of ["A","B"]){
-      const section=document.querySelector('#war-raid-boards [data-raid-section="'+raid+'"]');
-      if(!section)throw new Error("ไม่พบตาราง Raid "+raid);
-      const filename="4AM-War-Raid-"+raid+"-"+getWarExportDate(eventId)+".jpg";
-      const blob=await captureWarDomElement(section,filename,event,true);
+      const cached=warRaidImageCache.get(getWarRaidImageCacheKey(eventId,raid));
+      const image=cached&&Date.now()-cached.createdAt<30000?cached:await generateWarRaidImageBlob(event,raid,eventId);
+      const {blob,filename}=image;
       const form=new FormData();
       form.set("event_id",eventId);
       form.set("raid",raid);
@@ -6277,7 +6286,8 @@ async function exportWarImage(raidFilter=null,eventId=selectedWarEventId){
   try{
     for(const section of targets){
       const raid=section.dataset.raidSection;
-      await captureWarDomElement(section,`4AM-War-Raid-${raid}-${getWarExportDate(eventId)}.png`,event);
+      const {blob,filename}=await generateWarRaidImageBlob(event,raid,eventId);
+      deliverWarPng(blob,filename.replace(/\\.jpg$/i,".jpg"));
     }
   }catch(error){
     console.error("War DOM image capture failed:",error);
