@@ -10400,7 +10400,7 @@ function openGuildPage(pageName, options = {}) {
     pageName = "war-attendance";
   }
   if (pageName === "member-management" && !isManagement()) pageName = "members";
-  if (pageName === "system-management" && !isDeveloper()) {
+  if (pageName === "system-management" && !isManagement()) {
     pageName = "dashboard";
   }
   if (pageName === "developer-tools" && (!isDeveloper() || isRolePreviewActive() || currentMember?.active !== true)) {
