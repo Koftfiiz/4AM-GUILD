@@ -5315,7 +5315,7 @@ function renderWarLayout(eventId = selectedWarEventId) {
   publishButton?.classList.toggle("hidden",!isManagement()||!confirmed);
   if(publishButton)publishButton.textContent=published?"Publish อัปเดตรายชื่อ":"Publish";
   $("war-export-image")?.classList.toggle("hidden",!confirmed);
-  const sync=$("war-sync-discord");sync?.classList.toggle("hidden",!isManagement()||!confirmed);if(sync){const supported=config.raidCount===2;sync.disabled=!supported||isRolePreviewActive();sync.title=supported?"เผยแพร่ภาพ Raid A และ Raid B ไป Discord และอัปเดตโพสต์เดิมเมื่อแก้ไขตี้":"การเผยแพร่แบบ 2 ภาพรองรับ Event ที่มี 2 Raid เท่านั้น";sync.textContent="เผยแพร่ / อัปเดตภาพ Raid A / Raid B";}
+  const sync=$("war-sync-discord");sync?.classList.toggle("hidden",!isManagement()||!confirmed);if(sync){const supported=config.raidCount===2;sync.disabled=!supported||isRolePreviewActive();sync.title=supported?"เผยแพร่ภาพ Raid A และ Raid B ไป Discord และอัปเดตโพสต์เดิมเมื่อแก้ไขตี้":"การเผยแพร่แบบ 2 ภาพรองรับ Event ที่มี 2 Raid เท่านั้น";sync.textContent="โพสต์ตี้วอร์ลง Discord";}
   const label=$("war-detail-stage-label");if(label)label.textContent=published?"PUBLISHED · สมาชิกมองเห็นแล้ว":confirmed?"DRAFT · ยืนยันรายชื่อแล้ว":"กำลังจัดตี้ · ยังไม่ยืนยัน";
   const notice=$("war-edit-notice");if(notice)notice.textContent=published?"วอร์นี้เผยแพร่แล้ว · ฝ่ายบริหารยังสามารถแก้ไขและบันทึกการจัดตี้ได้":"เลือก + ADD เพื่อจัดสมาชิกผ่านหน้าต่าง Party Management";
   if(boards)boards.innerHTML=letters.map((letter)=>`<div class="raid-section" data-raid-section="${letter}"><div class="raid-title"><span class="raid-badge raid-${letter.toLowerCase()}">${letter}</span><div class="raid-title-fields"><input class="war-name-input war-raid-name-input" type="text" maxlength="40" aria-label="ชื่อ Raid ${letter}" data-war-name-kind="raid" data-raid="${letter}" value="Raid ${letter}"><p>${config.mode==="practice"?"Practice battle formation":"Official battle formation"}</p></div></div><div id="raid-${letter.toLowerCase()}" class="raid-grid"></div></div>`).join("");
@@ -6234,7 +6234,7 @@ async function syncWarPartyImagesToDiscord(eventId=selectedWarEventId,automatic=
   if(warDiscordSyncInProgress)return false;
   warDiscordSyncInProgress=true;
   const button=$("war-sync-discord"),status=$("war-sync-status");
-  const originalText=button?.textContent||"เผยแพร่ / อัปเดตภาพ Raid A / Raid B";
+  const originalText=button?.textContent||"โพสต์ตี้วอร์ลง Discord";
   if(button){button.disabled=true;button.textContent="กำลังส่งภาพไป Discord...";}
   if(status){status.textContent="กำลังสร้างและส่งภาพ Raid A และ Raid B...";status.className="message info";}
   try{
@@ -6264,6 +6264,7 @@ async function syncWarPartyImagesToDiscord(eventId=selectedWarEventId,automatic=
 }
 async function autoSyncWarDiscordIfLinked(eventId){
   if(!eventId||warDiscordSyncInProgress||!isManagement()||isRolePreviewActive())return;
+  for(const raid of ["A","B"])warRaidImageCache.delete(getWarRaidImageCacheKey(eventId,raid));
   const {data,error}=await supabaseClient.from("discord_embed_messages")
     .select("message_type").eq("event_key","war_party_images").eq("record_id",eventId)
     .in("message_type",["raid_a","raid_b"]);
