@@ -5315,7 +5315,7 @@ function renderWarLayout(eventId = selectedWarEventId) {
   publishButton?.classList.toggle("hidden",!isManagement()||!confirmed);
   if(publishButton)publishButton.textContent=published?"Publish อัปเดตรายชื่อ":"Publish";
   $("war-export-image")?.classList.toggle("hidden",!confirmed);
-  const sync=$("war-sync-discord");sync?.classList.toggle("hidden",!confirmed);if(sync){sync.disabled=true;sync.title="Discord Bot integration ยังไม่เปิดใช้งาน";}
+  const sync=$("war-sync-discord");sync?.classList.toggle("hidden",!isManagement()||!confirmed);if(sync){const supported=config.raidCount===2;sync.disabled=!supported||isRolePreviewActive();sync.title=supported?"เผยแพร่ภาพ Raid A และ Raid B ไป Discord และอัปเดตโพสต์เดิมเมื่อแก้ไขตี้":"การเผยแพร่แบบ 2 ภาพรองรับ Event ที่มี 2 Raid เท่านั้น";sync.textContent="เผยแพร่ / อัปเดตภาพ Raid A / Raid B";}
   const label=$("war-detail-stage-label");if(label)label.textContent=published?"PUBLISHED · สมาชิกมองเห็นแล้ว":confirmed?"DRAFT · ยืนยันรายชื่อแล้ว":"กำลังจัดตี้ · ยังไม่ยืนยัน";
   const notice=$("war-edit-notice");if(notice)notice.textContent=published?"วอร์นี้เผยแพร่แล้ว · ฝ่ายบริหารยังสามารถแก้ไขและบันทึกการจัดตี้ได้":"เลือก + ADD เพื่อจัดสมาชิกผ่านหน้าต่าง Party Management";
   if(boards)boards.innerHTML=letters.map((letter)=>`<div class="raid-section" data-raid-section="${letter}"><div class="raid-title"><span class="raid-badge raid-${letter.toLowerCase()}">${letter}</span><div class="raid-title-fields"><input class="war-name-input war-raid-name-input" type="text" maxlength="40" aria-label="ชื่อ Raid ${letter}" data-war-name-kind="raid" data-raid="${letter}" value="Raid ${letter}"><p>${config.mode==="practice"?"Practice battle formation":"Official battle formation"}</p></div></div><div id="raid-${letter.toLowerCase()}" class="raid-grid"></div></div>`).join("");
@@ -5659,6 +5659,7 @@ async function persistWarMemberToPartySlot(memberId,slot){
   :await supabaseClient.from("war_party_members").insert({party_id:slot.partyId,member_id:memberId,position:slot.position}).select().single();
  if(result.error)throw result.error;
  await loadSelectedWarEvent(currentWarAssignmentEventId);
+ void autoSyncWarDiscordIfLinked(currentWarAssignmentEventId);
  return true;
 }
 async function assignWarMemberToSlot(id){
@@ -5668,7 +5669,7 @@ async function assignWarMemberToSlot(id){
 }
 async function removeWarPartyMember(id,button){
  const event=allWarEvents.find(x=>x.id===currentWarAssignmentEventId);if(!isManagement()||!event||!id)return;if(button){button.disabled=true;button.textContent="กำลังนำออก...";}
- try{const r=await supabaseClient.from("war_party_members").delete().eq("id",id);if(r.error)throw r.error;await loadSelectedWarEvent(currentWarAssignmentEventId);closeWarAssignmentModal();}
+ try{const r=await supabaseClient.from("war_party_members").delete().eq("id",id);if(r.error)throw r.error;await loadSelectedWarEvent(currentWarAssignmentEventId);closeWarAssignmentModal();void autoSyncWarDiscordIfLinked(currentWarAssignmentEventId);}
  catch(e){alert("นำสมาชิกออกไม่สำเร็จ: "+(e.message||"กรุณาลองใหม่"));if(button)button.disabled=false;}
 }
 // ==========================================
@@ -5985,7 +5986,7 @@ function normalizeWarCaptureCloneColors(clonedDocument){
   });
 
 }
-async function captureWarDomElement(element,filename,event=null){
+async function captureWarDomElement(element,filename,event=null,returnBlob=false){
   if(!element)throw new Error("ไม่พบตารางที่ต้องการบันทึกภาพ");
   const html2canvas=await loadWarHtml2Canvas();
   if(document.fonts?.ready)await document.fonts.ready;
@@ -6207,8 +6208,61 @@ async function captureWarDomElement(element,filename,event=null){
     delete element.dataset.warExportCaptureTarget;
   }
   const blob=await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error("สร้างไฟล์ PNG ไม่สำเร็จ")),"image/png"));
+  if(returnBlob)return blob;
   deliverWarPng(blob,filename);
 }
+let warDiscordSyncInProgress=false;
+async function syncWarPartyImagesToDiscord(eventId=selectedWarEventId,automatic=false){
+  const event=allWarEvents.find(item=>item.id===eventId);
+  if(!event||!event.is_draft_confirmed||!isManagement()||isRolePreviewActive())return false;
+  if(getWarEventConfig(event).raidCount!==2){
+    const message="การเผยแพร่แบบ 2 ภาพรองรับ Event ที่มี Raid A และ Raid B เท่านั้น";
+    const status=$("war-sync-status");if(status){status.textContent=message;status.className="message error";}
+    if(!automatic)alert(message);
+    return false;
+  }
+  if(warDiscordSyncInProgress)return false;
+  warDiscordSyncInProgress=true;
+  const button=$("war-sync-discord"),status=$("war-sync-status");
+  const originalText=button?.textContent||"เผยแพร่ / อัปเดตภาพ Raid A / Raid B";
+  if(button){button.disabled=true;button.textContent="กำลังส่งภาพไป Discord...";}
+  if(status){status.textContent="กำลังสร้างและส่งภาพ Raid A และ Raid B...";status.className="message info";}
+  try{
+    for(const raid of ["A","B"]){
+      const section=document.querySelector('#war-raid-boards [data-raid-section="'+raid+'"]');
+      if(!section)throw new Error("ไม่พบตาราง Raid "+raid);
+      const filename="4AM-War-Raid-"+raid+"-"+getWarExportDate(eventId)+".png";
+      const blob=await captureWarDomElement(section,filename,event,true);
+      const form=new FormData();
+      form.set("event_id",eventId);
+      form.set("raid",raid);
+      form.set("image",blob,filename);
+      const result=await supabaseClient.functions.invoke("war-party-discord-publish",{body:form});
+      if(result.error)throw new Error(result.data?.message||result.error.message||"ส่งภาพ Raid "+raid+" ไม่สำเร็จ");
+      if(result.data?.success!==true)throw new Error(result.data?.message||"ส่งภาพ Raid "+raid+" ไม่สำเร็จ");
+    }
+    if(status){status.textContent=automatic?"Discord อัปเดตภาพ Raid A และ Raid B ตามการแก้ไขตี้แล้ว":"เผยแพร่ภาพ Raid A และ Raid B ไป Discord เรียบร้อยแล้ว";status.className="message success";}
+    return true;
+  }catch(error){
+    console.error("War Party Discord image sync failed:",error);
+    if(status){status.textContent="ซิงก์ภาพไป Discord ไม่สำเร็จ: "+(error.message||"กรุณาลองอีกครั้ง");status.className="message error";}
+    if(!automatic)alert("เผยแพร่ภาพจัดตี้วอร์ไม่สำเร็จ: "+(error.message||"กรุณาลองอีกครั้ง"));
+    return false;
+  }finally{
+    warDiscordSyncInProgress=false;
+    if(button){button.disabled=false;button.textContent=originalText;}
+  }
+}
+async function autoSyncWarDiscordIfLinked(eventId){
+  if(!eventId||warDiscordSyncInProgress||!isManagement()||isRolePreviewActive())return;
+  const {data,error}=await supabaseClient.from("discord_embed_messages")
+    .select("message_type").eq("event_key","war_party_images").eq("record_id",eventId)
+    .in("message_type",["raid_a","raid_b"]);
+  if(error){console.warn("War Party Discord registry check failed:",error);return;}
+  const linked=new Set((data||[]).map(row=>row.message_type));
+  if(linked.has("raid_a")&&linked.has("raid_b"))await syncWarPartyImagesToDiscord(eventId,true);
+}
+
 function getWarExportDate(eventId){
   const event=allWarEvents.find(item=>item.id===eventId)||warAttendanceEvents.find(item=>item.id===eventId);
   return event?.event_date||new Date().toISOString().slice(0,10);
@@ -8086,7 +8140,7 @@ function registerWarCreationEvents(){
   const previous=kind==="raid"?(rows.find(p=>p.raid_name)?.raid_name||`Raid ${input.dataset.raid}`):(rows[0]?.party_name||`${rows[0]?.raid||""}${rows[0]?.party_number||""}`);
   if(!clean){input.value=previous;return;}if(clean===previous)return;
   input.disabled=true;input.classList.add("is-saving");
-  try{const query=supabaseClient.from("war_parties").update(kind==="raid"?{raid_name:clean}:{party_name:clean});const result=kind==="raid"?await query.eq("event_id",currentWarAssignmentEventId).eq("raid",input.dataset.raid):await query.eq("id",input.dataset.partyId);if(result.error)throw result.error;rows.forEach(p=>{if(kind==="raid")p.raid_name=clean;else p.party_name=clean;});input.classList.remove("is-saving");input.classList.add("is-saved");}
+  try{const query=supabaseClient.from("war_parties").update(kind==="raid"?{raid_name:clean}:{party_name:clean});const result=kind==="raid"?await query.eq("event_id",currentWarAssignmentEventId).eq("raid",input.dataset.raid):await query.eq("id",input.dataset.partyId);if(result.error)throw result.error;rows.forEach(p=>{if(kind==="raid")p.raid_name=clean;else p.party_name=clean;});input.classList.remove("is-saving");input.classList.add("is-saved");void autoSyncWarDiscordIfLinked(currentWarAssignmentEventId);}
   catch(error){input.value=previous;input.classList.remove("is-saving");alert("บันทึกชื่อไม่สำเร็จ: "+error.message);}
   finally{input.disabled=false;}
  });
@@ -8121,7 +8175,7 @@ function registerWarCreationEvents(){
    try{
     const result=await supabaseClient.from("war_party_members").update({party_id:partyId,position}).eq("id",assignment.id);
     if(result.error)throw result.error;
-    await loadSelectedWarEvent(currentWarAssignmentEventId);
+    await loadSelectedWarEvent(currentWarAssignmentEventId);void autoSyncWarDiscordIfLinked(currentWarAssignmentEventId);
    }catch(error){console.error("War drag move failed:",error);alert("ย้ายสมาชิกไม่สำเร็จ: "+(error.message||"กรุณาลองใหม่"));}
   }
  });
@@ -8150,7 +8204,7 @@ function registerWarCreationEvents(){
   try{
    const result=await supabaseClient.from("war_party_members").delete().eq("id",assignment.id);
    if(result.error)throw result.error;
-   await loadSelectedWarEvent(currentWarAssignmentEventId);
+   await loadSelectedWarEvent(currentWarAssignmentEventId);void autoSyncWarDiscordIfLinked(currentWarAssignmentEventId);
   }catch(error){
    console.error("War drag unassign failed:",error);
    alert("นำสมาชิกออกจากตี้ไม่สำเร็จ: "+(error.message||"กรุณาลองใหม่"));
@@ -8170,7 +8224,7 @@ function registerWarCreationEvents(){
   $("war-create-open")?.addEventListener("click",()=>{if(!isManagement())return;selectedWarEventId=null;updateWarCreateMode();$("war-detail-stage")?.classList.add("hidden");$("war-create-panel")?.classList.remove("hidden");$("war-create-message")?.classList.add("hidden");$("war-create-panel")?.scrollIntoView({behavior:"smooth",block:"start"});});
   ["war-create-close","war-create-cancel"].forEach(id=>$(id)?.addEventListener("click",()=>$("war-create-panel")?.classList.add("hidden")));
   $("war-back-to-list")?.addEventListener("click",()=>{$("war-detail-stage")?.classList.add("hidden");$("war-events")?.scrollIntoView({behavior:"smooth",block:"start"});});
-  $("war-confirm-draft")?.addEventListener("click",confirmWarDraft);$("war-publish-event")?.addEventListener("click",publishWarEvent);$("war-export-image")?.addEventListener("click",exportWarImage);$("war-sync-discord")?.addEventListener("click",()=>alert("Discord Bot Sync ยังไม่เปิดใช้งานในขณะนี้"));
+  $("war-confirm-draft")?.addEventListener("click",confirmWarDraft);$("war-publish-event")?.addEventListener("click",publishWarEvent);$("war-export-image")?.addEventListener("click",exportWarImage);$("war-sync-discord")?.addEventListener("click",()=>syncWarPartyImagesToDiscord(selectedWarEventId,false));
   document.querySelectorAll('input[name="war-mode"]').forEach(input=>input.addEventListener("change",updateWarCreateMode));$("war-raid-count")?.addEventListener("change",updateWarCreateMode);$("war-create-form")?.addEventListener("submit",handleWarCreate);$("war-event-date-display")?.addEventListener("click",openWarDatePicker);$("war-start-time-display")?.addEventListener("click",openPracticeTimePicker);$("war-event-date")?.addEventListener("change",()=>{syncPracticeDateDisplay();});$("war-start-time")?.addEventListener("change",syncPracticeTimeDisplay);$("war-event-date-display")?.addEventListener("input",syncPracticeDateDisplay);$("war-event-date-display")?.addEventListener("blur",()=>{syncPracticeDateDisplay();const input=$("war-event-date-display"),parsed=$("war-event-date")?.value;if(parsed)input.value=formatWarDateDisplay(parsed);});$("war-start-time-display")?.addEventListener("input",syncPracticeTimeDisplay);$("war-start-time-display")?.addEventListener("blur",syncPracticeTimeDisplay);
   const dateInput=$("war-event-date");if(dateInput){const now=new Date(),today=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);dateInput.min=today;}updateWarCreateMode();
 }
