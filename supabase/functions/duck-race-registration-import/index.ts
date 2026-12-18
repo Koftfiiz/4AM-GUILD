@@ -80,7 +80,7 @@ Deno.serve(async (request: Request) => {
     const normalizedEntries = (entries || [])
       .map((entry: any) => ({
         display_name: String(entry.display_name || "").replace(/[\r\n\t]/g, " ").trim().slice(0, 32),
-        discord_user_id: /^\\d{17,20}$/.test(String(entry.discord_user_id || "")) ? String(entry.discord_user_id) : null
+        discord_user_id: /^\d{17,20}$/.test(String(entry.discord_user_id || "")) ? String(entry.discord_user_id) : null
       }))
       .filter((entry: any) => entry.display_name.length > 0);
     const names = normalizedEntries.map((entry: any) => entry.display_name);
