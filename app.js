@@ -5408,26 +5408,16 @@ function renderWarReserveSection(){
   :Array.from(new Map(warAssignmentSignups.filter(row=>row.status!=="cancelled"&&Number(row.queue_position)>=61).map(row=>[row.member_id,row])).values());
  const members=reserveRows.map(row=>{
   const member=allMembers.find(item=>item.user_id===row.member_id);if(!member)return null;
-  const assignment=currentWarPartyAssignments.find(item=>item.member_id===row.member_id);
-  const party=assignment?currentWarParties.find(item=>item.id===assignment.party_id):null;
-  const partyLabel=assignment?(party?.party_name||("ปาร์ตี้ "+(party?.party_number||"—"))):"ยังไม่จัดลงตี้";
-  const raidLabel=assignment?(party?.raid||assignment.raid||""):"";
-  return {member,assignment,partyLabel,raidLabel};
+  // Keep assigned reserves out of the lower reserve table; they remain visible in the roster summary above FILTER BY CLASS.
+  if(currentWarPartyAssignments.some(item=>item.member_id===row.member_id))return null;
+  return {member};
  }).filter(Boolean);
- // Keep the two urgent reserve members at the top so management can spot them quickly before publishing parties.
- const priorityReserveNames=["senpai naisho","zerenade"];
- members.sort((a,b)=>{
-  const ai=priorityReserveNames.indexOf(getMemberName(a.member).trim().toLocaleLowerCase());
-  const bi=priorityReserveNames.indexOf(getMemberName(b.member).trim().toLocaleLowerCase());
-  return (ai<0?priorityReserveNames.length:ai)-(bi<0?priorityReserveNames.length:bi);
- });
  const list=section.querySelector("#war-reserve-members");
- if(list)list.innerHTML=members.length?members.map(({member,assignment,partyLabel,raidLabel})=>{
-  const info=getClassInfo(getMemberClass(member)),isAssigned=Boolean(assignment),statusText=isAssigned?("จัดลง "+(raidLabel?"Raid "+raidLabel+" · ":"")+partyLabel):"ยังไม่จัดลงตี้";
-  const tagClass=isAssigned?"is-assigned":"is-unassigned";
-  const content=`<img class="war-slot-class-icon" src="${escapeHTML(info?.iconPath||"")}" alt="${escapeHTML(info?.name||"")}"><span class="war-member-identity"><strong class="slot-member-name">${escapeHTML(getMemberName(member))}</strong><small class="war-member-class">${escapeHTML(info?.name||getMemberClass(member))}</small><small class="war-reserve-assignment-status ${tagClass}">${escapeHTML(statusText)}</small></span><span class="war-member-skills" aria-label="Skill ของสมาชิก">${getMemberSkillIconsMarkup(member.user_id)}</span><span class="war-member-slot-edit">${!isAssigned&&isManagement()&&!isRolePreviewActive()?"ลากเพื่อจัดตี้":""}</span>`;
-  return isAssigned?`<div class="party-slot party-slot-filled war-member-slot war-reserve-member is-already-assigned" aria-label="${escapeHTML(getMemberName(member))} ${escapeHTML(statusText)}" style="--class-color:${info?.color||"#aaa"}">${content}</div>`:`<button class="party-slot party-slot-filled war-member-slot war-reserve-member" type="button" data-war-reserve-member="${escapeHTML(member.user_id)}" ${isManagement()&&!isRolePreviewActive()?"draggable=true":""} style="--class-color:${info?.color||"#aaa"}">${content}</button>`;
- }).join(""):'<p class="war-reserve-empty">ยังไม่มีสมาชิกที่ถูกกำหนดเป็นสำรอง</p>';
+ if(list)list.innerHTML=members.length?members.map(({member})=>{
+  const info=getClassInfo(getMemberClass(member));
+  const content="<img class=\"war-slot-class-icon\" src=\""+escapeHTML(info?.iconPath||"")+"\" alt=\""+escapeHTML(info?.name||"") + "\"><span class=\"war-member-identity\"><strong class=\"slot-member-name\">"+escapeHTML(getMemberName(member))+"</strong><small class=\"war-member-class\">"+escapeHTML(info?.name||getMemberClass(member))+"</small><small class=\"war-reserve-assignment-status is-unassigned\">ยังไม่จัดลงตี้</small></span><span class=\"war-member-skills\" aria-label=\"Skill ของสมาชิก\">"+getMemberSkillIconsMarkup(member.user_id)+"</span><span class=\"war-member-slot-edit\">"+(isManagement()&&!isRolePreviewActive()?"ลากเพื่อจัดตี้":"")+"</span>";
+  return "<button class=\"party-slot party-slot-filled war-member-slot war-reserve-member\" type=\"button\" data-war-reserve-member=\""+escapeHTML(member.user_id)+"\" "+(isManagement()&&!isRolePreviewActive()?"draggable=true":"")+" style=\"--class-color:"+ (info?.color||"#aaa") +"\">"+content+"</button>";
+ }).join(""):'<p class="war-reserve-empty">ยังไม่มีสมาชิกที่รอจัดตี้ในโซนสำรอง</p>';
  addWarRaidExportButton("R");
 }
 function getAssignedWarMemberIds(exceptAssignmentId = null) {
@@ -5657,6 +5647,16 @@ function renderWarAssignmentToolbar(raidCount=2){
  const leaveIds=new Set([...warAssignmentLeaves.filter(x=>x.status!=="rejected").map(x=>x.member_id),...warAssignmentRosterSnapshot.filter(x=>x.roster_status==="leave").map(x=>x.member_id)]);const teams=["A","B","C","D"].slice(0,raidCount).map(x=>`<button class="war-filter-chip" data-war-filter="${x}" type="button">Raid ${x}</button>`).join("");
  const classes=CLASS_DATA.map(info=>{const count=active.filter(x=>getMemberClass(x).toLowerCase()===info.name.toLowerCase()).length;return `<button class="war-class-filter" data-war-class-filter="${escapeHTML(info.name)}" type="button" title="${escapeHTML(info.name)}"><img src="${escapeHTML(info.iconPath)}" alt=""><span>${count}</span></button>`;}).join("");
  root.innerHTML=`<div class="war-assignment-filter-row"><div class="war-filter-group"><button class="war-filter-chip is-active" data-war-filter="all" type="button">สมาชิกทั้งหมด</button>${teams}<button class="war-filter-chip" data-war-filter="reserve" type="button">สำรองทั้งหมด ${reserveTotal} · เหลือ ${reserveRemaining}</button><button class="war-filter-chip" data-war-filter="leave" type="button">ลาวอร์ · ${leaveIds.size}</button><button class="war-filter-chip" data-war-filter="absent" type="button">ขาดวอร์ · ${warAssignmentAbsentees.length}</button></div></div><div class="war-assignment-search-row"><label class="war-assignment-search"><span>⌕</span><input id="war-assignment-search" type="search" placeholder="ค้นหาชื่อตัวละคร หรือ UID..." value="${escapeHTML(warAssignmentSearch)}"></label><button class="war-count-chip" data-war-filter="all" type="button">TOTAL <strong>${active.length}</strong></button><button class="war-count-chip is-reserve" data-war-filter="reserve" type="button">RESERVE <strong>${reserveTotal}</strong><span class="war-reserve-count-detail">จัดแล้ว ${reserveAssigned} · เหลือ ${reserveRemaining}</span></button></div><div class="war-assignment-class-row"><span class="war-filter-caption">FILTER BY CLASS</span><button class="war-class-filter is-active" data-war-class-filter="all" type="button">ALL</button>${classes}</div><div class="war-assignment-results" id="war-assignment-results" aria-label="ลากสมาชิกจากตี้มาวางที่นี่เพื่อนำออกจากตี้"></div>`;
+ const reserveOverview=reserveMembers.map(row=>{
+  const member=allMembers.find(item=>item.user_id===row.member_id);if(!member)return "";
+  const assignment=currentWarPartyAssignments.find(item=>item.member_id===row.member_id);
+  const party=assignment?currentWarParties.find(item=>item.id===assignment.party_id):null;
+  const status=assignment?"จัดลง "+(party?.raid?"Raid "+party.raid+" · ":"")+(party?.party_name||("ปาร์ตี้ "+(party?.party_number||"—"))):"ยังไม่จัดลงตี้";
+  return "<span class=\"war-reserve-roster-name\"><strong>"+escapeHTML(getMemberName(member))+"</strong><small>"+escapeHTML(status)+"</small></span>";
+ }).filter(Boolean).join("");
+ const summary=document.createElement("div");summary.className="war-reserve-roster-summary";
+ summary.innerHTML="<strong>รายชื่อสมาชิกสำรองทั้งหมด ("+reserveTotal+")</strong><div class=\"war-reserve-roster-list\">"+(reserveOverview||"<span>ยังไม่มีรายชื่อสำรอง</span>")+"</div>";
+ root.insertBefore(summary,root.querySelector(".war-assignment-search-row"));
  applyWarAssignmentMemberFilters();
 }
 function applyWarAssignmentMemberFilters(){
