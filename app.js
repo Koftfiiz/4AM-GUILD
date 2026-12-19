@@ -8223,9 +8223,22 @@ function registerWarCreationEvents(){
    const removed=await supabaseClient.from("war_party_members").delete().eq("id",assignmentId);
    if(removed.error)throw removed.error;
   }
-  const updated=await supabaseClient.from("war_event_roster_snapshots").update({roster_status:"reserve"}).eq("event_id",currentWarAssignmentEventId).eq("member_id",memberId).select("member_id").maybeSingle();
+  const updated=await supabaseClient.from("war_event_roster_snapshots").update({roster_status:"reserve",updated_at:new Date().toISOString()}).eq("event_id",currentWarAssignmentEventId).eq("member_id",memberId).select("member_id").maybeSingle();
   if(updated.error)throw updated.error;
-  if(!updated.data)throw new Error("ไม่พบข้อมูล Snapshot ของสมาชิกคนนี้");
+  if(!updated.data){
+   const signup=warAssignmentSignups.find(row=>row.member_id===memberId&&row.status!=="cancelled");
+   if(!signup)throw new Error("ไม่พบข้อมูลการลงชื่อของสมาชิกในกิจกรรมนี้");
+   const originalStatus=Number(signup.queue_position)>=61?"reserve":"signed_up";
+   const inserted=await supabaseClient.from("war_event_roster_snapshots").insert({
+    event_id:currentWarAssignmentEventId,
+    member_id:memberId,
+    signup_id:signup.id,
+    original_status:originalStatus,
+    roster_status:"reserve"
+   }).select("member_id").maybeSingle();
+   if(inserted.error)throw inserted.error;
+   if(!inserted.data)throw new Error("สร้างข้อมูลสำรองของสมาชิกไม่สำเร็จ");
+  }
   await loadSelectedWarEvent(currentWarAssignmentEventId);
   void autoSyncWarDiscordIfLinked(currentWarAssignmentEventId);
  };
@@ -8233,7 +8246,7 @@ function registerWarCreationEvents(){
  reserveDropZone?.addEventListener("dragleave",e=>{const zone=e.target.closest("[data-war-reserve-dropzone]");if(zone&&!zone.contains(e.relatedTarget))zone.classList.remove("is-war-drop-active");});
  reserveDropZone?.addEventListener("drop",async e=>{
   const zone=e.target.closest("[data-war-reserve-dropzone]");if(!zone)return;
-  const payload=getWarDragPayload(e);if(!["pool","assigned"].includes(payload.type))return;
+  const payload=getWarDragPayload(e);if(!["pool","assigned","reserve"].includes(payload.type))return;
   e.preventDefault();e.stopPropagation();zone.classList.remove("is-war-drop-active");
   if(!isManagement()||isRolePreviewActive())return;
   try{await saveMemberAsReserve(payload.memberId,payload.assignmentId||null);}
