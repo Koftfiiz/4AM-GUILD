@@ -10378,9 +10378,12 @@ body.activity-lightbox-open{overflow:hidden}
 .raid-badge.raid-reserve { background: linear-gradient(180deg, #a5283a, #59121d); box-shadow: 0 0 14px rgba(200,30,46,.28); }
 .war-reserve-dropzone { min-height: 76px; padding: 14px; border: 1px dashed rgba(217,45,69,.48); border-radius: 8px; background: rgba(26,8,12,.42); transition: border-color .18s, background .18s; }
 .war-reserve-dropzone.is-war-drop-active { border-color: #ef5368; background: rgba(100,18,32,.22); }
-.war-reserve-members { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
-.war-reserve-member { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; max-width: 100%; padding: 7px 11px; border: 1px solid var(--class-color, #777); border-radius: 6px; color: #f5e9eb; background: rgba(8,6,8,.88); font: 600 15px var(--font, inherit); cursor: grab; }
-.war-reserve-member img { width: 23px; height: 23px; object-fit: contain; flex: 0 0 auto; }
-.war-reserve-member span { overflow-wrap: anywhere; }
+.war-reserve-members { display: grid; grid-template-columns: repeat(5, minmax(260px, 1fr)); gap: 8px; align-items: stretch; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: thin; }
+#page-war .war-reserve-member { width: 100%; min-width: 260px; min-height: 64px; justify-content: flex-start; text-align: left; cursor: grab; }
+#page-war .war-reserve-member .war-member-identity { min-width: 0; flex: 1 1 auto; }
+#page-war .war-reserve-member .slot-member-name { overflow-wrap: anywhere; }
+#page-war .war-reserve-member .war-member-slot-edit { white-space: nowrap; }
 .war-reserve-member.is-war-dragging { opacity: .42; }
-.war-reserve-empty { margin: 0; color: var(--muted); font-size: 15px; }
+.war-reserve-empty { grid-column: 1 / -1; margin: 0; padding: 18px; color: var(--muted); font-size: 15px; text-align: center; }
+@media(max-width: 900px) { .war-reserve-members { grid-template-columns: repeat(3, minmax(260px, 1fr)); } }
+@media(max-width: 600px) { .war-reserve-members { grid-template-columns: minmax(0, 1fr); overflow: visible; } #page-war .war-reserve-member { min-width: 0; } }
