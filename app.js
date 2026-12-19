@@ -5266,7 +5266,7 @@ function isWarEventCompletedForArchive(event) {
   if (!event || event.status === "cancelled") return false;
   if (["completed","complete","ended","finished"].includes(String(event.status||"").toLowerCase())) return true;
   const date=String(event.event_date||"").slice(0,10);
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return false;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   const config=getWarEventConfig(event);
   // Official Guild War end time follows the agreed round schedule:
   // one round ends 20:30; two rounds end 21:00 (Bangkok time).
@@ -5292,7 +5292,7 @@ function renderWarEvents() {
   });
   const renderCard=event=>{
     const config=getWarEventConfig(event),stage=getWarEventStage(event);
-    const description=String(event.description||"").replace(/\\[\\[WAR_CONFIG:\\s*\\{.*?\\}\\s*\\]\\]/g,"").trim();
+    const description=String(event.description||"").replace(/\[\[WAR_CONFIG:\s*\{.*?\}\s*\]\]/g,"").trim();
     const label=stage==="cancelled"?"CANCELLED":stage==="published"?"PUBLISHED":stage==="draft"?"DRAFT":"กำลังจัดตี้";
     const partyCount=config.raidCount*5,memberCapacity=config.raidCount*30;
     const deleteAction=event.registration_type==="official"&&!event.created_by?"":'<button class="btn btn-danger btn-sm" type="button" data-war-delete="'+escapeHTML(event.id)+'">ลบวอร์</button>';
