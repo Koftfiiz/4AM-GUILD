@@ -5262,14 +5262,37 @@ function getWarEventStage(event) {
   if (event?.is_draft_confirmed) return "draft";
   return "arranging";
 }
+function isWarEventCompletedForArchive(event) {
+  if (!event || event.status === "cancelled") return false;
+  if (["completed","complete","ended","finished"].includes(String(event.status||"").toLowerCase())) return true;
+  const date=String(event.event_date||"").slice(0,10);
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return false;
+  const config=getWarEventConfig(event);
+  // Official Guild War end time follows the agreed round schedule:
+  // one round ends 20:30; two rounds end 21:00 (Bangkok time).
+  if(config.mode==="official") {
+    const endTime=(config.rounds?.length||1)>=2?"21:00":"20:30";
+    const endAt=Date.parse(date+"T"+endTime+":00+07:00");
+    return Number.isFinite(endAt)&&Date.now()>=endAt;
+  }
+  // Scrims have no fixed duration; archive them only after their calendar day.
+  const bangkokToday=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Bangkok",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  return date<bangkokToday;
+}
 function renderWarEvents() {
   const container = $("war-events");
   if (!container) return;
   if (!isManagement()) { container.innerHTML = ""; return; }
   if (!allWarEvents.length) { showEmpty(container,"No War Events","ยังไม่มีกิจกรรม Guild War · กด “สร้างตี้วอร์” เพื่อเริ่มต้น"); return; }
-  container.innerHTML = allWarEvents.map(event => {
-    const config=getWarEventConfig(event), stage=getWarEventStage(event);
-    const description=String(event.description||"").replace(/\[\[WAR_CONFIG:\s*\{.*?\}\s*\]\]/g,"").trim();
+  const active=[],completed=[],cancelled=[];
+  allWarEvents.forEach(event=>{
+    if(event.status==="cancelled") cancelled.push(event);
+    else if(isWarEventCompletedForArchive(event)) completed.push(event);
+    else active.push(event);
+  });
+  const renderCard=event=>{
+    const config=getWarEventConfig(event),stage=getWarEventStage(event);
+    const description=String(event.description||"").replace(/\\[\\[WAR_CONFIG:\\s*\\{.*?\\}\\s*\\]\\]/g,"").trim();
     const label=stage==="cancelled"?"CANCELLED":stage==="published"?"PUBLISHED":stage==="draft"?"DRAFT":"กำลังจัดตี้";
     const partyCount=config.raidCount*5,memberCapacity=config.raidCount*30;
     const deleteAction=event.registration_type==="official"&&!event.created_by?"":'<button class="btn btn-danger btn-sm" type="button" data-war-delete="'+escapeHTML(event.id)+'">ลบวอร์</button>';
@@ -5277,7 +5300,11 @@ function renderWarEvents() {
       ? `ซ้อมวอร์ ${formatDate(event.event_date)} · ${formatTime(event.start_time)} น. · ${config.raidCount} Raid · ${partyCount} ปาร์ตี้ · รองรับ ${memberCapacity} คน`
       : `วอร์จริงวันเสาร์ ${formatDate(event.event_date)} · ${config.rounds?.length||1} รอบ (${(config.rounds?.length?config.rounds:[formatTime(event.start_time)]).join(" / ")}) น. · ${config.raidCount} Raid · ${partyCount} ปาร์ตี้ · รองรับ ${memberCapacity} คน`;
     return `<article class="war-event-card war-event-card-selectable"><div class="war-event-main"><h3>${escapeHTML(event.event_name)}</h3><p>${eventDetail}</p>${description?`<small>${escapeHTML(description)}</small>`:""}</div><div class="war-event-actions"><span class="war-stage-badge war-stage-${stage}">${label}</span><button class="btn btn-outline btn-sm" type="button" data-war-open="${escapeHTML(event.id)}">${stage==="published"?"ดูรายละเอียด":"จัดการตี้"}</button>${deleteAction}</div></article>`;
-  }).join("");
+  };
+  const renderArchive=(items,title,icon)=>items.length?`<details class="war-event-archive"><summary><span class="war-event-archive-title">${icon} ${title}</span><span class="war-event-archive-count">${items.length} รายการ</span><span class="war-event-archive-chevron">⌄</span></summary><div class="war-event-archive-list">${items.map(renderCard).join("")}</div></details>`:"";
+  container.innerHTML=(active.length?'<div class="war-event-current-list">'+active.map(renderCard).join("")+'</div>':'<div class="war-event-list-empty">ไม่มีวอร์ที่กำลังดำเนินการหรือกำลังจะมาถึง</div>')+
+    renderArchive(completed,"วอร์ที่จบไปแล้ว","✓")+
+    renderArchive(cancelled,"กิจกรรมที่ยกเลิกแล้ว","×");
 }
 
 function getWarEventConfig(event) {
@@ -8170,15 +8197,32 @@ function registerWarCreationEvents(){
  $("war-raid-boards")?.addEventListener("focusout",async e=>{
   const input=e.target.closest("[data-war-name-kind]");if(!input||!isManagement()||isRolePreviewActive())return;
   const kind=input.dataset.warNameKind,clean=input.value.trim();
-  const rows=kind==="raid"?currentWarParties.filter(p=>p.raid===input.dataset.raid):currentWarParties.filter(p=>p.id===input.dataset.partyId);
+  let rows=kind==="raid"?currentWarParties.filter(p=>p.raid===input.dataset.raid):currentWarParties.filter(p=>p.id===input.dataset.partyId);
   const previous=kind==="raid"?(rows.find(p=>p.raid_name)?.raid_name||`Raid ${input.dataset.raid}`):(rows[0]?.party_name||`${rows[0]?.raid||""}${rows[0]?.party_number||""}`);
   if(!clean){input.value=previous;return;}if(clean===previous)return;
   input.disabled=true;input.classList.add("is-saving");
-  try{const query=supabaseClient.from("war_parties").update(kind==="raid"?{raid_name:clean}:{party_name:clean});const result=kind==="raid"?await query.eq("event_id",currentWarAssignmentEventId).eq("raid",input.dataset.raid):await query.eq("id",input.dataset.partyId);if(result.error)throw result.error;rows.forEach(p=>{if(kind==="raid")p.raid_name=clean;else p.party_name=clean;});input.classList.remove("is-saving");input.classList.add("is-saved");void autoSyncWarDiscordIfLinked(currentWarAssignmentEventId);}
+  try{
+    if(kind==="raid"&&!rows.length){
+      const raid=input.dataset.raid;
+      const seed=Array.from({length:5},(_,index)=>({event_id:currentWarAssignmentEventId,raid,raid_name:clean,party_number:index+1,party_name:raid+(index+1)}));
+      const inserted=await supabaseClient.from("war_parties").insert(seed).select("id,event_id,raid,raid_name,party_number,party_name,war_party_members(id,member_id,position)");
+      if(inserted.error)throw inserted.error;
+      rows=inserted.data||[];currentWarParties.push(...rows);
+    }else{
+      const query=supabaseClient.from("war_parties").update(kind==="raid"?{raid_name:clean}:{party_name:clean});
+      const result=kind==="raid"?await query.eq("event_id",currentWarAssignmentEventId).eq("raid",input.dataset.raid):await query.eq("id",input.dataset.partyId);
+      if(result.error)throw result.error;
+      rows.forEach(p=>{if(kind==="raid")p.raid_name=clean;else p.party_name=clean;});
+    }
+    input.classList.remove("is-saving");input.classList.add("is-saved");void autoSyncWarDiscordIfLinked(currentWarAssignmentEventId);
+  }
   catch(error){input.value=previous;input.classList.remove("is-saving");alert("บันทึกชื่อไม่สำเร็จ: "+error.message);}
   finally{input.disabled=false;}
  });
  $("war-raid-boards")?.addEventListener("keydown",e=>{const input=e.target.closest("[data-war-name-kind]");if(input&&e.key==="Enter"){e.preventDefault();input.blur();}});
+ // Prevent browser text/plain drops from inserting serialized drag payloads into Raid name inputs.
+ $("war-raid-boards")?.addEventListener("dragover",e=>{if(e.target.closest("[data-war-name-kind]")){e.preventDefault();e.stopPropagation();}},true);
+ $("war-raid-boards")?.addEventListener("drop",e=>{if(e.target.closest("[data-war-name-kind]")){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();}},true);
 
  // Keep a local payload as a reliable fallback: browsers (notably Firefox) hide
  // DataTransfer.getData() during dragover, so drop zones must not depend on it.
