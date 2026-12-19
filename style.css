@@ -10383,6 +10383,7 @@ body.activity-lightbox-open{overflow:hidden}
 #page-war .war-reserve-member .war-member-identity { min-width: 0; flex: 1 1 auto; }
 #page-war .war-reserve-member .slot-member-name { overflow-wrap: anywhere; }
 #page-war .war-reserve-member .war-member-slot-edit { white-space: nowrap; }
+#page-war .war-reserve-assignment-status{display:block;margin-top:4px;font-size:14px;font-weight:750;line-height:1.3;white-space:normal}#page-war .war-reserve-assignment-status.is-assigned{color:#f0bdc5}#page-war .war-reserve-assignment-status.is-unassigned{color:#9fd8b4}#page-war .war-reserve-member.is-already-assigned{cursor:default;opacity:.88}#page-war .war-reserve-member.is-already-assigned .war-member-slot-edit{display:none}
 .war-reserve-member.is-war-dragging { opacity: .42; }
 .war-reserve-empty { grid-column: 1 / -1; margin: 0; padding: 18px; color: var(--muted); font-size: 15px; text-align: center; }
 @media(max-width: 900px) { .war-reserve-members { grid-template-columns: repeat(3, minmax(260px, 1fr)); } }
