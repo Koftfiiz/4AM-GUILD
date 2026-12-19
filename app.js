@@ -5633,7 +5633,9 @@ function getWarAssignmentRosterMembers(){
  const signupIds=new Set(warAssignmentSignups.filter(x=>x.status!=="cancelled").map(x=>x.member_id));
  const managementAddedIds=new Set(warAssignmentRosterSnapshot.filter(x=>x.roster_status==="added_by_management").map(x=>x.member_id));
  const snapshotIds=new Set(warAssignmentRosterSnapshot.map(x=>x.member_id));
- return allMembers.filter(m=>(m.active===true||snapshotIds.has(m.user_id))&&(signupIds.has(m.user_id)||managementAddedIds.has(m.user_id)));
+ // Snapshot is the authoritative roster after signup closes. Include reserve and
+ // other snapshot members even if their signup row is no longer present.
+ return allMembers.filter(m=>(m.active===true||snapshotIds.has(m.user_id))&&(signupIds.has(m.user_id)||managementAddedIds.has(m.user_id)||snapshotIds.has(m.user_id)));
 }
 function renderWarAssignmentToolbar(raidCount=2){
  const root=$("war-assignment-toolbar");if(!root)return;const active=getWarAssignmentRosterMembers(),reserve=warAssignmentRosterSnapshot.length?warAssignmentRosterSnapshot.filter(x=>x.roster_status==="reserve"&&!currentWarPartyAssignments.some(a=>a.member_id===x.member_id)).length:warAssignmentSignups.filter(x=>Number(x.queue_position)>=61).length;
