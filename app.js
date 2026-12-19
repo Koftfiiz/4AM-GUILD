@@ -5414,6 +5414,13 @@ function renderWarReserveSection(){
   const raidLabel=assignment?(party?.raid||assignment.raid||""):"";
   return {member,assignment,partyLabel,raidLabel};
  }).filter(Boolean);
+ // Keep the two urgent reserve members at the top so management can spot them quickly before publishing parties.
+ const priorityReserveNames=["senpai naisho","zerenade"];
+ members.sort((a,b)=>{
+  const ai=priorityReserveNames.indexOf(getMemberName(a.member).trim().toLocaleLowerCase());
+  const bi=priorityReserveNames.indexOf(getMemberName(b.member).trim().toLocaleLowerCase());
+  return (ai<0?priorityReserveNames.length:ai)-(bi<0?priorityReserveNames.length:bi);
+ });
  const list=section.querySelector("#war-reserve-members");
  if(list)list.innerHTML=members.length?members.map(({member,assignment,partyLabel,raidLabel})=>{
   const info=getClassInfo(getMemberClass(member)),isAssigned=Boolean(assignment),statusText=isAssigned?("จัดลง "+(raidLabel?"Raid "+raidLabel+" · ":"")+partyLabel):"ยังไม่จัดลงตี้";
