@@ -3674,7 +3674,11 @@ function renderPortfolioSelectedFiles() {
         { key: "cultivation", label: "คัมภีร์หู่เฉียน (หน้าฝึกฝน)", hint: "ภาพข้อมูลและรายละเอียดคัมภีร์หู่เฉียน" },
         { key: "hero_skills", label: "ขั้นสกิลเหล่าผู้กล้า / อัลติ", hint: "ภาพขั้นสกิลและอัลติ" }
       ]
-    : [
+    : portfolioType === "wooden_dps"
+      ? [
+          { key: "stats", label: "ผลทดสอบ DPS ตีหุ่นไม้", hint: "ภาพหน้าจอผลทดสอบ DPS จากการตีหุ่นไม้" }
+        ]
+      : [
         { key: "stats", label: "Stats ตัวละคร", hint: "ค่าสถานะและรายละเอียดตัวละคร" },
         { key: "inner_power", label: "กำลังภายใน", hint: "ภาพข้อมูลกำลังภายใน" },
         { key: "affixes", label: "ออฟสร้าง", hint: "ภาพออฟสร้าง" },
@@ -3898,14 +3902,22 @@ async function savePortfolioCrop() {
   finally { button.disabled=false; button.textContent="ใช้ภาพนี้เป็นหน้าปก"; }
 }
 
+function getPortfolioTypeLabel(portfolioType) {
+  return portfolioType === "cultivation_skills" ? "คัมภีร์หู่เฉียน / ขั้นสกิล"
+    : portfolioType === "wooden_dps" ? "DPS ตีหุ่นไม้"
+    : portfolioType === "pve" ? "PvE Build" : "PvP Build";
+}
+
 function setPortfolioTitlePlaceholder(portfolioType = $("portfolio-type")?.value || "pvp") {
   const titleInput = $("portfolio-title");
   if (!titleInput) return;
-  titleInput.placeholder = portfolioType === "pve"
-    ? "เช่น PvE เทสหุ่น, PvE ดัน (ไฟทอง), PvE ดัน (ฟูลแทงค์), PvE ฟูลซัพ ฯลฯ"
-    : portfolioType === "pvp"
-      ? "เช่น GvG ดินไฟ, GvG ไฟทอง, GvG ตีป้อม, GvG Heal, GvG ฟูลแทงค์ ฯลฯ"
-      : "เช่น ดินไฟ, DPS, Support";
+  titleInput.placeholder = portfolioType === "wooden_dps"
+    ? "เช่น DPS 280K, DPS 350K"
+    : portfolioType === "pve"
+      ? "เช่น PvE เทสหุ่น, PvE ดัน (ไฟทอง), PvE ดัน (ฟูลแทงค์), PvE ฟูลซัพ ฯลฯ"
+      : portfolioType === "pvp"
+        ? "เช่น GvG ดินไฟ, GvG ไฟทอง, GvG ตีป้อม, GvG Heal, GvG ฟูลแทงค์ ฯลฯ"
+        : "เช่น ดินไฟ, DPS, Support";
 }
 
 function setPortfolioTitleFieldVisibility(portfolioType = $("portfolio-type")?.value || "pvp") {
@@ -4218,7 +4230,9 @@ async function openPortfolioDetail(portfolioId, selectedVersionId = null) {
   const portfolioType = snapshot.portfolio_type || portfolio.portfolio_type;
   const title = portfolioType === "cultivation_skills"
     ? "คัมภีร์หู่เฉียน / ขั้นสกิล"
-    : (/^build\b/i.test(snapshot.title || "") ? snapshot.title : "Build " + (snapshot.title || "Untitled"));
+    : portfolioType === "wooden_dps"
+      ? (snapshot.title || "DPS ตีหุ่นไม้")
+      : (/^build\b/i.test(snapshot.title || "") ? snapshot.title : "Build " + (snapshot.title || "Untitled"));
   const sectionLabels = {
     cultivation:"คัมภีร์หู่เฉียน",
     hero_skills:"ขั้นสกิลเหล่าผู้กล้า / อัลติ",
@@ -4252,7 +4266,7 @@ async function openPortfolioDetail(portfolioId, selectedVersionId = null) {
 
   body.innerHTML =
     '<div class="portfolio-detail-heading"><span class="portfolio-type-chip">' +
-    escapeHTML(portfolioType === "cultivation_skills" ? "คัมภีร์หู่เฉียน / ขั้นสกิล" : portfolioType === "pve" ? "PvE Build" : "PvP Build") +
+    escapeHTML(getPortfolioTypeLabel(portfolioType)) +
     '</span><h2 id="portfolio-detail-title">' + escapeHTML(title) + '</h2>' +
     '<p class="portfolio-detail-owner">' + escapeHTML(owner ? getMemberName(owner) : "Guild Member") + '</p>' +
     '<div class="portfolio-card-tags">' + classes.map(name => '<span class="portfolio-card-tag">' + escapeHTML(name) + '</span>').join("") + '</div>' +
@@ -4375,9 +4389,9 @@ async function renderPortfolios() {
         ${imageUrl ? `<img class="portfolio-card-image" src="${escapeHTML(imageUrl)}" alt="${escapeHTML(portfolio.title)}" loading="lazy">` : '<div class="portfolio-card-no-image">4AM GUILD</div>'}
         <div class="portfolio-card-content">
           <div class="portfolio-card-owner">${escapeHTML(ownerName)}</div>
-          <span class="portfolio-type-chip">${portfolio.portfolio_type === "cultivation_skills" ? "คัมภีร์หู่เฉียน / ขั้นสกิล" : portfolio.portfolio_type === "pve" ? "PvE Build" : "PvP Build"}</span>
+          <span class="portfolio-type-chip">${escapeHTML(getPortfolioTypeLabel(portfolio.portfolio_type))}</span>
           <div class="portfolio-card-tags">${classTags || '<span class="portfolio-card-tag">Unassigned</span>'}</div>
-          <h3>${escapeHTML(portfolio.portfolio_type === "cultivation_skills" ? "คัมภีร์หู่เฉียน / ขั้นสกิล" : (/^build\b/i.test(portfolio.title||"")?(portfolio.title||"Untitled"):"Build "+(portfolio.title||"Untitled")))}</h3>
+          <h3>${escapeHTML(portfolio.portfolio_type === "cultivation_skills" ? "คัมภีร์หู่เฉียน / ขั้นสกิล" : portfolio.portfolio_type === "wooden_dps" ? (portfolio.title || "DPS ตีหุ่นไม้") : (/^build\b/i.test(portfolio.title||"")?(portfolio.title||"Untitled"):"Build "+(portfolio.title||"Untitled")))}</h3>
           <p>${escapeHTML(portfolio.description || "")}</p>
           <div class="portfolio-card-footer">
             <small>${images.length} รูป · ${portfolio.portfolio_versions?.length || 1} เวอร์ชัน · ล่าสุด ${formatDate(portfolio.current_version?.created_at || portfolio.created_at)}</small>
@@ -4862,7 +4876,7 @@ async function deletePortfolioFolder(portfolioId, button) {
   }
   const label = portfolio.portfolio_type === "cultivation_skills"
     ? "คัมภีร์หู่เฉียน / ขั้นสกิล"
-    : (portfolio.title || "แฟ้มผลงาน");
+    : (portfolio.title || getPortfolioTypeLabel(portfolio.portfolio_type));
   if (!confirm("ยืนยันลบแฟ้ม “" + label + "” ถาวรหรือไม่?\n\nระบบจะลบแฟ้มนี้พร้อม Versions รูปภาพ และผลตรวจทั้งหมดของแฟ้มนี้\n\nแฟ้มอื่นของคุณจะไม่ได้รับผลกระทบ\n\nหากแฟ้มนี้มีประวัติการส่ง PATCH ระบบจะไม่อนุญาตให้ลบ เพื่อรักษาประวัติการส่งงาน")) return;
 
   if (button) { button.disabled = true; button.textContent = "…"; }
@@ -5013,11 +5027,11 @@ function registerPortfolioEvents() {
     document.querySelectorAll("[data-portfolio-type]").forEach(button => button.classList.toggle("is-selected", button === choice));
     $("portfolio-type-step")?.classList.add("hidden");
     $("portfolio-create-form")?.classList.remove("hidden");
-    const isSpecial = choice.dataset.portfolioType === "cultivation_skills";
-    setPortfolioTitleFieldVisibility(choice.dataset.portfolioType);
-    setPortfolioTitlePlaceholder(choice.dataset.portfolioType);
-    $("portfolio-title-label").textContent = "ชื่อ Build";
-    $("portfolio-form-heading")?.querySelector("h3")?.replaceChildren(document.createTextNode(isSpecial ? "สร้างแฟ้มคัมภีร์หู่เฉียน / ขั้นสกิล" : choice.dataset.portfolioType === "pve" ? "สร้างแฟ้ม PvE Build" : "สร้างแฟ้ม PvP Build"));
+    const selectedType = choice.dataset.portfolioType;
+    setPortfolioTitleFieldVisibility(selectedType);
+    setPortfolioTitlePlaceholder(selectedType);
+    $("portfolio-title-label").textContent = selectedType === "wooden_dps" ? "ชื่อผลงาน" : "ชื่อ Build";
+    $("portfolio-form-heading")?.querySelector("h3")?.replaceChildren(document.createTextNode("สร้างแฟ้ม " + getPortfolioTypeLabel(selectedType)));
     renderPortfolioSelectedFiles();
   });
 
