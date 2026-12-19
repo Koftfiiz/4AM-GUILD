@@ -10404,3 +10404,11 @@ body.activity-lightbox-open{overflow:hidden}
 #war-events .war-event-archive-list .war-event-card{margin-top:9px}
 #war-events .war-event-list-empty{padding:15px;border:1px dashed rgba(220,55,72,.18);border-radius:9px;color:#a99ca0;font-size:15px;text-align:center}
 @media(max-width:640px){#war-events .war-event-archive>summary{gap:8px;padding:11px}#war-events .war-event-archive-title{font-size:15px}}
+
+/* Reserve roster summary belongs to the FILTER BY CLASS toolbar, not the lower reserve party table. */
+.war-reserve-roster-summary{display:grid;gap:8px;margin:10px 0 12px;padding:12px 14px;border:1px solid rgba(220,55,72,.22);border-radius:10px;background:rgba(20,15,17,.72)}
+.war-reserve-roster-summary>strong{font-size:15px;color:#f1e4e6}
+.war-reserve-roster-list{display:flex;flex-wrap:wrap;gap:8px}
+.war-reserve-roster-name{display:inline-flex;align-items:center;gap:7px;padding:6px 9px;border:1px solid rgba(255,255,255,.09);border-radius:8px;background:rgba(255,255,255,.035)}
+.war-reserve-roster-name strong{font-size:14px;color:#f4e9eb}
+.war-reserve-roster-name small{font-size:14px;color:#c5aeb3}
