@@ -5384,7 +5384,7 @@ function renderWarReserveSection(){
  const list=section.querySelector("#war-reserve-members");
  if(list)list.innerHTML=members.length?members.map(member=>{
   const info=getClassInfo(getMemberClass(member));
-  return `<button class="war-reserve-member" type="button" data-war-reserve-member="${escapeHTML(member.user_id)}" ${isManagement()&&!isRolePreviewActive()?'draggable="true"':""} style="--class-color:${info?.color||"#aaa"}"><img src="${escapeHTML(info?.iconPath||"")}" alt=""><span>${escapeHTML(getMemberName(member))}</span></button>`;
+  return `<button class="party-slot party-slot-filled war-member-slot war-reserve-member" type="button" data-war-reserve-member="${escapeHTML(member.user_id)}" ${isManagement()&&!isRolePreviewActive()?'draggable="true"':""} style="--class-color:${info?.color||"#aaa"}"><img class="war-slot-class-icon" src="${escapeHTML(info?.iconPath||"")}" alt="${escapeHTML(info?.name||"")}"><span class="war-member-identity"><strong class="slot-member-name">${escapeHTML(getMemberName(member))}</strong><small class="war-member-class">${escapeHTML(info?.name||getMemberClass(member))}</small></span><span class="war-member-skills" aria-label="Skill ของสมาชิก">${getMemberSkillIconsMarkup(member.user_id)}</span><span class="war-member-slot-edit">${isManagement()&&!isRolePreviewActive()?"ลากเพื่อจัดตี้":""}</span></button>`;
  }).join(""):'<p class="war-reserve-empty">ลากสมาชิกมาวางที่นี่เพื่อกำหนดเป็นสำรอง</p>';
  addWarRaidExportButton("R");
 }
