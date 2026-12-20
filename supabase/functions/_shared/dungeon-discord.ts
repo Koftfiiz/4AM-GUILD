@@ -37,14 +37,6 @@ export function buildDungeonSignupEmbed(
   closed = false,
   signups: Array<Record<string, any>> = []
 ) {
-  const roundsText = rounds.length
-    ? rounds.map((round) =>
-      "รอบ " + String(round.round_number).padStart(2, "0") +
-      " · " + formatDungeonTime(round.start_time) + " น. · " +
-      (round.team_preset === "two_tank" ? "Tank 2 คน" : "Tank 1 คน")
-    ).join("\n")
-    : "ยังไม่มีรอบ · ฝ่ายบริหารจะเพิ่มรอบในภายหลัง";
-
   const dungeon = String(eventRow.dungeon_name || "ลงดันประจำสัปดาห์").slice(0, 180);
   const boss = String(eventRow.boss_name || "").trim().slice(0, 100);
   const description = [
@@ -91,11 +83,7 @@ export function buildDungeonSignupEmbed(
     fields: [
       { name: "คิว 1–40", value: leftValue.slice(0, 1024), inline: true },
       { name: "คิว 41–80", value: rightValue.slice(0, 1024), inline: true },
-      {
-        name: closed ? "รอบของกิจกรรมนี้" : "รอบที่เปิดรับสมัคร",
-        value: roundsText.slice(0, 1024),
-        inline: false
-      }
+
     ],
     image: { url: DUNGEON_ATTENDANCE_IMAGE },
     footer: {
