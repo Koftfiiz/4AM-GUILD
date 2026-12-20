@@ -78,8 +78,10 @@ async function ensureWeeklyDraft(admin: ReturnType<typeof createClient>) {
   return { created: true, event_id: inserted.data.id, weekly_start_date: monday };
 }
 
-function discordError(response: Response, label: string) {
-  return label + ": " + response.status + " " + response.statusText;
+async function discordError(response: Response, label: string) {
+  const detail = (await response.clone().text().catch(() => "")).slice(0, 1200);
+  return label + ": " + response.status + " " + response.statusText +
+    (detail ? " — " + detail : "");
 }
 
 Deno.serve(async (request: Request) => {
@@ -200,7 +202,7 @@ Deno.serve(async (request: Request) => {
             headers: discordHeaders,
             body: JSON.stringify({ name: threadName })
           });
-          if (!rename.ok) throw new Error(discordError(rename, "Discord Forum thread rename failed"));
+          if (!rename.ok) throw new Error(await discordError(rename, "Discord Forum thread rename failed"));
 
           const patch = await fetch(
             "https://discord.com/api/v10/channels/" + threadId + "/messages/" + messageId,
@@ -210,21 +212,21 @@ Deno.serve(async (request: Request) => {
               body: JSON.stringify({ embeds: [embed], components, allowed_mentions: { parse: [] } })
             }
           );
-          if (!patch.ok) throw new Error(discordError(patch, "Discord signup Embed update failed"));
+          if (!patch.ok) throw new Error(await discordError(patch, "Discord signup Embed update failed"));
         } else {
           // If Discord accepted a post but the database write failed, recover the
           // existing active Forum thread by its deterministic title before retrying.
           const forumChannelResponse = await fetch(forumApi, {
             headers: { Authorization: "Bot " + botToken }
           });
-          if (!forumChannelResponse.ok) throw new Error(discordError(forumChannelResponse, "Unable to inspect Dungeon Forum channel"));
+          if (!forumChannelResponse.ok) throw new Error(await discordError(forumChannelResponse, "Unable to inspect Dungeon Forum channel"));
           const forumChannel = await forumChannelResponse.json();
           const guildId = String(forumChannel.guild_id || "");
           if (!/^\d{17,20}$/.test(guildId)) throw new Error("Discord Forum channel did not return a valid guild ID");
           const activeResponse = await fetch("https://discord.com/api/v10/guilds/" + guildId + "/threads/active", {
             headers: { Authorization: "Bot " + botToken }
           });
-          if (!activeResponse.ok) throw new Error(discordError(activeResponse, "Unable to check active Dungeon Forum posts"));
+          if (!activeResponse.ok) throw new Error(await discordError(activeResponse, "Unable to check active Dungeon Forum posts"));
           const activeThreads = await activeResponse.json();
           const sameNameThreads = (activeThreads.threads || []).filter(
             (thread: any) => String(thread.name || "") === threadName
@@ -236,7 +238,7 @@ Deno.serve(async (request: Request) => {
               { headers: { Authorization: "Bot " + botToken } }
             );
             if (!starterResponse.ok) {
-              throw new Error(discordError(starterResponse, "Unable to verify matching Dungeon Forum post"));
+              throw new Error(await discordError(starterResponse, "Unable to verify matching Dungeon Forum post"));
             }
             const starterMessage = await starterResponse.json();
             const footerText = String(starterMessage.embeds?.[0]?.footer?.text || "");
@@ -257,7 +259,7 @@ Deno.serve(async (request: Request) => {
                 body: JSON.stringify({ embeds: [embed], components, allowed_mentions: { parse: [] } })
               }
             );
-            if (!patch.ok) throw new Error(discordError(patch, "Existing Dungeon Forum post recovery failed"));
+            if (!patch.ok) throw new Error(await discordError(patch, "Existing Dungeon Forum post recovery failed"));
           } else {
             const post = await fetch(forumApi + "/threads", {
               method: "POST",
@@ -272,7 +274,7 @@ Deno.serve(async (request: Request) => {
                 }
               })
             });
-            if (!post.ok) throw new Error(discordError(post, "Discord Dungeon Forum post failed"));
+            if (!post.ok) throw new Error(await discordError(post, "Discord Dungeon Forum post failed"));
             const createdPost = await post.json();
             threadId = String(createdPost.id || "");
             messageId = String(createdPost.message?.id || createdPost.id || "");
@@ -343,7 +345,7 @@ Deno.serve(async (request: Request) => {
             body: JSON.stringify({ embeds: [embed], components: [], allowed_mentions: { parse: [] } })
           }
         );
-        if (!patch.ok) throw new Error(discordError(patch, "Discord Dungeon signup close failed"));
+        if (!patch.ok) throw new Error(await discordError(patch, "Discord Dungeon signup close failed"));
 
         const saved = await admin.from("dungeon_events")
           .update({ status: "closed", updated_at: new Date().toISOString() })
