@@ -1986,8 +1986,27 @@ root.addEventListener('click',event=>{
 });
 $('luckyCopy').onclick=async()=>{
   const button=$('luckyCopy');
-  const visibleWinners=luckyDrawMode==='all'?luckyDrawWinners.slice(0,luckyDrawRevealed>0?luckyDrawWinners.length:0):luckyDrawWinners.slice(0,luckyDrawRevealed);
+  let visibleWinners=luckyDrawMode==='all'?luckyDrawWinners.slice(0,luckyDrawRevealed>0?luckyDrawWinners.length:0):luckyDrawWinners.slice(0,luckyDrawRevealed);
   if(!visibleWinners.length){$('luckyStatus').textContent='ยังไม่มีผลที่เปิดเผยให้คัดลอก';return;}
+  const initiallyMissing=visibleWinners.filter(w=>!/^\d{17,20}$/.test(String(w.discord_user_id||'')));
+  let identityLookupError='';
+  if(initiallyMissing.length){
+    try{
+      const names=[...new Set(initiallyMissing.map(w=>String(w.duck_label||'').trim()).filter(Boolean))];
+      if(names.length){
+        const resolved=await resolveTypedDiscordRoster(names);
+        const idByName=new Map(resolved.entries.filter(entry=>entry.match_status==='matched'&&/^\d{17,20}$/.test(String(entry.discord_user_id||''))).map(entry=>[String(entry.display_name).normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase(),String(entry.discord_user_id)]));
+        luckyDrawWinners=luckyDrawWinners.map(w=>{
+          if(/^\d{17,20}$/.test(String(w.discord_user_id||'')))return w;
+          const key=String(w.duck_label||'').normalize('NFKC').trim().replace(/\s+/g,' ').toLocaleLowerCase();
+          return {...w,discord_user_id:idByName.get(key)||null};
+        });
+        visibleWinners=luckyDrawMode==='all'?luckyDrawWinners.slice(0,luckyDrawRevealed>0?luckyDrawWinners.length:0):luckyDrawWinners.slice(0,luckyDrawRevealed);
+      }
+    }catch(error){
+      identityLookupError=error.message||'ไม่สามารถตรวจสอบรายชื่อสมาชิกได้';
+    }
+  }
   const missingDiscord=visibleWinners.filter(w=>!/^\d{17,20}$/.test(String(w.discord_user_id||'')));
   const lines=['4AM GUILD · LUCKY DRAW','ผู้เข้าร่วม: '+$('luckyEligible').textContent+' คน','จำนวนรางวัลที่เปิดเผย: '+visibleWinners.length,'',...visibleWinners.map(w=>'Prize #'+w.prize_number+' — '+w.duck_label+' (ลำดับที่ '+w.race_rank+')'+(/^\d{17,20}$/.test(String(w.discord_user_id||''))?' — <@'+w.discord_user_id+'>':' — [ไม่พบ Discord ID]'))];
   try{
@@ -1995,7 +2014,7 @@ $('luckyCopy').onclick=async()=>{
     button.textContent='คัดลอกแล้ว ✓';
     button.classList.add('is-copied');
     button.disabled=true;
-    $('luckyStatus').textContent=missingDiscord.length?'คัดลอกผลแล้ว แต่ '+missingDiscord.length+' รางวัลยังจับคู่ Discord ไม่ได้ · ตรวจสอบชื่อที่กรอกให้ตรงกับชื่อตัวละคร/ชื่อเล่นในทำเนียบสมาชิก':'คัดลอกผล Lucky Draw พร้อม Discord Mention แล้ว';
+    $('luckyStatus').textContent=missingDiscord.length?'คัดลอกผลแล้ว แต่ '+missingDiscord.length+' รางวัลยังจับคู่ Discord ไม่ได้'+(identityLookupError?' · '+identityLookupError:' · ตรวจสอบชื่อให้ตรงกับชื่อตัวละคร/ชื่อเล่นในทำเนียบสมาชิก'):'คัดลอกผล Lucky Draw พร้อม Discord Mention แล้ว';
     window.setTimeout(()=>{
       button.textContent='คัดลอกผลการแข่งขัน';
       button.classList.remove('is-copied');
