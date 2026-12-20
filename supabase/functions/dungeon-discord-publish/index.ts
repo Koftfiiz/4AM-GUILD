@@ -91,8 +91,7 @@ Deno.serve(async (request: Request) => {
       const roundsQ = await admin.from("dungeon_rounds").select("round_number,start_time,team_preset")
         .eq("event_id", eventId).order("round_number");
       if (roundsQ.error) return json({ success: false, message: "Unable to load dungeon rounds" }, 500);
-      if (!(roundsQ.data || []).length) return json({ success: false, message: "กรุณาเพิ่มรอบลงดันเจี้ยนอย่างน้อย 1 รอบก่อนเปิดรับสมัคร" }, 409);
-      const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data, false);
+      const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], false);
       const payload = {
         embeds: [embed],
         components: getDungeonSignupComponents(eventId),
