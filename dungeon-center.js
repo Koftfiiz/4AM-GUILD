@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const C={Ironclad:["#e9c84a","Tank"],Bloodstrom:["#e34b55","DPS"],Celestune:["#5b9bff","DPS"],Numina:["#c17bff","DPS"],Sylph:["#f3a7d9","Sylph"],Nightwaker:["#83cfff","DPS"],Dragonsvelte:["#72cf87","DPS"],Mystech:["#e8dc82","DPS"]};
 const icon=c=>"/assets/class-icon/"+encodeURIComponent(c)+".png";
-const S={events:[],event:null,rounds:[],signups:[],publicRoster:[],publishedRounds:[],publishedRoster:[],round:null,slots:{},loadedRound:null,tab:"check",myAssignments:[],publicSignups:[],discordLinked:false,joiningEventId:null,editor:null,editorIsNew:false,bound:false,expandedEvents:{},poolClass:"all",poolSearch:"",dragPayload:null,selectedSignupId:null,pendingRounds:[]};
+const S={events:[],event:null,rounds:[],signups:[],publicRoster:[],publishedRounds:[],publishedRoster:[],round:null,slots:{},loadedRound:null,tab:"check",myAssignments:[],publicSignups:[],discordLinked:false,joiningEventId:null,editor:null,editorIsNew:false,bound:false,expandedEvents:{},poolClass:"all",poolSearch:"",dragPayload:null,selectedSignupId:null,pendingRounds:[],roundSlots:{}};
 const db=()=>window.supabaseClient;
 const memberId=()=>window.currentMember?.user_id||window.currentUser?.id||"";
 const manager=()=>{const m=window.currentMember||{};return !!window.currentUser&&m.active===true&&m.membership_status==="active"&&["developer","leader","management"].includes(String(m.role||"").toLowerCase())&&!(window.isRolePreviewActive&&window.isRolePreviewActive());};
@@ -62,6 +62,26 @@ function styles(){if($("dc-style"))return;const x=document.createElement("style"
 #page-dungeon-center .dc-pool-drop-hint{padding:8px;border:1px dashed #ffffff20;border-radius:7px;color:#b9a6aa;font-size:14px;text-align:center}
 @media(max-width:850px){#page-dungeon-center .dc-party-admin{grid-template-columns:1fr}#page-dungeon-center .dc-pool-list{grid-template-columns:repeat(3,minmax(0,1fr));max-height:360px}}
 @media(max-width:600px){#page-dungeon-center .dc-roster-list,#page-dungeon-center .dc-party-grid{grid-template-columns:1fr}#page-dungeon-center .dc-pool-list{grid-template-columns:repeat(2,minmax(0,1fr))}#page-dungeon-center .dc-round-config-row{grid-template-columns:1fr 1fr}#page-dungeon-center .dc-round-config-row strong{grid-column:1/-1}}
+#page-dungeon-center .dc-round-boards{display:grid;gap:12px;min-width:0}
+#page-dungeon-center .dc-round-board{min-width:0;padding:12px;border:1px solid #ffffff1c;border-radius:10px;background:linear-gradient(145deg,#1b1014,#0d090b)}
+#page-dungeon-center .dc-round-board-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+#page-dungeon-center .dc-round-board-head h3{margin:0;color:#fff;font-size:17px}
+#page-dungeon-center .dc-round-board-head .dc-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#page-dungeon-center .dc-round-board-head .dc-label{font-size:13px}
+#page-dungeon-center .dc-round-board-head .dc-field{min-width:80px;width:95px;padding:6px;font-size:14px}
+#page-dungeon-center .dc-round-board .dc-party-grid{gap:8px}
+#page-dungeon-center .dc-round-board .dc-party-admin-card{padding:8px}
+#page-dungeon-center .dc-round-board .dc-party-admin-card h3{font-size:14px;margin:0 0 6px}
+#page-dungeon-center .dc-round-board .dc-drop-slot{min-height:37px;margin:4px 0;padding:5px 8px;gap:7px}
+#page-dungeon-center .dc-round-board .dc-drop-slot img{width:18px;height:18px;flex:0 0 18px}
+#page-dungeon-center .dc-round-board .dc-drop-slot strong{font-size:14px;font-weight:600}
+#page-dungeon-center .dc-round-board .dc-drop-slot .dc-slot-empty{color:#88777c;font-size:13px}
+#page-dungeon-center .dc-round-board .dc-drop-slot button,#page-dungeon-center .dc-round-board .dc-drop-slot small{display:none}
+#page-dungeon-center .dc-round-board .dc-party-admin-card{display:block}
+#page-dungeon-center .dc-pool-member img{width:18px;height:18px;flex:0 0 18px}
+#page-dungeon-center .dc-pool-member{min-height:38px;padding:5px 7px}
+#page-dungeon-center .dc-pool-member strong{font-size:14px;font-weight:600}
+@media(max-width:600px){#page-dungeon-center .dc-round-board .dc-party-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#page-dungeon-center .dc-round-board-head .dc-actions{width:100%}#page-dungeon-center .dc-round-board-head .dc-actions .dc-btn{flex:1}}
 `;document.head.appendChild(x);}
 function ensure(){if(!$("page-dungeon-center")){$("page-war-center")?.insertAdjacentHTML("afterend",'<section id="page-dungeon-center" class="page page-padded hidden"><header class="dc-head"><div><span class="section-kicker" style="color:#f05a68">4AM GUILD · DUNGEON OPERATIONS</span><h2>Dungeon Center</h2><p class="dc-muted">จัดการกิจกรรม รอบลงดัน และจัดปาร์ตี้</p></div><button id="dc-refresh" class="dc-btn">↻ รีเฟรช</button></header><nav class="dc-tabs"><button data-dct="check" class="active">เช็ครอบลงดัน</button><button data-dct="signup">ลงชื่อดันเจี้ยน</button><button data-dct="party">จัดตี้ลงดัน</button></nav><div id="dc-view"></div><p id="dungeon-status" class="dc-status"></p></section>');}
 if(!$('[data-page="dungeon-center"]')){$('.sidebar-nav [data-page="war-center"]')?.insertAdjacentHTML("afterend",'<button class="nav-item" data-page="dungeon-center"><svg class="icon"><use href="#i-skull"/></svg><span>Dungeon Center</span></button>');}
@@ -230,9 +250,9 @@ if(!S.event)S.event=S.events[0];
 const e=S.event;
 const desired=Math.max(S.rounds.length+(S.pendingRounds?.length||0),1);
 const pending=S.pendingRounds||[];
-const roundConfigs=pending.map((x,i)=>'<div class="dc-round-config-row"><strong>รอบ '+String(S.rounds.length+i+1).padStart(2,"0")+'</strong><input class="dc-field" type="text" inputmode="numeric" maxlength="5" placeholder="HH:mm" data-pending-time="'+i+'" value="'+esc(x.start_time||"")+'"><select class="dc-field" data-pending-tank="'+i+'"><option value="one_tank" '+(x.team_preset==="one_tank"?"selected":"")+'>Tank รวม 1 คน</option><option value="two_tank" '+(x.team_preset==="two_tank"?"selected":"")+'>Tank รวม 2 คน</option></select></div>').join("");
-h.innerHTML='<section class="dc-panel"><header class="dc-head"><div><h3>จัดตี้ลงดัน</h3><p class="dc-muted">เลือกกิจกรรมและกำหนดจำนวนรอบ แต่ละรอบตั้งเวลาและจำนวน Tank ได้แยกกัน</p></div><select id="dc-event-select" class="dc-field" style="width:auto">'+S.events.map(x=>'<option value="'+x.id+'" '+(x.id===e.id?'selected':'')+'>'+esc(x.dungeon_name)+(x.boss_name?' · '+esc(x.boss_name):'')+'</option>').join("")+'</select></header><div class="dc-head"><div><strong>'+esc(e.dungeon_name)+(e.boss_name?' · '+esc(e.boss_name):'')+'</strong><p class="dc-muted">'+date(e.event_date)+' · '+esc(statusLabel(e.status))+'</p></div><button id="dc-edit-current-event" class="dc-btn">แก้ไขรายละเอียดอีเวนต์</button></div><div class="dc-party-round-settings"><label class="dc-label">จำนวนรอบทั้งหมด<input id="dc-round-count" class="dc-field" type="number" min="1" max="12" value="'+desired+'"></label><button id="dc-set-round-count" class="dc-btn">กำหนดจำนวนรอบ</button><span class="dc-muted">มีรอบแล้ว '+S.rounds.length+' รอบ</span></div>'+(roundConfigs?'<div class="dc-round-config-list">'+roundConfigs+'</div><button id="dc-save-new-rounds" class="dc-btn primary">บันทึกรอบที่เพิ่ม</button>':"")+'<div class="dc-rounds">'+S.rounds.map(r=>'<button class="dc-round '+(S.round===r.id?'active':'')+'" data-round="'+r.id+'"><strong>รอบ '+String(r.round_number).padStart(2,"0")+'</strong><small>'+String(r.start_time).slice(0,5)+' น. · '+(r.team_preset==="two_tank"?"Tank 2 คน":"Tank 1 คน")+(r.published_at?' · ประกาศแล้ว':'')+'</small></button>').join("")+'</div></section><div id="dc-party-workspace"></div>';
-$("dc-event-select")?.addEventListener("change",async ev=>{S.event=S.events.find(x=>x.id===ev.target.value);S.round=null;S.loadedRound=null;S.pendingRounds=[];await load();});
+const roundConfigs=pending.map((x,i)=>'<div class="dc-round-config-row"><strong>รอบ '+String(Math.max(0,...S.rounds.map(r=>Number(r.round_number)))+i+1).padStart(2,"0")+'</strong><input class="dc-field" type="text" inputmode="numeric" maxlength="5" placeholder="HH:mm" data-pending-time="'+i+'" value="'+esc(x.start_time||"")+'"><select class="dc-field" data-pending-tank="'+i+'"><option value="one_tank" '+(x.team_preset==="one_tank"?"selected":"")+'>Tank รวม 1 คน</option><option value="two_tank" '+(x.team_preset==="two_tank"?"selected":"")+'>Tank รวม 2 คน</option></select></div>').join("");
+h.innerHTML='<section class="dc-panel"><header class="dc-head"><div><h3>จัดตี้ลงดัน</h3><p class="dc-muted">กำหนดจำนวนรอบ แล้วจัดสมาชิกแยกในแต่ละรอบได้จากหน้าเดียว</p></div><select id="dc-event-select" class="dc-field" style="width:auto">'+S.events.map(x=>'<option value="'+x.id+'" '+(x.id===e.id?'selected':'')+'>'+esc(x.dungeon_name)+(x.boss_name?' · '+esc(x.boss_name):'')+'</option>').join("")+'</select></header><div class="dc-head"><div><strong>'+esc(e.dungeon_name)+(e.boss_name?' · '+esc(e.boss_name):'')+'</strong><p class="dc-muted">'+date(e.event_date)+' · '+esc(statusLabel(e.status))+'</p></div><button id="dc-edit-current-event" class="dc-btn">แก้ไขรายละเอียดอีเวนต์</button></div><div class="dc-party-round-settings"><label class="dc-label">จำนวนรอบทั้งหมด<input id="dc-round-count" class="dc-field" type="number" min="1" max="12" value="'+desired+'"></label><button id="dc-set-round-count" class="dc-btn">กำหนดจำนวนรอบ</button><span class="dc-muted">มีรอบแล้ว '+S.rounds.length+' รอบ</span></div>'+(roundConfigs?'<div class="dc-round-config-list">'+roundConfigs+'</div><button id="dc-save-new-rounds" class="dc-btn primary">บันทึกรอบที่เพิ่ม</button>':"")+'</section><div id="dc-party-workspace"></div>';
+$("dc-event-select")?.addEventListener("change",async ev=>{S.event=S.events.find(x=>x.id===ev.target.value);S.round=null;S.loadedRound=null;S.roundSlots={};S.pendingRounds=[];await load();});
 $("dc-edit-current-event")?.addEventListener("click",()=>{S.editor=S.event;S.editorIsNew=false;S.tab="signup";render();});
 $("dc-set-round-count")?.addEventListener("click",async()=>{
 const count=Number($("dc-round-count")?.value);
@@ -241,7 +261,7 @@ if(count<S.rounds.length){
 const removing=S.rounds.filter(x=>Number(x.round_number)>count);
 if(removing.some(x=>x.published_at)){msg("ไม่สามารถลดจำนวนรอบได้ เพราะมีรอบที่ประกาศ Discord ไปแล้ว",true);return;}
 if(!confirm("ยืนยันลดเหลือ "+count+" รอบหรือไม่? รอบที่ "+removing.map(x=>x.round_number).join(", ")+" และข้อมูลจัดตี้ในรอบเหล่านั้นจะถูกลบ"))return;
-try{const del=await db().from("dungeon_rounds").delete().in("id",removing.map(x=>x.id));if(del.error)throw del.error;S.rounds=S.rounds.filter(x=>Number(x.round_number)<=count);if(!S.rounds.some(x=>x.id===S.round))S.round=S.rounds[0]?.id||null;S.loadedRound=null;}catch(err){msg("ลดจำนวนรอบไม่สำเร็จ: "+err.message,true);return;}
+try{const del=await db().from("dungeon_rounds").delete().in("id",removing.map(x=>x.id));if(del.error)throw del.error;S.rounds=S.rounds.filter(x=>Number(x.round_number)<=count);S.roundSlots={};S.loadedRound=null;}catch(err){msg("ลดจำนวนรอบไม่สำเร็จ: "+err.message,true);return;}
 }
 S.pendingRounds=Array.from({length:Math.max(0,count-S.rounds.length)},()=>({start_time:"",team_preset:"one_tank"}));
 render();
@@ -252,12 +272,21 @@ $("dc-save-new-rounds")?.addEventListener("click",async()=>{
 if(!S.pendingRounds.length)return;
 const rows=S.pendingRounds.map((x,i)=>({event_id:e.id,round_number:Math.max(0,...S.rounds.map(r=>Number(r.round_number)))+i+1,start_time:parseDungeonTime(x.start_time),team_preset:x.team_preset}));
 if(rows.some(x=>!x.start_time)){msg("กรุณากำหนดเวลา HH:mm ให้ครบทุกรอบ",true);return;}
-try{const q=await db().from("dungeon_rounds").insert(rows);if(q.error)throw q.error;S.pendingRounds=[];await load();msg("เพิ่มรอบใหม่ "+rows.length+" รอบเรียบร้อยแล้ว");}catch(err){msg("เพิ่มรอบไม่สำเร็จ: "+err.message,true);}
+try{const q=await db().from("dungeon_rounds").insert(rows);if(q.error)throw q.error;S.pendingRounds=[];S.roundSlots={};S.loadedRound=null;await load();msg("เพิ่มรอบใหม่ "+rows.length+" รอบเรียบร้อยแล้ว");}catch(err){msg("เพิ่มรอบไม่สำเร็จ: "+err.message,true);}
 });
-h.querySelectorAll("[data-round]").forEach(b=>b.addEventListener("click",async()=>{S.round=b.dataset.round;try{await loadSlots();render();}catch(err){msg("โหลดรายชื่อตี้ไม่สำเร็จ: "+err.message,true);}}));
-if(S.round&&S.rounds.some(x=>x.id===S.round)&&S.loadedRound===S.round)parties(h.querySelector("#dc-party-workspace"));
-else if(S.round&&S.rounds.some(x=>x.id===S.round)){h.querySelector("#dc-party-workspace").innerHTML='<section class="dc-panel dc-empty">กำลังโหลดข้อมูลรอบ...</section>';loadSlots().then(()=>render()).catch(err=>msg("โหลดรายชื่อตี้ไม่สำเร็จ: "+err.message,true));}
-else h.querySelector("#dc-party-workspace").innerHTML='<section class="dc-panel dc-empty">เลือกรอบที่ต้องการจัดตี้ หรือกำหนดจำนวนรอบด้านบน</section>';
+const workspace=h.querySelector("#dc-party-workspace");
+if(S.loadedRound!=="all:"+e.id){workspace.innerHTML='<section class="dc-panel dc-empty">กำลังโหลดข้อมูลทุก round...</section>';loadAllRoundSlots().then(()=>render()).catch(err=>msg("โหลดข้อมูลจัดตี้ไม่สำเร็จ: "+err.message,true));}
+else parties(workspace);
+}
+async function loadAllRoundSlots(){
+const ids=S.rounds.map(r=>r.id);
+S.roundSlots={};
+if(ids.length){
+const q=await db().from("dungeon_party_members").select("*").in("round_id",ids).order("round_id").order("party_number").order("position");
+if(q.error)throw q.error;
+(q.data||[]).forEach(x=>{if(!S.roundSlots[x.round_id])S.roundSlots[x.round_id]={};S.roundSlots[x.round_id][x.party_number+":"+x.position]=x.signup_id;});
+}
+S.loadedRound="all:"+S.event.id;
 }
 async function saveRoundSettings(roundId,timeValue,tankValue){
 const time=parseDungeonTime(timeValue);
@@ -267,53 +296,55 @@ if(q.error)throw q.error;
 return true;
 }
 function parties(h){
-const r=S.rounds.find(x=>x.id===S.round)||S.rounds[0];
-if(!r){h.innerHTML='<section class="dc-panel dc-empty">ยังไม่มีรอบให้จัดตี้</section>';return;}
-S.round=r.id;
-if(S.loadedRound!==r.id){h.innerHTML='<section class="dc-panel dc-empty">กำลังโหลดรายชื่อตี้...</section>';loadSlots().then(()=>render()).catch(err=>msg("โหลดรายชื่อตี้ไม่สำเร็จ: "+err.message,true));return;}
 const active=S.signups.filter(x=>x.event_id===S.event.id&&x.status==="registered").sort((a,b)=>Number(a.queue_position)-Number(b.queue_position));
-const assignedIds=new Set(Object.values(S.slots).filter(Boolean));
-const classCounts={all:active.filter(x=>!assignedIds.has(x.id)).length};
-active.forEach(x=>{const k=x.game_class_snapshot;classCounts[k]=(classCounts[k]||0)+(!assignedIds.has(x.id)?1:0);});
+const slotsFor=id=>S.roundSlots[id]||(S.roundSlots[id]={});
+const allAssigned=new Set(Object.values(S.roundSlots).flatMap(x=>Object.values(x)).filter(Boolean));
+const classCounts={all:active.filter(x=>!allAssigned.has(x.id)).length};
+active.forEach(x=>{const k=x.game_class_snapshot;classCounts[k]=(classCounts[k]||0)+(!allAssigned.has(x.id)?1:0);});
 const classFilters='<button class="dc-class-filter '+(S.poolClass==="all"?"active":"")+'" data-pool-class="all">ALL <span>'+classCounts.all+'</span></button>'+Object.keys(C).map(k=>'<button class="dc-class-filter '+(S.poolClass===k?"active":"")+'" data-pool-class="'+esc(k)+'" title="'+esc(k)+'"><img src="'+icon(k)+'" alt=""><span>'+Number(classCounts[k]||0)+'</span></button>').join("");
-const pool=active.filter(x=>!assignedIds.has(x.id)&&(S.poolClass==="all"||x.game_class_snapshot===S.poolClass)&&(!S.poolSearch||x.character_name_snapshot.toLowerCase().includes(S.poolSearch.toLowerCase()))).map(x=>'<button class="dc-pool-member '+(S.selectedSignupId===x.id?"is-selected":"")+'" type="button" draggable="true" data-dc-pool-member="'+x.id+'" style="--cc:'+(C[x.game_class_snapshot]?.[0]||"#888")+'"><img src="'+icon(x.game_class_snapshot)+'" alt=""><strong>'+esc(x.character_name_snapshot)+'</strong></button>').join("")||'<p class="dc-empty">ไม่พบสมาชิกที่ตรงกับตัวกรอง</p>';
-const roundSettings='<div class="dc-party-round-settings"><strong>รอบ '+String(r.round_number).padStart(2,"0")+'</strong><label class="dc-label">เวลาเริ่ม<input id="dc-current-round-time" class="dc-field" type="text" maxlength="5" placeholder="HH:mm" value="'+String(r.start_time).slice(0,5)+'" '+(r.published_at?'disabled':'')+'></label><label class="dc-label">รูปแบบ Tank<select id="dc-current-round-tank" class="dc-field" '+(r.published_at?'disabled':'')+'><option value="one_tank" '+(r.team_preset==="one_tank"?"selected":"")+'>Tank รวม 1 คน</option><option value="two_tank" '+(r.team_preset==="two_tank"?"selected":"")+'>Tank รวม 2 คน</option></select></label>'+(r.published_at?'<span class="dc-status">ประกาศรอบนี้แล้ว · หากแก้ไขให้ยกเลิกการประกาศก่อน</span>':'<button id="dc-save-round-settings" class="dc-btn">บันทึกการตั้งค่ารอบ</button>')+'</div>';
-function slot(p,n){
-const k=p+":"+n,id=S.slots[k]||"",s=active.find(x=>x.id===id),color=C[s?.game_class_snapshot]?.[0]||"#888";
-return '<div class="dc-drop-slot '+(s?'is-filled':'')+'" data-dc-drop-slot="'+k+'" style="--cc:'+color+'"><span class="dc-slot-number">'+String(n).padStart(2,'0')+'</span>'+(s?'<img src="'+icon(s.game_class_snapshot)+'" alt=""><strong draggable="true" data-dc-assigned-member="'+s.id+'" data-source-slot="'+k+'">'+esc(s.character_name_snapshot)+'</strong><small>'+esc(s.dps_text)+'</small><button type="button" data-dc-clear="'+k+'">เอาออก</button>':'<strong>ว่าง · ลากสมาชิกมาวางที่นี่</strong>')+'</div>';
+const pool=active.filter(x=>!allAssigned.has(x.id)&&(S.poolClass==="all"||x.game_class_snapshot===S.poolClass)&&(!S.poolSearch||x.character_name_snapshot.toLowerCase().includes(S.poolSearch.toLowerCase()))).map(x=>'<button class="dc-pool-member" type="button" draggable="true" data-dc-pool-member="'+x.id+'"><img src="'+icon(x.game_class_snapshot)+'" alt=""><strong>'+esc(x.character_name_snapshot)+'</strong></button>').join("")||'<p class="dc-empty">ไม่พบสมาชิกที่ตรงกับตัวกรอง</p>';
+function slot(r,p,n){
+const slots=slotsFor(r.id),key=p+":"+n,id=slots[key]||"",s=active.find(x=>x.id===id);
+return '<div class="dc-drop-slot '+(s?'is-filled':'')+'" data-dc-drop-slot="'+r.id+'|'+key+'">'+(s?'<img src="'+icon(s.game_class_snapshot)+'" alt=""><strong draggable="true" data-dc-assigned-member="'+s.id+'" data-source-round="'+r.id+'" data-source-slot="'+key+'">'+esc(s.character_name_snapshot)+'</strong>':'<span class="dc-slot-empty">ว่าง</span>')+'</div>';
 }
-const partyCard=p=>'<section class="dc-party-admin-card"><h3>PARTY '+p+' · '+Object.entries(S.slots).filter(([k,v])=>k.startsWith(p+":")&&v).length+'/6</h3>'+Array.from({length:6},(_,i)=>slot(p,i+1)).join("")+'</section>';
-h.innerHTML='<section class="dc-panel"><header class="dc-head"><div><h3>จัดสมาชิกลงรอบ '+String(r.round_number).padStart(2,"0")+'</h3><p class="dc-muted">ลากสมาชิกจากรายชื่อทั้งหมดลงช่องว่าง หรือแตะเลือกชื่อแล้วแตะช่องที่ต้องการ</p></div><div class="dc-actions"><button id="dc-save" class="dc-btn primary">บันทึกการจัดตี้</button><button id="dc-publish" class="dc-btn" '+(r.published_at?'disabled':'')+'>ประกาศรอบนี้ลง Discord</button></div></header>'+roundSettings+'<p class="dc-muted">หนึ่งรอบ 12 คน · PARTY 1 และ PARTY 2 ตี้ละ 6 คน · Sylph ตี้ละ 1 คน · '+(r.team_preset==="two_tank"?"Tank ตี้ละ 1 คน":"Tank รวม 1 คน (อยู่ PARTY 1)")+'</p><div class="dc-party-admin"><aside class="dc-roster-pool"><div class="dc-pool-toolbar"><strong>รายชื่อผู้ลงทะเบียนทั้งหมด · '+active.length+' คน (ยังไม่จัด '+(active.length-assignedIds.size)+' คน)</strong><input id="dc-pool-search" class="dc-field" type="search" placeholder="ค้นหาชื่อตัวละคร..." value="'+esc(S.poolSearch)+'"><span class="dc-filter-caption">FILTER BY CLASS</span><div class="dc-class-filters">'+classFilters+'</div></div><div class="dc-pool-list" id="dc-pool-list">'+pool+'</div><div class="dc-pool-drop-hint" id="dc-pool-drop">ลากสมาชิกจากช่องปาร์ตี้มาวางที่นี่เพื่อนำออก</div></aside><div class="dc-party-workspace"><div class="dc-party-grid">'+partyCard(1)+partyCard(2)+'</div></div></div></section>';
+function partyCard(r,p){
+const slots=slotsFor(r.id);
+return '<section class="dc-party-admin-card"><h3>PARTY '+p+' · '+Object.entries(slots).filter(([k,v])=>k.startsWith(p+":")&&v).length+'/6</h3>'+Array.from({length:6},(_,i)=>slot(r,p,i+1)).join("")+'</section>';
+}
+const roundsHtml=S.rounds.map(r=>{
+const slots=slotsFor(r.id);
+const assigned=Object.values(slots).filter(Boolean);
+const published=!!r.published_at;
+return '<section class="dc-round-board" data-round-board="'+r.id+'"><header class="dc-round-board-head"><div><h3>รอบ '+String(r.round_number).padStart(2,"0")+'</h3><span class="dc-muted">'+String(r.start_time).slice(0,5)+' น. · '+(r.team_preset==="two_tank"?"Tank 2 คน":"Tank 1 คน")+' · '+assigned.length+'/12 คน</span></div><div class="dc-actions"><label class="dc-label">เวลา<input class="dc-field" type="text" maxlength="5" placeholder="HH:mm" data-round-time="'+r.id+'" value="'+String(r.start_time).slice(0,5)+'" '+(published?'disabled':'')+'></label><label class="dc-label">Tank<select class="dc-field" data-round-tank="'+r.id+'" '+(published?'disabled':'')+'><option value="one_tank" '+(r.team_preset==="one_tank"?"selected":"")+'>1 คน</option><option value="two_tank" '+(r.team_preset==="two_tank"?"selected":"")+'>2 คน</option></select></label><button class="dc-btn" type="button" data-save-round-settings="'+r.id+'" '+(published?'disabled':'')+'>บันทึก</button><button class="dc-btn primary" type="button" data-save-round="'+r.id+'">บันทึกตี้</button><button class="dc-btn" type="button" data-publish-round="'+r.id+'" '+(published?'disabled':'')+'>ประกาศ Discord</button></div></header><p class="dc-muted">12 คน · PARTY ละ 6 คน · Sylph ตี้ละ 1 คน · '+(r.team_preset==="two_tank"?"Tank ตี้ละ 1 คน":"Tank รวม 1 คน (PARTY 1)")+'</p><div class="dc-party-grid">'+partyCard(r,1)+partyCard(r,2)+'</div></section>';
+}).join("");
+h.innerHTML='<div class="dc-party-admin"><aside class="dc-roster-pool"><div class="dc-pool-toolbar"><strong>รายชื่อผู้ลงทะเบียนทั้งหมด · '+active.length+' คน (ยังไม่จัด '+(active.length-allAssigned.size)+' คน)</strong><input id="dc-pool-search" class="dc-field" type="search" placeholder="ค้นหาชื่อตัวละคร..." value="'+esc(S.poolSearch)+'"><span class="dc-filter-caption">FILTER BY CLASS</span><div class="dc-class-filters">'+classFilters+'</div></div><div class="dc-pool-list" id="dc-pool-list">'+pool+'</div><div class="dc-pool-drop-hint" id="dc-pool-drop">ลากสมาชิกจากรอบใดก็ได้มาวางที่นี่เพื่อนำออก</div></aside><div class="dc-round-boards">'+(roundsHtml||'<section class="dc-panel dc-empty">ยังไม่มีรอบ กรุณากำหนดจำนวนรอบด้านบน</section>')+'</div></div>';
 $("dc-pool-search")?.addEventListener("input",ev=>{const pos=ev.target.selectionStart;S.poolSearch=ev.target.value;parties(h);const next=$("dc-pool-search");next?.focus();next?.setSelectionRange(pos,pos);});
-h.querySelectorAll("[data-pool-class]").forEach(b=>b.addEventListener("click",()=>{S.poolClass=b.dataset.poolClass;S.selectedSignupId=null;parties(h);}));
+h.querySelectorAll("[data-pool-class]").forEach(b=>b.addEventListener("click",()=>{S.poolClass=b.dataset.poolClass;parties(h);}));
 h.querySelectorAll("[data-dc-pool-member]").forEach(b=>{
-b.addEventListener("click",()=>{S.selectedSignupId=b.dataset.dcPoolMember;msg("เลือก "+(active.find(x=>x.id===S.selectedSignupId)?.character_name_snapshot||"สมาชิก")+" แล้ว กรุณาแตะช่องว่างที่ต้องการ");parties(h);});
-b.addEventListener("dragstart",ev=>{S.dragPayload={signupId:b.dataset.dcPoolMember,sourceSlot:null};ev.dataTransfer.effectAllowed="move";ev.dataTransfer.setData("text/plain",b.dataset.dcPoolMember);});
+b.addEventListener("dragstart",ev=>{S.dragPayload={signupId:b.dataset.dcPoolMember,sourceRound:null,sourceSlot:null};ev.dataTransfer.effectAllowed="move";ev.dataTransfer.setData("text/plain",b.dataset.dcPoolMember);});
 });
-h.querySelectorAll("[data-dc-assigned-member]").forEach(b=>b.addEventListener("dragstart",ev=>{S.dragPayload={signupId:b.dataset.dcAssignedMember,sourceSlot:b.dataset.sourceSlot};ev.dataTransfer.effectAllowed="move";ev.dataTransfer.setData("text/plain",b.dataset.dcAssignedMember);}));
+h.querySelectorAll("[data-dc-assigned-member]").forEach(b=>b.addEventListener("dragstart",ev=>{S.dragPayload={signupId:b.dataset.dcAssignedMember,sourceRound:b.dataset.sourceRound,sourceSlot:b.dataset.sourceSlot};ev.dataTransfer.effectAllowed="move";ev.dataTransfer.setData("text/plain",b.dataset.dcAssignedMember);}));
 h.querySelectorAll("[data-dc-drop-slot]").forEach(b=>{
 b.addEventListener("dragover",ev=>{ev.preventDefault();b.classList.add("is-over");});
 b.addEventListener("dragleave",()=>b.classList.remove("is-over"));
-b.addEventListener("drop",ev=>{ev.preventDefault();b.classList.remove("is-over");const payload=S.dragPayload;if(!payload)return;const target=b.dataset.dcDropSlot;if(payload.sourceSlot){const previous=S.slots[target]||"";S.slots[target]=payload.signupId;S.slots[payload.sourceSlot]=previous;}else{if(S.slots[target]){msg("ช่องนี้มีสมาชิกอยู่แล้ว กรุณาเลือกช่องว่าง",true);return;}S.slots[target]=payload.signupId;}S.dragPayload=null;S.selectedSignupId=null;parties(h);});
-b.addEventListener("click",()=>{if(!S.selectedSignupId)return;if(S.slots[b.dataset.dcDropSlot]){msg("ช่องนี้มีสมาชิกอยู่แล้ว",true);return;}S.slots[b.dataset.dcDropSlot]=S.selectedSignupId;S.selectedSignupId=null;parties(h);});
+b.addEventListener("drop",ev=>{ev.preventDefault();b.classList.remove("is-over");const payload=S.dragPayload;if(!payload)return;const [targetRound,targetSlot]=b.dataset.dcDropSlot.split("|");const targetSlots=slotsFor(targetRound);if(payload.sourceRound){const sourceSlots=slotsFor(payload.sourceRound);const previous=targetSlots[targetSlot]||"";targetSlots[targetSlot]=payload.signupId;sourceSlots[payload.sourceSlot]=previous;}else{if(targetSlots[targetSlot]){msg("ช่องนี้มีสมาชิกอยู่แล้ว กรุณาเลือกช่องว่าง",true);return;}targetSlots[targetSlot]=payload.signupId;}S.dragPayload=null;parties(h);});
 });
 $("dc-pool-drop")?.addEventListener("dragover",ev=>ev.preventDefault());
-$("dc-pool-drop")?.addEventListener("drop",ev=>{ev.preventDefault();if(S.dragPayload?.sourceSlot){delete S.slots[S.dragPayload.sourceSlot];S.dragPayload=null;parties(h);}});
-h.querySelectorAll("[data-dc-clear]").forEach(b=>b.addEventListener("click",ev=>{ev.stopPropagation();delete S.slots[b.dataset.dcClear];parties(h);}));
-$("dc-save-round-settings")?.addEventListener("click",async()=>{try{await saveRoundSettings(r.id,$("dc-current-round-time").value,$("dc-current-round-tank").value);await load();msg("บันทึกเวลาและรูปแบบ Tank ของรอบนี้แล้ว");}catch(err){msg("บันทึกการตั้งค่ารอบไม่สำเร็จ: "+err.message,true);}});
-$("dc-save")?.addEventListener("click",async()=>{
-const picks=Object.entries(S.slots).filter(([,id])=>id);
-if(picks.length!==12||new Set(picks.map(([,id])=>id)).size!==12){msg("ต้องจัดสมาชิกให้ครบ 12 คนและห้ามซ้ำกัน",true);return;}
-const rows=picks.map(([key,id])=>{const [party_number,position]=key.split(":").map(Number);return{party_number,position,signup_id:id};});
+$("dc-pool-drop")?.addEventListener("drop",ev=>{ev.preventDefault();if(S.dragPayload?.sourceRound){delete slotsFor(S.dragPayload.sourceRound)[S.dragPayload.sourceSlot];S.dragPayload=null;parties(h);}});
+h.querySelectorAll("[data-save-round-settings]").forEach(b=>b.addEventListener("click",async()=>{const id=b.dataset.saveRoundSettings;const time=$("unused");const timeInput=h.querySelector('[data-round-time="'+id+'"]'),tankInput=h.querySelector('[data-round-tank="'+id+'"]');try{await saveRoundSettings(id,timeInput.value,tankInput.value);const r=S.rounds.find(x=>x.id===id);r.start_time=parseDungeonTime(timeInput.value);r.team_preset=tankInput.value;msg("บันทึกเวลาและรูปแบบ Tank แล้ว");parties(h);}catch(err){msg("บันทึกการตั้งค่ารอบไม่สำเร็จ: "+err.message,true);}}));
+h.querySelectorAll("[data-save-round]").forEach(b=>b.addEventListener("click",async()=>{
+const id=b.dataset.saveRound,slots=slotsFor(id),picks=Object.entries(slots).filter(([,v])=>v);
+if(picks.length!==12||new Set(picks.map(([,v])=>v)).size!==12){msg("รอบนี้ต้องจัดสมาชิกให้ครบ 12 คนและห้ามซ้ำกัน",true);return;}
+const r=S.rounds.find(x=>x.id===id),rows=picks.map(([key,signup_id])=>{const [party_number,position]=key.split(":").map(Number);return{party_number,position,signup_id};});
 for(const p of [1,2]){
 const members=rows.filter(x=>x.party_number===p).map(x=>active.find(a=>a.id===x.signup_id)).filter(Boolean);
 const tanks=members.filter(x=>x.game_class_snapshot==="Ironclad").length,sylphs=members.filter(x=>x.game_class_snapshot==="Sylph").length;
 const expectedTanks=r.team_preset==="two_tank"?1:(p===1?1:0);
-if(members.length!==6||tanks!==expectedTanks||sylphs!==1){msg("PARTY "+p+" ต้องมี 6 คน, Sylph 1 คน และ Tank "+expectedTanks+" คนตามรูปแบบรอบนี้",true);return;}
+if(members.length!==6||tanks!==expectedTanks||sylphs!==1){msg("รอบ "+r.round_number+" · PARTY "+p+" ต้องมี 6 คน, Sylph 1 คน และ Tank "+expectedTanks+" คน",true);return;}
 }
-try{const q=await db().rpc("save_dungeon_party_assignments",{p_round_id:r.id,p_assignments:rows});if(q.error)throw q.error;if(!q.data?.success)throw new Error(q.data?.message||"บันทึกไม่สำเร็จ");S.loadedRound=null;await loadSlots();await load();msg("บันทึกการจัดตี้ครบ 12 คนเรียบร้อยแล้ว");}catch(err){msg("บันทึกการจัดตี้ไม่สำเร็จ: "+err.message,true);}
-});
-$("dc-publish")?.addEventListener("click",async()=>{try{const q=await db().functions.invoke("dungeon-discord-publish",{body:{action:"publish_round",round_id:r.id}});if(q.error)throw q.error;if(!q.data?.success)throw new Error(q.data?.message||"ประกาศไม่สำเร็จ");msg("ประกาศรอบลงดันใน Discord เรียบร้อยแล้ว");await load();}catch(err){msg("ประกาศ Discord ไม่สำเร็จ: "+err.message,true);}});
+try{const q=await db().rpc("save_dungeon_party_assignments",{p_round_id:id,p_assignments:rows});if(q.error)throw q.error;if(!q.data?.success)throw new Error(q.data?.message||"บันทึกไม่สำเร็จ");msg("บันทึกตี้รอบ "+r.round_number+" เรียบร้อยแล้ว");await loadAllRoundSlots();parties(h);}catch(err){msg("บันทึกตี้ไม่สำเร็จ: "+err.message,true);}
+}));
+h.querySelectorAll("[data-publish-round]").forEach(b=>b.addEventListener("click",async()=>{const id=b.dataset.publishRound;try{const q=await db().functions.invoke("dungeon-discord-publish",{body:{action:"publish_round",round_id:id}});if(q.error)throw q.error;if(!q.data?.success)throw new Error(q.data?.message||"ประกาศไม่สำเร็จ");msg("ประกาศรอบลงดันใน Discord เรียบร้อยแล้ว");await load();}catch(err){msg("ประกาศ Discord ไม่สำเร็จ: "+err.message,true);}}));
 }
 function classHtml(c){const m=C[c]||["#aaa","DPS"];return '<span class="dc-class" style="--cc:'+m[0]+'"><img src="'+icon(c)+'" alt="">'+esc(c)+'</span>';}
 async function loadSlots(){const q=await db().from("dungeon_party_members").select("*").eq("round_id",S.round).order("party_number").order("position");if(q.error)throw q.error;S.slots={};(q.data||[]).forEach(x=>S.slots[x.party_number+":"+x.position]=x.signup_id);S.loadedRound=S.round;}
