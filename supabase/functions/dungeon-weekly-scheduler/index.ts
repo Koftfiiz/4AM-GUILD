@@ -214,7 +214,14 @@ Deno.serve(async (request: Request) => {
         } else {
           // If Discord accepted a post but the database write failed, recover the
           // existing active Forum thread by its deterministic title before retrying.
-          const activeResponse = await fetch(forumApi + "/threads/active", {
+          const forumChannelResponse = await fetch(forumApi, {
+            headers: { Authorization: "Bot " + botToken }
+          });
+          if (!forumChannelResponse.ok) throw new Error(discordError(forumChannelResponse, "Unable to inspect Dungeon Forum channel"));
+          const forumChannel = await forumChannelResponse.json();
+          const guildId = String(forumChannel.guild_id || "");
+          if (!/^\\d{17,20}$/.test(guildId)) throw new Error("Discord Forum channel did not return a valid guild ID");
+          const activeResponse = await fetch("https://discord.com/api/v10/guilds/" + guildId + "/threads/active", {
             headers: { Authorization: "Bot " + botToken }
           });
           if (!activeResponse.ok) throw new Error(discordError(activeResponse, "Unable to check active Dungeon Forum posts"));
