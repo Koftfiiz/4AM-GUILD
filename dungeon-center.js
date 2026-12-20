@@ -250,7 +250,7 @@ h.querySelectorAll("[data-pending-time]").forEach(x=>x.addEventListener("input",
 h.querySelectorAll("[data-pending-tank]").forEach(x=>x.addEventListener("change",()=>{S.pendingRounds[Number(x.dataset.pendingTank)].team_preset=x.value;}));
 $("dc-save-new-rounds")?.addEventListener("click",async()=>{
 if(!S.pendingRounds.length)return;
-const rows=S.pendingRounds.map((x,i)=>({event_id:e.id,round_number:S.rounds.length+i+1,start_time:parseDungeonTime(x.start_time),team_preset:x.team_preset}));
+const rows=S.pendingRounds.map((x,i)=>({event_id:e.id,round_number:Math.max(0,...S.rounds.map(r=>Number(r.round_number)))+i+1,start_time:parseDungeonTime(x.start_time),team_preset:x.team_preset}));
 if(rows.some(x=>!x.start_time)){msg("กรุณากำหนดเวลา HH:mm ให้ครบทุกรอบ",true);return;}
 try{const q=await db().from("dungeon_rounds").insert(rows);if(q.error)throw q.error;S.pendingRounds=[];await load();msg("เพิ่มรอบใหม่ "+rows.length+" รอบเรียบร้อยแล้ว");}catch(err){msg("เพิ่มรอบไม่สำเร็จ: "+err.message,true);}
 });
