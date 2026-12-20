@@ -78,7 +78,7 @@ Deno.serve(async (request: Request) => {
       const eventId = String(body.event_id || "");
       if (!/^[0-9a-f-]{36}$/i.test(eventId)) return json({ success: false, message: "Invalid dungeon event" }, 400);
       const { data: eventRow, error: eventError } = await admin.from("dungeon_events")
-        .select("id,dungeon_name,boss_name,event_date,description,status,signup_opens_at,signup_closes_at,discord_channel_id,discord_forum_channel_id,discord_embed_message_id,discord_post_title,is_published")
+        .select("id,dungeon_name,boss_name,event_date,description,status,signup_opens_at,signup_closes_at,discord_channel_id,discord_forum_channel_id,discord_embed_message_id,discord_mention_message_id,discord_post_title,is_published")
         .eq("id", eventId).maybeSingle();
       if (eventError || !eventRow) return json({ success: false, message: "Dungeon event not found" }, 404);
       if (eventRow.status === "cancelled" || eventRow.status === "published") return json({ success: false, message: "กิจกรรมนี้ไม่สามารถเปิดรับสมัครได้" }, 409);
@@ -117,7 +117,26 @@ Deno.serve(async (request: Request) => {
         updated_at: new Date().toISOString()
       }).eq("id", eventId);
       if (saved.error) return json({ success: false, message: "ประกาศแล้ว แต่บันทึก Message ID ไม่สำเร็จ: " + saved.error.message }, 500);
-      return json({ success: true, action: oldMessageId ? "updated" : "posted", message_id: String(message.id) });
+      let mentionMessageId = String(eventRow.discord_mention_message_id || "");
+      if (!mentionMessageId) {
+        const roleIds = ["1482073441501970513","1571418707664568393","1486243901684846722"];
+        const mentionResponse = await fetch("https://discord.com/api/v10/channels/" + threadId + "/messages", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            content: "📣 เปิดรับสมัครลงดันประจำสัปดาห์\n<@&1482073441501970513> <@&1571418707664568393> <@&1486243901684846722>",
+            allowed_mentions: { parse: [], roles: roleIds }
+          })
+        });
+        if (!mentionResponse.ok) return json({ success: false, message: "Embed published, but Dungeon role notification failed: " + mentionResponse.status + ": " + (await mentionResponse.text()).slice(0, 400) }, 502);
+        const mentionMessage = await mentionResponse.json();
+        mentionMessageId = String(mentionMessage.id);
+        const mentionSaved = await admin.from("dungeon_events")
+          .update({ discord_mention_message_id: mentionMessageId, updated_at: new Date().toISOString() })
+          .eq("id", eventId);
+        if (mentionSaved.error) return json({ success: false, message: "Role notification sent but Message ID could not be saved: " + mentionSaved.error.message }, 500);
+      }
+      return json({ success: true, action: oldMessageId ? "updated" : "posted", message_id: String(message.id), mention_message_id: mentionMessageId });
     }
 
     if (action === "close_signup") {
