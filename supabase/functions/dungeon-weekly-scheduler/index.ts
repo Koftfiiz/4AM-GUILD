@@ -184,7 +184,7 @@ Deno.serve(async (request: Request) => {
     if (requestedEventQ.data) {
       const eventRow = requestedEventQ.data;
       const threadId = String(eventRow.discord_channel_id || "");
-      if (!/^\\d{17,20}$/.test(threadId) || String(eventRow.discord_forum_channel_id || "") !== forumChannelId) {
+      if (threadId.length !== 19 || String(eventRow.discord_forum_channel_id || "") !== forumChannelId) {
         throw new Error("Requested Dungeon embed is not linked to the configured production Forum");
       }
       const [roundsQ, signupsQ] = await Promise.all([
