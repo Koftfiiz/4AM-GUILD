@@ -187,11 +187,8 @@ Deno.serve(async (request: Request) => {
           .eq("event_id", eventId)
           .order("round_number");
         if (roundsQ.error) throw new Error("Unable to load Dungeon rounds: " + roundsQ.error.message);
-        if (!(roundsQ.data || []).length) {
-          throw new Error("กรุณาเพิ่มรอบลงดันเจี้ยนอย่างน้อย 1 รอบก่อนถึงเวลาเปิดรับสมัคร");
-        }
 
-        const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data, false);
+        const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], false);
         const components = getDungeonSignupComponents(eventId);
         const threadName = getDungeonForumPostTitle(eventRow);
         let threadId = String(eventRow.discord_channel_id || "");
