@@ -220,7 +220,7 @@ Deno.serve(async (request: Request) => {
           if (!forumChannelResponse.ok) throw new Error(discordError(forumChannelResponse, "Unable to inspect Dungeon Forum channel"));
           const forumChannel = await forumChannelResponse.json();
           const guildId = String(forumChannel.guild_id || "");
-          if (!/^\\d{17,20}$/.test(guildId)) throw new Error("Discord Forum channel did not return a valid guild ID");
+          if (!/^\d{17,20}$/.test(guildId)) throw new Error("Discord Forum channel did not return a valid guild ID");
           const activeResponse = await fetch("https://discord.com/api/v10/guilds/" + guildId + "/threads/active", {
             headers: { Authorization: "Bot " + botToken }
           });
