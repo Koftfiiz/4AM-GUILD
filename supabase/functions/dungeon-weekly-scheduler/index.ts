@@ -187,7 +187,7 @@ Deno.serve(async (request: Request) => {
       for (const event of (mentionBackfill.data || []) as Array<Record<string, any>>) {
         const threadId = String(event.discord_channel_id || "");
         const eventId = String(event.id || "");
-        if (!/^\\d{17,20}$/.test(threadId)) continue;
+        if (!/^\d{17,20}$/.test(threadId)) continue;
         try {
           const roleIds = ["1482073441501970513","1571418707664568393","1486243901684846722"];
           const mentionResponse = await fetch("https://discord.com/api/v10/channels/" + threadId + "/messages", {
