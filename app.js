@@ -7189,7 +7189,13 @@ async function loadWarSignups(){
   const savedCardStates=getWarSignupCardStates();
   const defaultExpandedEventId=getWarSignupDefaultExpandedEventId(events,now);
   bindWarSignupCardControls(box);
-  box.innerHTML='<div class="war-signup-display-controls"><span>การแสดงผลรายการวอร์</span><div><button class="btn btn-outline btn-sm" type="button" data-war-signup-collapse-all="collapse">ย่อทั้งหมด</button><button class="btn btn-outline btn-sm" type="button" data-war-signup-collapse-all="expand">ขยายทั้งหมด</button></div></div>'+events.map(event=>{
+  const activeEvents=[],completedEvents=[],cancelledEvents=[];
+  events.forEach(event=>{
+    if(event.status==="cancelled")cancelledEvents.push(event);
+    else if(isWarEventCompletedForArchive(event))completedEvents.push(event);
+    else activeEvents.push(event);
+  });
+  const renderEventCards=eventList=>eventList.map(event=>{
     const isExpanded=Object.prototype.hasOwnProperty.call(savedCardStates,event.id)?Boolean(savedCardStates[event.id]):event.id===defaultExpandedEventId;
     const rows=allSignups.filter(row=>row.event_id===event.id&&eligibleWarMemberIds.has(row.member_id));
     const leaveRows=leaveByEvent.get(event.id)||[];
@@ -7242,7 +7248,14 @@ async function loadWarSignups(){
       '<div class="war-signup-event-meta"><span>เริ่มลงชื่อ: '+warSignupDateTime(event.signup_opens_at)+'</span><span>ปิดรับสมัคร: '+warSignupDateTime(event.signup_closes_at)+'</span><span>ปิดแจ้งลา: '+warSignupDateTime(leaveDeadline)+'</span><span>ผู้ลงชื่อ: '+capacity+'</span></div>'+countdownHtml+
       (event.description?'<p class="war-signup-description">'+escapeHTML(String(event.description).replace(/\[\[WAR_CONFIG:[\s\S]*?\]\]/,"").trim())+'</p>':"")+
       '<div class="war-signup-card-bottom"><div class="war-signup-action">'+action+'</div>'+(state==="closed"?'<button class="btn btn-outline btn-sm war-signup-evidence-btn" type="button" data-war-signup-evidence="'+escapeHTML(event.id)+'">บันทึกไฟล์รูปภาพ</button>':"")+'</div>'+deadlineAuditHtml+rosterHtml+(leaveRpcUnavailable?'<p class="war-leave-roster-warning">ยังโหลดรายชื่อผู้แจ้งลาไม่ได้ กรุณาตรวจสอบ SQL ระบบแจ้งลาวอร์</p>':"")+(attendanceRpcUnavailable?'<p class="war-leave-roster-warning">ยังโหลดสถานะขาดวอร์ไม่ได้ กรุณาติดตั้ง SQL ระบบสรุปการเข้า war</p>':"")+summary+'</div></article>';
-  }).join("");
+  });
+  const renderArchive=(items,title,icon)=>items.length
+    ?'<details class="war-event-archive"><summary><span class="war-event-archive-title">'+icon+' '+title+'</span><span class="war-event-archive-count">'+items.length+' รายการ</span><span class="war-event-archive-chevron">⌄</span></summary><div class="war-event-archive-list">'+renderEventCards(items)+'</div></details>'
+    :"";
+  box.innerHTML='<div class="war-signup-display-controls"><span>การแสดงผลรายการวอร์</span><div><button class="btn btn-outline btn-sm" type="button" data-war-signup-collapse-all="collapse">ย่อทั้งหมด</button><button class="btn btn-outline btn-sm" type="button" data-war-signup-collapse-all="expand">ขยายทั้งหมด</button></div></div>'+
+    (activeEvents.length?renderEventCards(activeEvents):'<div class="war-event-list-empty">ไม่มีวอร์ที่กำลังเปิดรับสมัครหรือกำลังจะมาถึง</div>')+
+    renderArchive(completedEvents,"วอร์ที่จบไปแล้ว","✓")+
+    renderArchive(cancelledEvents,"กิจกรรมที่ยกเลิกแล้ว","×");
 }
 
 async function sendWarSignupEventToDiscord(eventId,button){
