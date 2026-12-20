@@ -1028,6 +1028,11 @@ Deno.serve(async (request: Request) => {
       .eq("event_id", eventId).eq("status", "registered")
       .order("queue_position", { ascending: true }).limit(80);
     if (signupError) throw new Error(signupError.message);
+    const { data: rounds, error: roundsError } = await supabase.from("dungeon_rounds")
+      .select("round_number,start_time,team_preset")
+      .eq("event_id", eventId)
+      .order("round_number", { ascending: true });
+    if (roundsError) throw new Error(roundsError.message);
     const rows = signups || [];
     const emojiByClass: Record<string, string> = {
       Ironclad: "<:4am_ironclad:1580650316599140442>", Bloodstrom: "<:4am_bloodstrom:1580650319598067792>",
@@ -1067,7 +1072,14 @@ Deno.serve(async (request: Request) => {
       color: eventRow.status === "closed" ? 0x6B2732 : 0xD92D45,
       fields: [
         { name: "คิว 1–40", value: left.slice(0, 1024), inline: true },
-        { name: "คิว 41–80", value: right.slice(0, 1024), inline: true }
+        { name: "คิว 41–80", value: right.slice(0, 1024), inline: true },
+        {
+          name: eventRow.status === "closed" ? "รอบของกิจกรรมนี้" : "รอบที่เปิดรับสมัคร",
+          value: (rounds || []).length
+            ? (rounds || []).map((round: any) => "รอบ " + String(round.round_number).padStart(2, "0") + " · " + String(round.start_time || "").slice(0, 5) + " น. · " + (round.team_preset === "two_tank" ? "Tank 2 คน" : "Tank 1 คน")).join("\\n").slice(0, 1024)
+            : "ยังไม่มีรอบ · ฝ่ายบริหารจะเพิ่มรอบในภายหลัง",
+          inline: false
+        }
       ],
       image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/dungeon-attendance.gif" },
       footer: { text: "4AM GUILD · Dungeon Center · ผู้สมัคร " + rows.length + " คน · #" + String(eventId).slice(0, 8) }
