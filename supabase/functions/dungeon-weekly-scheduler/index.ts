@@ -222,9 +222,25 @@ Deno.serve(async (request: Request) => {
           });
           if (!activeResponse.ok) throw new Error(discordError(activeResponse, "Unable to check active Dungeon Forum posts"));
           const activeThreads = await activeResponse.json();
-          const existingThread = (activeThreads.threads || []).find(
+          const sameNameThreads = (activeThreads.threads || []).filter(
             (thread: any) => String(thread.name || "") === threadName
           );
+          let existingThread: any = null;
+          for (const candidate of sameNameThreads) {
+            const starterResponse = await fetch(
+              "https://discord.com/api/v10/channels/" + String(candidate.id) + "/messages/" + String(candidate.id),
+              { headers: { Authorization: "Bot " + botToken } }
+            );
+            if (!starterResponse.ok) {
+              throw new Error(discordError(starterResponse, "Unable to verify matching Dungeon Forum post"));
+            }
+            const starterMessage = await starterResponse.json();
+            const footerText = String(starterMessage.embeds?.[0]?.footer?.text || "");
+            if (footerText.includes("#" + eventId.slice(0, 8))) {
+              existingThread = candidate;
+              break;
+            }
+          }
 
           if (existingThread?.id) {
             threadId = String(existingThread.id);
