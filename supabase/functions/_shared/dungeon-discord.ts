@@ -2,7 +2,7 @@ export const DUNGEON_ATTENDANCE_IMAGE =
   "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/dungeon-attendance.gif";
 
 export const DUNGEON_SIGNUP_DESCRIPTION = [
-  "ลงชื่อลงดันเจี้ยนประจำสัปดาห์ สมาชิกกดปุ่มด้านล่างเพื่อลงชื่อ",
+  "สมาชิกกดปุ่มด้านล่างเพื่อลงชื่อ",
   "",
   "**วิธีลงชื่อ**",
   "",
@@ -34,7 +34,8 @@ export function getDungeonForumPostTitle(eventRow: Record<string, any>): string 
 export function buildDungeonSignupEmbed(
   eventRow: Record<string, any>,
   rounds: Array<Record<string, any>> = [],
-  closed = false
+  closed = false,
+  signups: Array<Record<string, any>> = []
 ) {
   const roundsText = rounds.length
     ? rounds.map((round) =>
@@ -46,35 +47,66 @@ export function buildDungeonSignupEmbed(
 
   const dungeon = String(eventRow.dungeon_name || "ลงดันประจำสัปดาห์").slice(0, 180);
   const boss = String(eventRow.boss_name || "").trim().slice(0, 100);
-  const details = [
-    "**" + dungeon + "**" + (boss ? "\n👹 บอส: **" + boss + "**" : ""),
-    "📅 **" + formatDungeonDate(eventRow.event_date) + "**"
+  const description = [
+    "**" + dungeon + "**",
+    boss ? "👹 บอส: **" + boss + "** 📅 **" + formatDungeonDate(eventRow.event_date) + "**" : "📅 **" + formatDungeonDate(eventRow.event_date) + "**",
+    "",
+    "สมาชิกกดปุ่มด้านล่างเพื่อลงชื่อ",
+    "",
+    "**วิธีลงชื่อ**",
+    "",
+    "1. กดปุ่ม `ลงชื่อเข้าร่วม` เพื่อสมัครเข้าร่วมดันเจี้ยน",
+    "2. ตรวจสอบและยืนยันชื่อตัวละครกับคลาสอาชีพที่ระบบแสดง จากนั้นกรอกค่า DPS",
+    "3. หากต้องการถอนชื่อ ให้กดปุ่ม `ถอนชื่อ`",
+    "4. สามารถกลับมาลงชื่อใหม่ได้ โดยจะได้รับคิวใหม่ต่อท้ายสมาชิกคนอื่น",
+    "",
+    "**รายชื่อคนลงดัน**"
   ].join("\n");
-  const rawDescription = String(eventRow.description || "").trim();
-  const customDescription = rawDescription === DUNGEON_SIGNUP_DESCRIPTION ? "" : rawDescription.slice(0, 1800);
+
+  const formatEntry = (signup: Record<string, any>, index: number) => {
+    const className = String(signup.game_class_snapshot || "");
+    const emoji = ({
+      Ironclad: "<:4am_ironclad:1580650316599140442>",
+      Bloodstrom: "<:4am_bloodstrom:1580650319598067792>",
+      Celestune: "<:4am_celestune:1580650321942675486>",
+      Numina: "<:4am_numina:1580650324782481561>",
+      Sylph: "<:4am_sylph:1580650327617835038>",
+      Nightwaker: "<:4am_nightwaker:1580650330780074035>",
+      Dragonsvelte: "<:4am_dragonsvelte:1580650333028487452>",
+      Mystech: "<:4am_mystech:1580650335502868490>"
+    } as Record<string, string>)[className] || "";
+    const name = String(signup.character_name_snapshot || "ไม่ทราบชื่อ").replace(/[\r\n]/g, " ").slice(0, 80);
+    const dps = String(signup.dps_text || "—").replace(/[\r\n]/g, " ").slice(0, 24);
+    return String(index + 1) + ". " + (emoji ? emoji + " " : "") + name + " · DPS " + dps;
+  };
+  const left = signups.slice(0, 40).map((item, index) => formatEntry(item, index));
+  const right = signups.slice(40, 80).map((item, index) => formatEntry(item, index + 40));
+  const leftValue = left.length ? left.join("\n") : "ยังไม่มีผู้ลงชื่อ";
+  const rightValue = right.length ? right.join("\n") : "—";
 
   return {
     title: "ลงดันประจำสัปดาห์",
-    description: DUNGEON_SIGNUP_DESCRIPTION +
-      (customDescription ? "\n\n" + customDescription : "") +
-      "\n\n" + details +
-      (closed ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
+    description: description + (closed ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
     color: closed ? 0x6B2732 : 0xD92D45,
-    fields: [{
-      name: closed ? "รอบของกิจกรรมนี้" : "รอบที่เปิดรับสมัคร",
-      value: roundsText.slice(0, 1024),
-      inline: false
-    }],
+    fields: [
+      { name: "คิว 1–40", value: leftValue.slice(0, 1024), inline: true },
+      { name: "คิว 41–80", value: rightValue.slice(0, 1024), inline: true },
+      {
+        name: closed ? "รอบของกิจกรรมนี้" : "รอบที่เปิดรับสมัคร",
+        value: roundsText.slice(0, 1024),
+        inline: false
+      }
+    ],
     image: { url: DUNGEON_ATTENDANCE_IMAGE },
     footer: {
       text: (closed
         ? "4AM GUILD · Dungeon Center · ปิดรับสมัครแล้ว"
         : "4AM GUILD · Dungeon Center · ลงชื่อผ่านปุ่มด้านล่าง") +
+        " · ผู้สมัคร " + signups.length + " คน" +
         (eventRow.id ? " · #" + String(eventRow.id).slice(0, 8) : "")
     }
   };
 }
-
 export function getDungeonSignupComponents(eventId: string) {
   return [{
     type: 1,
