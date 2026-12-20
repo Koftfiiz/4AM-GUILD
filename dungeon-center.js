@@ -37,10 +37,11 @@ S.events=q.data||[];
 S.publishedRounds=[];S.publishedRoster=[];
 if(S.events.length){
 const eventIds=S.events.map(x=>x.id);
-const roundsResult=await db().from("dungeon_rounds").select("*").in("event_id",eventIds).order("round_number");
+const roundsResult=await db().from("dungeon_rounds").select("*").in("event_id",eventIds).not("published_at","is",null).order("round_number");
 if(roundsResult.error)throw roundsResult.error;
 S.publishedRounds=roundsResult.data||[];
-const rosterResults=await Promise.all(eventIds.map(id=>db().rpc("get_dungeon_published_roster",{p_event_id:id})));
+const publishedEventIds=[...new Set(S.publishedRounds.map(x=>x.event_id))];
+const rosterResults=await Promise.all(publishedEventIds.map(id=>db().rpc("get_dungeon_published_roster",{p_event_id:id})));
 for(const result of rosterResults)if(result.error)throw result.error;
 S.publishedRoster=rosterResults.flatMap(result=>result.data||[]);
 }
