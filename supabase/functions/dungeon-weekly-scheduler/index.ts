@@ -221,6 +221,12 @@ Deno.serve(async (request: Request) => {
           });
           if (!forumChannelResponse.ok) throw new Error(await discordError(forumChannelResponse, "Unable to inspect Dungeon Forum channel"));
           const forumChannel = await forumChannelResponse.json();
+          const availableForumTags = Array.isArray(forumChannel.available_tags)
+            ? forumChannel.available_tags.filter((tag: any) => /^\d{17,20}$/.test(String(tag.id || "")))
+            : [];
+          const requiredForumTag = availableForumTags.find((tag: any) =>
+            /dungeon|ดัน|weekly|ประจำสัปดาห์/i.test(String(tag.name || ""))
+          ) || availableForumTags[0] || null;
           const guildId = String(forumChannel.guild_id || "");
           if (!/^\d{17,20}$/.test(guildId)) throw new Error("Discord Forum channel did not return a valid guild ID");
           const activeResponse = await fetch("https://discord.com/api/v10/guilds/" + guildId + "/threads/active", {
@@ -267,6 +273,7 @@ Deno.serve(async (request: Request) => {
               body: JSON.stringify({
                 name: threadName,
                 auto_archive_duration: 10080,
+                ...(requiredForumTag ? { applied_tags: [String(requiredForumTag.id)] } : {}),
                 message: {
                   embeds: [embed],
                   components,
