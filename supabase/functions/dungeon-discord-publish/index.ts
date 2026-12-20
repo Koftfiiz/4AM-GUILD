@@ -122,7 +122,7 @@ Deno.serve(async (request: Request) => {
       const eventId = String(body.event_id || "");
       if (!/^[0-9a-f-]{36}$/i.test(eventId)) return json({ success: false, message: "Invalid dungeon event" }, 400);
       const { data: eventRow, error: eventError } = await admin.from("dungeon_events")
-        .select("id,dungeon_name,boss_name,event_date,status,discord_channel_id,discord_forum_channel_id,discord_embed_message_id,discord_post_title")
+        .select("id,dungeon_name,boss_name,event_date,description,status,discord_channel_id,discord_forum_channel_id,discord_embed_message_id,discord_post_title")
         .eq("id", eventId).maybeSingle();
       if (eventError || !eventRow) return json({ success: false, message: "Dungeon event not found" }, 404);
       if (!eventRow.discord_channel_id || !/^\d{17,20}$/.test(String(eventRow.discord_channel_id))
