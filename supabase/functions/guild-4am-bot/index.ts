@@ -1071,8 +1071,8 @@ Deno.serve(async (request: Request) => {
       description: description + (eventRow.status === "closed" ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
       color: eventRow.status === "closed" ? 0x6B2732 : 0xD92D45,
       fields: [
-        { name: "คิว 1–40", value: left.slice(0, 1024), inline: true },
-        { name: "คิว 41–80", value: right.slice(0, 1024), inline: true },
+        { name: "\u200b", value: left.slice(0, 1024), inline: true },
+        { name: "\u200b", value: right.slice(0, 1024), inline: true },
 
       ],
       image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/dungeon-attendance.gif" },
