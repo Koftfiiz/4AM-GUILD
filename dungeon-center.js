@@ -171,7 +171,7 @@ const past=S.events.filter(x=>["closed","published","cancelled"].includes(x.stat
 h.innerHTML='<section class="dc-panel"><h3>ประวัติการลงดันเจี้ยน</h3>'+(past.map(x=>'<article class="dc-event"><div><strong>'+esc(x.dungeon_name)+'</strong><small>'+date(x.event_date)+' · '+esc(x.status==="open"?"กิจกรรมที่ผ่านมา":statusLabel(x.status))+'</small></div><button class="dc-btn" data-hist="'+x.id+'">ดูรายละเอียด</button></article>').join("")||'<p class="dc-empty">ยังไม่มีประวัติ</p>')+'</section>';
 h.querySelectorAll("[data-hist]").forEach(b=>b.addEventListener("click",()=>{S.event=S.events.find(x=>x.id===b.dataset.hist);S.tab="signup";load();}));
 }
-function start(){ensure();}
+function start(){ensure();if(!$("page-dungeon-center")?.classList.contains("hidden"))void load();}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start();
 window.dungeonCenterLoad=load;
 })();
