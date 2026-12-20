@@ -301,6 +301,25 @@ Deno.serve(async (request: Request) => {
           updated_at: new Date().toISOString()
         }).eq("id", eventId);
         if (saved.error) throw new Error("Forum post exists but event link could not be saved: " + saved.error.message);
+
+        const mentionMessageId = String(eventRow.discord_mention_message_id || "");
+        if (!mentionMessageId) {
+          const roleIds = ["1482073441501970513","1571418707664568393","1486243901684846722"];
+          const mentionResponse = await fetch("https://discord.com/api/v10/channels/" + threadId + "/messages", {
+            method: "POST",
+            headers: discordHeaders,
+            body: JSON.stringify({
+              content: "📣 เปิดรับสมัครลงดันประจำสัปดาห์\n<@&1482073441501970513> <@&1571418707664568393> <@&1486243901684846722>",
+              allowed_mentions: { parse: [], roles: roleIds }
+            })
+          });
+          if (!mentionResponse.ok) throw new Error(await discordError(mentionResponse, "Dungeon signup role notification failed"));
+          const mentionMessage = await mentionResponse.json();
+          const mentionSaved = await admin.from("dungeon_events")
+            .update({ discord_mention_message_id: String(mentionMessage.id), updated_at: new Date().toISOString() })
+            .eq("id", eventId);
+          if (mentionSaved.error) throw new Error("Role notification sent but Message ID could not be saved: " + mentionSaved.error.message);
+        }
         opened.push(eventId);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
