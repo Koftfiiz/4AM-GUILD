@@ -1044,7 +1044,7 @@ Deno.serve(async (request: Request) => {
       const icon = emojiByClass[String(item.game_class_snapshot || "")] || "";
       const name = String(item.character_name_snapshot || "ไม่ทราบชื่อ").replace(/[\r\n]/g, " ").slice(0, 80);
       const dps = String(item.dps_text || "—").replace(/[\r\n]/g, " ").slice(0, 24);
-      return String(index + 1) + ". " + (icon ? icon + " " : "") + name + " · DPS " + dps;
+      return String(index + 1) + ". " + (icon ? icon + " " : "") + name + " · " + dps;
     };
     const left = rows.slice(0, 40).map((item: any, index: number) => entry(item, index)).join("\n") || "ยังไม่มีผู้ลงชื่อ";
     const right = rows.slice(40, 80).map((item: any, index: number) => entry(item, index + 40)).join("\n") || "—";
