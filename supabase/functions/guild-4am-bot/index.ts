@@ -1016,6 +1016,72 @@ Deno.serve(async (request: Request) => {
   });
   const botToken = Deno.env.get("DISCORD_BOT_TOKEN") || "";
 
+  const refreshDungeonSignupEmbed = async (eventId: string) => {
+    const { data: eventRow, error: eventError } = await supabase.from("dungeon_events")
+      .select("id,dungeon_name,boss_name,event_date,status,discord_channel_id,discord_embed_message_id")
+      .eq("id", eventId).maybeSingle();
+    if (eventError || !eventRow?.discord_channel_id || !eventRow?.discord_embed_message_id) {
+      throw new Error(eventError?.message || "Dungeon Forum message reference is missing");
+    }
+    const { data: signups, error: signupError } = await supabase.from("dungeon_signups")
+      .select("queue_position,character_name_snapshot,game_class_snapshot,dps_text")
+      .eq("event_id", eventId).eq("status", "registered")
+      .order("queue_position", { ascending: true }).limit(80);
+    if (signupError) throw new Error(signupError.message);
+    const rows = signups || [];
+    const emojiByClass: Record<string, string> = {
+      Ironclad: "<:4am_ironclad:1580650316599140442>", Bloodstrom: "<:4am_bloodstrom:1580650319598067792>",
+      Celestune: "<:4am_celestune:1580650321942675486>", Numina: "<:4am_numina:1580650324782481561>",
+      Sylph: "<:4am_sylph:1580650327617835038>", Nightwaker: "<:4am_nightwaker:1580650330780074035>",
+      Dragonsvelte: "<:4am_dragonsvelte:1580650333028487452>", Mystech: "<:4am_mystech:1580650335502868490>"
+    };
+    const entry = (item: any, index: number) => {
+      const icon = emojiByClass[String(item.game_class_snapshot || "")] || "";
+      const name = String(item.character_name_snapshot || "ไม่ทราบชื่อ").replace(/[\r\n]/g, " ").slice(0, 80);
+      const dps = String(item.dps_text || "—").replace(/[\r\n]/g, " ").slice(0, 24);
+      return String(index + 1) + ". " + (icon ? icon + " " : "") + name + " · DPS " + dps;
+    };
+    const left = rows.slice(0, 40).map((item: any, index: number) => entry(item, index)).join("\n") || "ยังไม่มีผู้ลงชื่อ";
+    const right = rows.slice(40, 80).map((item: any, index: number) => entry(item, index + 40)).join("\n") || "—";
+    const boss = String(eventRow.boss_name || "").trim();
+    const dateParts = String(eventRow.event_date || "").slice(0, 10).split("-");
+    const dateText = dateParts.length === 3 ? dateParts[2] + "/" + dateParts[1] + "/" + dateParts[0] : "—";
+    const description = [
+      "**" + String(eventRow.dungeon_name || "ลงดันประจำสัปดาห์") + "**",
+      (boss ? "👹 บอส: **" + boss + "** " : "") + "📅 **" + dateText + "**",
+      "",
+      "สมาชิกกดปุ่มด้านล่างเพื่อลงชื่อ",
+      "",
+      "**วิธีลงชื่อ**",
+      "",
+      "1. กดปุ่ม `ลงชื่อเข้าร่วม` เพื่อสมัครเข้าร่วมดันเจี้ยน",
+      "2. ตรวจสอบและยืนยันชื่อตัวละครกับคลาสอาชีพที่ระบบแสดง จากนั้นกรอกค่า DPS",
+      "3. หากต้องการถอนชื่อ ให้กดปุ่ม `ถอนชื่อ`",
+      "4. สามารถกลับมาลงชื่อใหม่ได้ โดยจะได้รับคิวใหม่ต่อท้ายสมาชิกคนอื่น",
+      "",
+      "**รายชื่อคนลงดัน**"
+    ].join("\n");
+    const embed = {
+      title: "ลงดันประจำสัปดาห์",
+      description: description + (eventRow.status === "closed" ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
+      color: eventRow.status === "closed" ? 0x6B2732 : 0xD92D45,
+      fields: [
+        { name: "คิว 1–40", value: left.slice(0, 1024), inline: true },
+        { name: "คิว 41–80", value: right.slice(0, 1024), inline: true }
+      ],
+      image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/dungeon-attendance.gif" },
+      footer: { text: "4AM GUILD · Dungeon Center · ผู้สมัคร " + rows.length + " คน · #" + String(eventId).slice(0, 8) }
+    };
+    const response = await fetch("https://discord.com/api/v10/channels/" +
+      encodeURIComponent(String(eventRow.discord_channel_id)) + "/messages/" +
+      encodeURIComponent(String(eventRow.discord_embed_message_id)), {
+      method: "PATCH",
+      headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" },
+      body: JSON.stringify({ embeds: [embed] })
+    });
+    if (!response.ok) throw new Error("Discord embed update failed (" + response.status + "): " + (await response.text()).slice(0, 300));
+  };
+
   const expectedGuildId = Deno.env.get("DISCORD_GUILD_ID") || "";
   if (expectedGuildId && interaction.guild_id !== expectedGuildId) {
     return respond({ type: 4, data: { content: "คำสั่งนี้ใช้ได้เฉพาะ Discord Server ของ 4AM เท่านั้น", flags: 64 } });
@@ -2525,6 +2591,9 @@ Deno.serve(async (request: Request) => {
       }
       return respond({ type: 4, data: { content: error?.message || data?.message || "ลงชื่อดันเจี้ยนไม่สำเร็จ", flags: 64 } });
     }
+    try { await refreshDungeonSignupEmbed(eventId); } catch (refreshError) {
+      console.error("[DUNGEON SIGNUP] Failed to refresh public signup embed:", refreshError instanceof Error ? refreshError.message : String(refreshError));
+    }
     return respond({ type: 4, data: { content: "ลงชื่อดันเจี้ยนสำเร็จ!\nตัวละคร: **" + String(data.character_name || actor.character_name) + "**\nDPS: **" + dpsText + "**\nระบบบันทึกลำดับการลงทะเบียนให้เรียบร้อยแล้ว", flags: 64 } });
   }
 
@@ -2534,6 +2603,9 @@ Deno.serve(async (request: Request) => {
     if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord และยืนยันสมาชิกก่อนถอนชื่อ", flags: 64 } });
     const { data, error } = await supabase.rpc("dungeon_withdraw_from_discord", { p_event_id: eventId, p_discord_user_id: discordUserId });
     if (error || !data?.success) return respond({ type: 4, data: { content: error?.message || data?.message || "ถอนชื่อไม่สำเร็จ", flags: 64 } });
+    try { await refreshDungeonSignupEmbed(eventId); } catch (refreshError) {
+      console.error("[DUNGEON SIGNUP] Failed to refresh public signup embed after withdrawal:", refreshError instanceof Error ? refreshError.message : String(refreshError));
+    }
     return respond({ type: 4, data: { content: "ถอนชื่อดันเจี้ยนเรียบร้อยแล้ว หากลงชื่อใหม่จะได้รับคิวใหม่ต่อท้ายรายชื่อปัจจุบัน", flags: 64 } });
   }
 
