@@ -1995,7 +1995,7 @@ $('luckyCopy').onclick=async()=>{
     button.textContent='คัดลอกแล้ว ✓';
     button.classList.add('is-copied');
     button.disabled=true;
-    $('luckyStatus').textContent=missingDiscord.length?'คัดลอกผลแล้ว แต่ '+missingDiscord.length+' รางวัลไม่มี Discord ID จึงแท็กไม่ได้ · กรุณาดึงรายชื่อจาก Discord ก่อนเริ่มแข่ง':'คัดลอกผล Lucky Draw พร้อม Discord Mention แล้ว';
+    $('luckyStatus').textContent=missingDiscord.length?'คัดลอกผลแล้ว แต่ '+missingDiscord.length+' รางวัลยังจับคู่ Discord ไม่ได้ · ตรวจสอบชื่อที่กรอกให้ตรงกับชื่อตัวละคร/ชื่อเล่นในทำเนียบสมาชิก':'คัดลอกผล Lucky Draw พร้อม Discord Mention แล้ว';
     window.setTimeout(()=>{
       button.textContent='คัดลอกผลการแข่งขัน';
       button.classList.remove('is-copied');
@@ -2131,7 +2131,21 @@ function openSet(){$('setM').classList.remove('hide')}
 function closeSet(){if(root.classList.contains('is-setup'))return;$('setM').classList.add('hide')}
 $('bSet').onclick=openSet;
 $('setX').onclick=closeSet;
-$('save').onclick=()=>{
+async function resolveTypedDiscordRoster(labels){
+  if(!duckRaceSupabase)throw new Error('ไม่สามารถเชื่อมต่อฐานข้อมูลสมาชิกได้ กรุณารีเฟรชหน้าเว็บ');
+  const {data:{session},error:sessionError}=await duckRaceSupabase.auth.getSession();
+  if(sessionError)throw sessionError;
+  if(!session?.access_token)throw new Error('กรุณาเข้าสู่ระบบเว็บไซต์กิลด์ก่อนเริ่มเกม');
+  const {data,error}=await duckRaceSupabase.functions.invoke('duck-race-registration-import',{body:{action:'resolve_manual_names',names:labels}});
+  if(error){
+    let message=error.message;
+    try{if(error.context&&typeof error.context.json==='function'){const body=await error.context.json();message=body.message||message;}}catch(_){}
+    throw new Error(message);
+  }
+  if(!data?.success||!Array.isArray(data.entries))throw new Error(data?.message||'ไม่สามารถจับคู่รายชื่อสมาชิกกับ Discord ได้');
+  return data;
+}
+$('save').onclick=async()=>{
   const T=Math.round((+$('th').value||0)*3600+(+$('tmn').value||0)*60+(+$('ts').value||0));
   if(T<1){alert('กรุณาตั้งเวลาอย่างน้อย 1 วินาที');return}
   if(T>99*3600+3599){alert('เวลามากสุด 99 ชั่วโมง');return}
@@ -2140,7 +2154,32 @@ $('save').onclick=()=>{
   else{labels=getNames().slice(0,MAXN);if(labels.length<2){alert('กรุณากรอกรายชื่ออย่างน้อย 2 รายชื่อ');return}}
   cfg={T};
   const rosterMatchesDiscord=mode==='names'&&importedDiscordRoster.length===labels.length&&importedDiscordRoster.every((entry,index)=>entry.display_name===labels[index]);
-  roster=labels.map((label,index)=>({label,discord_user_id:rosterMatchesDiscord?importedDiscordRoster[index].discord_user_id:null}));
+  let resolvedRoster=[];
+  if(mode==='names'&&!rosterMatchesDiscord){
+    const saveButton=$('save');
+    const originalLabel=saveButton.textContent;
+    saveButton.disabled=true;
+    saveButton.textContent='กำลังจับคู่สมาชิกกับ Discord...';
+    try{
+      const resolved=await resolveTypedDiscordRoster(labels);
+      resolvedRoster=resolved.entries;
+      const matched=Number(resolved.matched_count)||0;
+      const unresolved=Number(resolved.unresolved_count)||0;
+      $('discordImportStatus').textContent='ตรวจสอบรายชื่อแล้ว · จับคู่ Discord ได้ '+matched+'/'+labels.length+' คน'+(unresolved?' · '+unresolved+' ชื่อไม่พบหรือซ้ำ จึงไม่สามารถแท็กได้':' · พร้อมแท็กสมาชิก');
+    }catch(error){
+      $('discordImportStatus').textContent='จับคู่ Discord ไม่สำเร็จ: '+(error.message||'กรุณาลองใหม่');
+      return;
+    }finally{
+      saveButton.disabled=false;
+      saveButton.textContent=originalLabel;
+    }
+  }
+  roster=labels.map((label,index)=>({
+    label,
+    discord_user_id:rosterMatchesDiscord
+      ? (importedDiscordRoster[index].discord_user_id||null)
+      : (resolvedRoster[index]?.discord_user_id||null)
+  }));
   assignCo(roster);
   $('setM').classList.add('hide');root.classList.remove('is-setup');reset();
 };
