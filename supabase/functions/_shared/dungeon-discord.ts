@@ -25,7 +25,9 @@ export function getDungeonForumPostTitle(eventRow: Record<string, any>): string 
   const override = String(eventRow.discord_post_title || "").trim();
   const dungeon = String(eventRow.dungeon_name || "ลงดันประจำสัปดาห์").trim();
   const boss = String(eventRow.boss_name || "").trim();
-  const generated = boss ? dungeon + " — " + boss : dungeon;
+  const dateSuffix = formatDungeonDate(eventRow.event_date);
+  const generated = (boss ? dungeon + " — " + boss : dungeon) +
+    (dateSuffix !== "—" ? " · " + dateSuffix : "");
   const title = (override || generated || ("ลงดันประจำสัปดาห์ " + formatDungeonDate(eventRow.event_date)))
     .replace(/[\r\n\t]+/g, " ")
     .replace(/\s{2,}/g, " ")
