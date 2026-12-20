@@ -77,7 +77,7 @@ export function buildDungeonSignupEmbed(
     } as Record<string, string>)[className] || "";
     const name = String(signup.character_name_snapshot || "ไม่ทราบชื่อ").replace(/[\r\n]/g, " ").slice(0, 80);
     const dps = String(signup.dps_text || "—").replace(/[\r\n]/g, " ").slice(0, 24);
-    return String(index + 1) + ". " + (emoji ? emoji + " " : "") + name + " · DPS " + dps;
+    return String(index + 1) + ". " + (emoji ? emoji + " " : "") + name + " · " + dps;
   };
   const left = signups.slice(0, 40).map((item, index) => formatEntry(item, index));
   const right = signups.slice(40, 80).map((item, index) => formatEntry(item, index + 40));
