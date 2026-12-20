@@ -59,7 +59,7 @@ Deno.serve(async (request: Request) => {
         ? body.names.slice(0, 80).map((value: unknown) => String(value || "").replace(/[\r\n\t]/g, " ").trim().slice(0, 80))
         : [];
 
-      if (requestedNames.length < 2 || requestedNames.some((name: string) => !name)) {
+      if (requestedNames.length < 1 || requestedNames.some((name: string) => !name)) {
         return json({ success: false, message: "กรุณาระบุรายชื่อสมาชิกอย่างน้อย 2 คน" }, 400);
       }
 
