@@ -5,6 +5,7 @@ const C={Ironclad:["#e9c84a","Tank"],Bloodstrom:["#e34b55","DPS"],Celestune:["#5
 const icon=c=>"/assets/class-icon/"+encodeURIComponent(c)+".png";
 const S={events:[],event:null,rounds:[],signups:[],publicRoster:[],publishedRounds:[],publishedRoster:[],round:null,slots:{},loadedRound:null,tab:"check",myAssignments:[],publicSignups:[],discordLinked:false,joiningEventId:null,editor:null,editorIsNew:false,bound:false};
 const db=()=>window.supabaseClient;
+const memberId=()=>window.currentMember?.user_id||window.currentUser?.id||"";
 const manager=()=>{const m=window.currentMember||{};return !!window.currentUser&&m.active===true&&m.membership_status==="active"&&["developer","leader","management"].includes(String(m.role||"").toLowerCase())&&!(window.isRolePreviewActive&&window.isRolePreviewActive());};
 const msg=(s,bad)=>{const n=$("dungeon-status");if(n){n.textContent=s;n.className="dc-status"+(bad?" bad":"");}};
 const date=s=>s?String(s).slice(8,10)+"/"+String(s).slice(5,7)+"/"+String(s).slice(0,4):"—";
@@ -48,7 +49,7 @@ S.publishedRoster=rosterResults.flatMap(result=>result.data||[]);
 S.event=S.event?(S.events.find(x=>x.id===S.event.id)||S.events[0]||null):(S.events[0]||null);
 const [signupResult,linkResult]=await Promise.all([
 S.events.length?db().from("dungeon_signups").select("*").in("event_id",S.events.map(x=>x.id)).order("queue_position"):Promise.resolve({data:[],error:null}),
-db().from("discord_accounts").select("verified,guild_member_verified").eq("user_id",window.currentMember?.user_id||"").maybeSingle()
+db().from("discord_accounts").select("verified,guild_member_verified").eq("user_id",memberId()).maybeSingle()
 ]);
 if(signupResult.error)throw signupResult.error;
 S.signups=signupResult.data||[];
@@ -94,7 +95,7 @@ h.querySelectorAll("[data-edit-event]").forEach(b=>b.addEventListener("click",()
 function eventManagement(h){
 const editor=S.editor;
 const rows=S.events.map(e=>{
-const own=S.signups.filter(x=>x.event_id===e.id&&x.member_id===window.currentMember?.user_id).sort((a,b)=>new Date(b.signed_up_at)-new Date(a.signed_up_at))[0];
+const own=S.signups.filter(x=>x.event_id===e.id&&x.member_id===memberId()).sort((a,b)=>new Date(b.signed_up_at)-new Date(a.signed_up_at))[0];
 const publicRows=S.publicSignups.filter(x=>x.event_id===e.id);
 const now=Date.now(),opens=e.signup_opens_at?new Date(e.signup_opens_at).getTime():NaN,closes=e.signup_closes_at?new Date(e.signup_closes_at).getTime():NaN;
 const state=e.status==="cancelled"?"cancelled":e.status==="closed"||e.status==="published"||Number.isFinite(closes)&&now>=closes?"closed":Number.isFinite(opens)&&now<opens?"scheduled":e.status==="open"?"open":"draft";
@@ -127,7 +128,7 @@ if(!dps||!/^[0-9]+(?:[.,][0-9]+)?\s*[kKmM]?$/.test(dps)){msg("กรุณาก
 let path=null;
 try{
 if(file&&file.size){if(file.size>5*1024*1024)throw new Error("ภาพ DPS ต้องมีขนาดไม่เกิน 5 MB");if(!["image/png","image/jpeg","image/webp"].includes(file.type))throw new Error("รองรับไฟล์ PNG, JPG และ WebP เท่านั้น");
-const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,80);path=eventId+"/"+window.currentMember.user_id+"/"+Date.now()+"-"+safe;
+const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,80);path=eventId+"/"+memberId()+"/"+Date.now()+"-"+safe;
 const upload=await db().storage.from("dungeon-screenshots").upload(path,file,{contentType:file.type,upsert:false});if(upload.error)throw upload.error;
 }
 const result=await db().rpc("dungeon_join_from_web",{p_event_id:eventId,p_dps_text:dps,p_screenshot_path:path});
