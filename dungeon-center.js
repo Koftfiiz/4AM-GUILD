@@ -94,7 +94,7 @@ h.querySelectorAll("[data-edit-event]").forEach(b=>b.addEventListener("click",()
 function eventManagement(h){
 const editor=S.editor;
 const rows=S.events.map(e=>{
-const own=S.signups.filter(x=>x.event_id===e.id).sort((a,b)=>new Date(b.signed_up_at)-new Date(a.signed_up_at))[0];
+const own=S.signups.filter(x=>x.event_id===e.id&&x.member_id===window.currentMember?.user_id).sort((a,b)=>new Date(b.signed_up_at)-new Date(a.signed_up_at))[0];
 const publicRows=S.publicSignups.filter(x=>x.event_id===e.id);
 const now=Date.now(),opens=e.signup_opens_at?new Date(e.signup_opens_at).getTime():NaN,closes=e.signup_closes_at?new Date(e.signup_closes_at).getTime():NaN;
 const state=e.status==="cancelled"?"cancelled":e.status==="closed"||e.status==="published"||Number.isFinite(closes)&&now>=closes?"closed":Number.isFinite(opens)&&now<opens?"scheduled":e.status==="open"?"open":"draft";
