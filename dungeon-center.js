@@ -27,7 +27,7 @@ function styles(){if($("dc-style"))return;const x=document.createElement("style"
 #page-dungeon-center .dc-roster-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #page-dungeon-center .dc-roster-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:8px 10px;border:1px solid #ffffff14;border-radius:7px;background:#ffffff05}
 #page-dungeon-center .dc-roster-person{display:flex;align-items:center;gap:8px;min-width:0}
-#page-dungeon-center .dc-roster-person img{width:20px;height:20px;flex:0 0 20px;object-fit:contain}
+#page-dungeon-center .dc-roster-person img{width:18px;height:18px;flex:0 0 18px;object-fit:contain}
 #page-dungeon-center .dc-roster-person strong{overflow:hidden;color:#f7eff0;font-size:15px;line-height:1.25;text-overflow:ellipsis;white-space:nowrap}
 #page-dungeon-center .dc-roster-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#b9a6aa;font-size:14px;white-space:nowrap}
 #page-dungeon-center .dc-party-admin{display:grid;grid-template-columns:minmax(250px,.85fr) minmax(0,1.7fr);gap:12px;align-items:start}
@@ -51,7 +51,7 @@ function styles(){if($("dc-style"))return;const x=document.createElement("style"
 #page-dungeon-center .dc-drop-slot{display:flex;align-items:center;gap:8px;min-height:58px;margin:7px 0;padding:8px;border:1px dashed #ffffff28;border-radius:8px;background:#ffffff04}
 #page-dungeon-center .dc-drop-slot.is-filled{border-style:solid;border-color:color-mix(in srgb,var(--cc) 55%,transparent);background:color-mix(in srgb,var(--cc) 10%,#100c0e)}
 #page-dungeon-center .dc-drop-slot.is-over{border-color:#ff687a;background:#7c1b2b55}
-#page-dungeon-center .dc-slot-number{color:#9d8b90;font-size:13px;font-weight:800;flex:0 0 18px}#page-dungeon-center .dc-drop-slot img{width:25px;height:25px;flex:0 0 25px;object-fit:contain}
+#page-dungeon-center .dc-slot-number{color:#9d8b90;font-size:13px;font-weight:800;flex:0 0 18px}#page-dungeon-center .dc-drop-slot img{width:20px;height:20px;flex:0 0 20px;object-fit:contain}
 #page-dungeon-center .dc-drop-slot strong{flex:1;min-width:0;overflow:hidden;color:#fff;font-size:15px;text-overflow:ellipsis;white-space:nowrap}
 #page-dungeon-center .dc-drop-slot small{color:#c9b7bb;font-size:13px}
 #page-dungeon-center .dc-drop-slot button{padding:4px 7px;border:1px solid #ffffff20;border-radius:5px;background:#ffffff08;color:#fff;cursor:pointer}
