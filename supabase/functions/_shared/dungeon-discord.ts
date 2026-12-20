@@ -52,7 +52,8 @@ export function buildDungeonSignupEmbed(
     "**" + dungeon + "**" + (boss ? "\n👹 บอส: **" + boss + "**" : ""),
     "📅 **" + formatDungeonDate(eventRow.event_date) + "**"
   ].join("\n");
-  const customDescription = String(eventRow.description || "").trim().slice(0, 1800);
+  const rawDescription = String(eventRow.description || "").trim();
+  const customDescription = rawDescription === DUNGEON_SIGNUP_DESCRIPTION ? "" : rawDescription.slice(0, 1800);
 
   return {
     title: "ลงดันประจำสัปดาห์",
