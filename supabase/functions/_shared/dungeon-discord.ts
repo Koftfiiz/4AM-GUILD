@@ -71,9 +71,10 @@ export function buildDungeonSignupEmbed(
     }],
     image: { url: DUNGEON_ATTENDANCE_IMAGE },
     footer: {
-      text: closed
+      text: (closed
         ? "4AM GUILD · Dungeon Center · ปิดรับสมัครแล้ว"
-        : "4AM GUILD · Dungeon Center · ลงชื่อผ่านปุ่มด้านล่าง"
+        : "4AM GUILD · Dungeon Center · ลงชื่อผ่านปุ่มด้านล่าง") +
+        (eventRow.id ? " · #" + String(eventRow.id).slice(0, 8) : "")
     }
   };
 }
