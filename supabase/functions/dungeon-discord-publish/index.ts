@@ -91,7 +91,10 @@ Deno.serve(async (request: Request) => {
       const roundsQ = await admin.from("dungeon_rounds").select("round_number,start_time,team_preset")
         .eq("event_id", eventId).order("round_number");
       if (roundsQ.error) return json({ success: false, message: "Unable to load dungeon rounds" }, 500);
-      const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], false);
+      const signupsQ = await admin.from("dungeon_signups").select("queue_position,character_name_snapshot,game_class_snapshot,dps_text")
+        .eq("event_id", eventId).eq("status", "registered").order("queue_position", { ascending: true }).limit(80);
+      if (signupsQ.error) return json({ success: false, message: "Unable to load dungeon signups" }, 500);
+      const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], false, signupsQ.data || []);
       const payload = {
         embeds: [embed],
         components: getDungeonSignupComponents(eventId),
@@ -132,7 +135,10 @@ Deno.serve(async (request: Request) => {
       const roundsQ = await admin.from("dungeon_rounds").select("round_number,start_time,team_preset")
         .eq("event_id", eventId).order("round_number");
       if (roundsQ.error) return json({ success: false, message: "Unable to load dungeon rounds" }, 500);
-      const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], true);
+      const signupsQ = await admin.from("dungeon_signups").select("queue_position,character_name_snapshot,game_class_snapshot,dps_text")
+        .eq("event_id", eventId).eq("status", "registered").order("queue_position", { ascending: true }).limit(80);
+      if (signupsQ.error) return json({ success: false, message: "Unable to load dungeon signups" }, 500);
+      const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], true, signupsQ.data || []);
       const threadId = String(eventRow.discord_channel_id);
       const closeUrl = "https://discord.com/api/v10/channels/" + threadId + "/messages/" + String(eventRow.discord_embed_message_id);
       const response = await fetch(closeUrl, {
