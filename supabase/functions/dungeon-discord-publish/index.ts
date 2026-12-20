@@ -1,4 +1,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import {
+  buildDungeonSignupEmbed,
+  getDungeonForumPostTitle,
+  getDungeonSignupComponents
+} from "../_shared/dungeon-discord.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -73,7 +78,7 @@ Deno.serve(async (request: Request) => {
       const eventId = String(body.event_id || "");
       if (!/^[0-9a-f-]{36}$/i.test(eventId)) return json({ success: false, message: "Invalid dungeon event" }, 400);
       const { data: eventRow, error: eventError } = await admin.from("dungeon_events")
-        .select("id,dungeon_name,boss_name,event_date,description,status,signup_opens_at,signup_closes_at,discord_channel_id,discord_forum_channel_id,discord_embed_message_id")
+        .select("id,dungeon_name,boss_name,event_date,description,status,signup_opens_at,signup_closes_at,discord_channel_id,discord_forum_channel_id,discord_embed_message_id,discord_post_title,is_published")
         .eq("id", eventId).maybeSingle();
       if (eventError || !eventRow) return json({ success: false, message: "Dungeon event not found" }, 404);
       if (eventRow.status === "cancelled" || eventRow.status === "published") return json({ success: false, message: "กิจกรรมนี้ไม่สามารถเปิดรับสมัครได้" }, 409);
@@ -87,24 +92,10 @@ Deno.serve(async (request: Request) => {
         .eq("event_id", eventId).order("round_number");
       if (roundsQ.error) return json({ success: false, message: "Unable to load dungeon rounds" }, 500);
       if (!(roundsQ.data || []).length) return json({ success: false, message: "กรุณาเพิ่มรอบลงดันเจี้ยนอย่างน้อย 1 รอบก่อนเปิดรับสมัคร" }, 409);
-      const roundsText = roundsQ.data.map((r: any) =>
-        "รอบ " + String(r.round_number).padStart(2, "0") + " · " + timeLabel(r.start_time) + " น. · " + (r.team_preset === "two_tank" ? "Tank 2 คน" : "Tank 1 คน")
-      ).join("\n");
-      const embed = {
-        title: "ลงดันประจำสัปดาห์",
-        description: "ลงชื่อลงดันเจี้ยนประจำสัปดาห์ สมาชิกกดปุ่มด้านล่างเพื่อลงชื่อ\n\n**วิธีลงชื่อ**\n\n1. กดปุ่ม `ลงชื่อเข้าร่วม` เพื่อสมัครเข้าร่วมดันเจี้ยน\n2. ตรวจสอบและยืนยันชื่อตัวละครกับคลาสอาชีพ จากนั้นกรอกค่า DPS\n3. หากต้องการถอนชื่อ ให้กดปุ่ม `ถอนชื่อ`\n4. สามารถกลับมาลงชื่อใหม่ได้ โดยจะได้รับคิวใหม่ต่อท้ายสมาชิกคนอื่น\n\n**" + String(eventRow.dungeon_name || "ลงดันประจำสัปดาห์").slice(0, 180) + (eventRow.boss_name ? " · " + String(eventRow.boss_name).slice(0, 100) : "") + "**\n📅 **" + dateLabel(eventRow.event_date) + "**",
-        color: 0xD92D45,
-        fields: [{ name: "รอบที่เปิดรับสมัคร", value: roundsText.slice(0, 1024), inline: false }],
-        footer: { text: "4AM GUILD · Dungeon Center · ลงชื่อผ่านปุ่มด้านล่าง" },
-        image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/dungeon-attendance.gif" },
-        timestamp: new Date().toISOString()
-      };
+      const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data, false);
       const payload = {
         embeds: [embed],
-        components: [{ type: 1, components: [
-          { type: 2, style: 3, label: "ลงชื่อเข้าร่วม", custom_id: "dungeon_signup_join:" + eventId },
-          { type: 2, style: 4, label: "ถอนชื่อออก", custom_id: "dungeon_signup_withdraw:" + eventId }
-        ]}],
+        components: getDungeonSignupComponents(eventId),
         allowed_mentions: { parse: [] }
       };
       const oldMessageId = eventRow.discord_embed_message_id ? String(eventRow.discord_embed_message_id) : "";
@@ -113,6 +104,12 @@ Deno.serve(async (request: Request) => {
       });
       if (!response.ok) return json({ success: false, message: "Discord API " + response.status + ": " + (await response.text()).slice(0, 500) }, 502);
       const message = await response.json();
+      const rename = await fetch("https://discord.com/api/v10/channels/" + threadId, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ name: getDungeonForumPostTitle(eventRow) })
+      });
+      if (!rename.ok) return json({ success: false, message: "Discord Forum title update failed: " + rename.status + ": " + (await rename.text()).slice(0, 400) }, 502);
       const saved = await admin.from("dungeon_events").update({
         status: "open", discord_channel_id: threadId, discord_forum_channel_id: channelId, discord_embed_message_id: String(message.id),
         updated_at: new Date().toISOString()
@@ -125,7 +122,7 @@ Deno.serve(async (request: Request) => {
       const eventId = String(body.event_id || "");
       if (!/^[0-9a-f-]{36}$/i.test(eventId)) return json({ success: false, message: "Invalid dungeon event" }, 400);
       const { data: eventRow, error: eventError } = await admin.from("dungeon_events")
-        .select("id,dungeon_name,boss_name,event_date,status,discord_channel_id,discord_forum_channel_id,discord_embed_message_id")
+        .select("id,dungeon_name,boss_name,event_date,status,discord_channel_id,discord_forum_channel_id,discord_embed_message_id,discord_post_title")
         .eq("id", eventId).maybeSingle();
       if (eventError || !eventRow) return json({ success: false, message: "Dungeon event not found" }, 404);
       if (!eventRow.discord_channel_id || !/^\d{17,20}$/.test(String(eventRow.discord_channel_id))
@@ -136,24 +133,19 @@ Deno.serve(async (request: Request) => {
       const roundsQ = await admin.from("dungeon_rounds").select("round_number,start_time,team_preset")
         .eq("event_id", eventId).order("round_number");
       if (roundsQ.error) return json({ success: false, message: "Unable to load dungeon rounds" }, 500);
-      const roundsText = (roundsQ.data || []).map((r: any) =>
-        "รอบ " + String(r.round_number).padStart(2, "0") + " · " + timeLabel(r.start_time) + " น. · " + (r.team_preset === "two_tank" ? "Tank 2 คน" : "Tank 1 คน")
-      ).join("\n") || "ยังไม่มีรอบ";
-      const embed = {
-        title: "ลงดันประจำสัปดาห์",
-        description: "🔒 **ปิดรับสมัครแล้ว**\n\n**" + String(eventRow.dungeon_name || "ลงดันประจำสัปดาห์").slice(0, 180) + (eventRow.boss_name ? " · " + String(eventRow.boss_name).slice(0, 100) : "") + "**\n📅 **" + dateLabel(eventRow.event_date) + "**\n\nการลงชื่อสำหรับกิจกรรมนี้สิ้นสุดแล้ว",
-        color: 0x6B2732,
-        fields: [{ name: "รอบของสัปดาห์นี้", value: roundsText.slice(0, 1024), inline: false }],
-        footer: { text: "4AM GUILD · Dungeon Center · ปิดรับสมัครแล้ว" },
-        image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/dungeon-attendance.gif" },
-        timestamp: new Date().toISOString()
-      };
+      const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], true);
       const threadId = String(eventRow.discord_channel_id);
       const closeUrl = "https://discord.com/api/v10/channels/" + threadId + "/messages/" + String(eventRow.discord_embed_message_id);
       const response = await fetch(closeUrl, {
         method: "PATCH", headers, body: JSON.stringify({ embeds: [embed], components: [], allowed_mentions: { parse: [] } })
       });
       if (!response.ok) return json({ success: false, message: "Discord API " + response.status + ": " + (await response.text()).slice(0, 500) }, 502);
+      const rename = await fetch("https://discord.com/api/v10/channels/" + threadId, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ name: getDungeonForumPostTitle(eventRow) })
+      });
+      if (!rename.ok) return json({ success: false, message: "Discord Forum title update failed: " + rename.status + ": " + (await rename.text()).slice(0, 400) }, 502);
       const saved = await admin.from("dungeon_events").update({ status: "closed", updated_at: new Date().toISOString() }).eq("id", eventId);
       if (saved.error) return json({ success: false, message: "ปิด Embed แล้ว แต่บันทึกสถานะกิจกรรมไม่สำเร็จ: " + saved.error.message }, 500);
       return json({ success: true, action: "closed", message_id: String(eventRow.discord_embed_message_id) });
