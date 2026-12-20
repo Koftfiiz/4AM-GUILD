@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const C={Ironclad:["#e9c84a","Tank"],Bloodstrom:["#e34b55","DPS"],Celestune:["#5b9bff","DPS"],Numina:["#c17bff","DPS"],Sylph:["#f3a7d9","Sylph"],Nightwaker:["#83cfff","DPS"],Dragonsvelte:["#72cf87","DPS"],Mystech:["#e8dc82","DPS"]};
 const icon=c=>"/assets/class-icon/"+encodeURIComponent(c)+".png";
-const S={events:[],event:null,rounds:[],signups:[],publicRoster:[],publishedRounds:[],publishedRoster:[],round:null,slots:{},loadedRound:null,tab:"check",myAssignments:[],editor:null,editorIsNew:false,bound:false};
+const S={events:[],event:null,rounds:[],signups:[],publicRoster:[],publishedRounds:[],publishedRoster:[],round:null,slots:{},loadedRound:null,tab:"check",myAssignments:[],publicSignups:[],discordLinked:false,joiningEventId:null,editor:null,editorIsNew:false,bound:false};
 const db=()=>window.supabaseClient;
 const manager=()=>{const m=window.currentMember||{};return !!window.currentUser&&m.active===true&&m.membership_status==="active"&&["developer","leader","management"].includes(String(m.role||"").toLowerCase())&&!(window.isRolePreviewActive&&window.isRolePreviewActive());};
 const msg=(s,bad)=>{const n=$("dungeon-status");if(n){n.textContent=s;n.className="dc-status"+(bad?" bad":"");}};
@@ -16,7 +16,7 @@ const parseDungeonTime=s=>{const v=String(s||"").trim();const m=v.match(/^(\d{2}
 
 const eventPostTitle=e=>((String(e?.dungeon_name||"ลงดันประจำสัปดาห์").trim())+(e?.boss_name?" · "+String(e.boss_name).trim():"")).slice(0,100);
 function styles(){if($("dc-style"))return;const x=document.createElement("style");x.id="dc-style";x.textContent="#page-dungeon-center{color:var(--text)}.dc-head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.dc-head h2{margin:5px 0;color:#fff}.dc-muted{color:#b9a6aa;font-size:15px}.dc-panel{padding:18px;margin:14px 0;border:1px solid #d9364844;border-radius:10px;background:linear-gradient(145deg,#170d11,#090809)}.dc-tabs,.dc-actions{display:flex;gap:8px;flex-wrap:wrap}.dc-tabs{padding:8px;margin:18px 0;border:1px solid #d9364844;border-radius:9px;background:#0c080a}.dc-tabs button,.dc-btn{min-height:39px;padding:8px 13px;border:1px solid #ffffff24;border-radius:6px;background:#ffffff08;color:#fff;font:600 15px inherit;cursor:pointer}.dc-tabs button.active,.dc-btn.primary{border-color:#e54858;background:#8f1e2b;color:#fff}.dc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.dc-stat{padding:14px;border:1px solid #ffffff18;border-radius:8px}.dc-stat span{display:block;color:#b9a6aa;font-size:15px}.dc-stat strong{display:block;color:#fff;font-size:24px}.dc-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dc-field{width:100%;min-width:0;min-height:42px;padding:9px;border:1px solid #ffffff25;border-radius:6px;background:#100d0f;color:#fff;font:15px inherit}.dc-label{display:grid;gap:6px;color:#ddd;font-size:15px}.dc-event{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;margin:8px 0;border:1px solid #ffffff18;border-radius:8px}.dc-event strong{color:#fff}.dc-event small{display:block;color:#b9a6aa;margin-top:4px;font-size:14px}.dc-round small{font-size:14px}.dc-rounds{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}.dc-round{padding:12px;border:1px solid #ffffff20;border-radius:8px;background:#ffffff08;color:#fff;text-align:left;cursor:pointer}.dc-round.active{border-color:#e54858;background:#d936481c}.dc-round small{display:block;color:#b9a6aa;margin-top:4px}.dc-table{width:100%;border-collapse:collapse;min-width:600px}.dc-table th,.dc-table td{padding:9px;border-bottom:1px solid #ffffff16;text-align:left;font-size:15px}.dc-table th{color:#ff8793}.dc-scroll{overflow:auto}.dc-class{display:inline-flex;align-items:center;gap:6px;color:var(--cc);font-weight:800}.dc-class img{width:24px;height:24px;object-fit:contain}.dc-parties{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.dc-party{padding:12px;border:1px solid #ffffff1c;border-radius:8px}.dc-party h3{color:#fff}.dc-slot{display:flex;align-items:center;gap:8px;margin:7px 0;padding:7px;border:1px solid color-mix(in srgb,var(--cc) 40%,transparent);border-radius:7px;background:color-mix(in srgb,var(--cc) 8%,transparent)}.dc-slot img{width:25px;height:25px}.dc-slot select{width:100%;min-width:0;padding:7px;background:#100d0f;color:#fff;border:1px solid #ffffff25;border-radius:5px}.dc-member-slot{display:grid;grid-template-columns:58px minmax(0,1fr);gap:5px 13px;align-items:center;min-width:0;min-height:112px;padding:12px 10px;border:1px solid color-mix(in srgb,var(--cc) 92%,transparent);border-radius:11px;background:color-mix(in srgb,var(--cc) 17%,rgba(18,17,30,.92));box-shadow:inset 0 1px rgba(255,255,255,.035);transition:border-color .16s,background .16s,box-shadow .16s}.dc-member-slot:hover{border-color:var(--cc);background:color-mix(in srgb,var(--cc) 22%,rgba(18,17,30,.92));box-shadow:0 0 14px color-mix(in srgb,var(--cc) 20%,transparent)}.dc-member-slot>img{grid-column:1;grid-row:1;width:58px;height:58px;object-fit:contain}.dc-member-identity{display:grid;gap:4px;min-width:0}.dc-member-identity strong{overflow:hidden;color:#fff;font-size:15px;line-height:1.25;font-weight:850;text-overflow:ellipsis;white-space:nowrap}.dc-member-identity small:first-of-type{color:var(--cc);font-size:15px;line-height:1.15;font-weight:950;letter-spacing:1px;text-transform:uppercase}.dc-member-meta{color:#d7cbd0!important;font-size:14px!important;font-weight:500!important}.dc-member-slot select{grid-column:1/-1;width:100%;min-width:0;min-height:38px;padding:7px;background:#100d0f;color:#fff;border:1px solid color-mix(in srgb,var(--cc) 55%,transparent);border-radius:5px;font-size:14px}.dc-status{min-height:22px;color:#9be0ad;font-size:15px}.dc-status.bad{color:#ff929b}.dc-empty{padding:24px;text-align:center;color:#aaa}.dc-preview{display:grid;gap:7px;padding:12px;border:1px solid #d9364844;border-radius:8px;background:#0c080a}.dc-preview strong{color:#fff;font-size:16px;overflow-wrap:anywhere}@media(max-width:650px){.dc-grid,.dc-form,.dc-parties{grid-template-columns:1fr}.dc-panel{padding:13px}}";document.head.appendChild(x);}
-function ensure(){if(!$("page-dungeon-center")){$("page-war-center")?.insertAdjacentHTML("afterend",'<section id="page-dungeon-center" class="page page-padded hidden"><header class="dc-head"><div><span class="section-kicker" style="color:#f05a68">4AM GUILD · DUNGEON OPERATIONS</span><h2>Dungeon Center</h2><p class="dc-muted">จัดการกิจกรรม รอบลงดัน และจัดปาร์ตี้</p></div><button id="dc-refresh" class="dc-btn">↻ รีเฟรช</button></header><nav class="dc-tabs"><button data-dct="check" class="active">เช็ครอบลงดัน</button><button data-dct="overview">จัดการอีเวนต์</button><button data-dct="signup">จัดตี้ลงดัน</button></nav><div id="dc-view"></div><p id="dungeon-status" class="dc-status"></p></section>');}
+function ensure(){if(!$("page-dungeon-center")){$("page-war-center")?.insertAdjacentHTML("afterend",'<section id="page-dungeon-center" class="page page-padded hidden"><header class="dc-head"><div><span class="section-kicker" style="color:#f05a68">4AM GUILD · DUNGEON OPERATIONS</span><h2>Dungeon Center</h2><p class="dc-muted">จัดการกิจกรรม รอบลงดัน และจัดปาร์ตี้</p></div><button id="dc-refresh" class="dc-btn">↻ รีเฟรช</button></header><nav class="dc-tabs"><button data-dct="check" class="active">เช็ครอบลงดัน</button><button data-dct="signup">ลงชื่อดันเจี้ยน</button><button data-dct="party">จัดตี้ลงดัน</button></nav><div id="dc-view"></div><p id="dungeon-status" class="dc-status"></p></section>');}
 if(!$('[data-page="dungeon-center"]')){$('.sidebar-nav [data-page="war-center"]')?.insertAdjacentHTML("afterend",'<button class="nav-item" data-page="dungeon-center"><svg class="icon"><use href="#i-skull"/></svg><span>Dungeon Center</span></button>');}
 if(typeof PAGE_TITLES!=="undefined")PAGE_TITLES["dungeon-center"]="Dungeon Center";styles();
 if(!S.bound){
@@ -46,22 +46,34 @@ for(const result of rosterResults)if(result.error)throw result.error;
 S.publishedRoster=rosterResults.flatMap(result=>result.data||[]);
 }
 S.event=S.event?(S.events.find(x=>x.id===S.event.id)||S.events[0]||null):(S.events[0]||null);
+const [signupResult,linkResult]=await Promise.all([
+S.events.length?db().from("dungeon_signups").select("*").in("event_id",S.events.map(x=>x.id)).order("queue_position"):Promise.resolve({data:[],error:null}),
+db().from("discord_accounts").select("verified,guild_member_verified").eq("user_id",window.currentMember?.user_id||"").maybeSingle()
+]);
+if(signupResult.error)throw signupResult.error;
+S.signups=signupResult.data||[];
+S.discordLinked=!!(linkResult.data?.verified&&linkResult.data?.guild_member_verified);
+S.publicSignups=[];
+if(S.events.length){
+const publicResults=await Promise.all(S.events.map(e=>db().rpc("get_dungeon_signup_roster",{p_event_id:e.id})));
+for(let i=0;i<publicResults.length;i++){
+if(publicResults[i].error){if(S.events[i].status!=="draft")throw publicResults[i].error;continue;}
+S.publicSignups.push(...(publicResults[i].data||[]).map(x=>({...x,event_id:S.events[i].id})));
+}
+}
 if(S.event){
-const [r,u,p,m]=await Promise.all([
+const [r,p,m]=await Promise.all([
 db().from("dungeon_rounds").select("*").eq("event_id",S.event.id).order("round_number"),
-manager()
-?db().from("dungeon_signups").select("*").eq("event_id",S.event.id).order("queue_position")
-:db().from("dungeon_signups").select("id,event_id,member_id,character_name_snapshot,game_class_snapshot,dps_text,status,signed_up_at").eq("event_id",S.event.id).eq("member_id",window.currentMember?.user_id||"").order("signed_up_at",{ascending:false}).limit(1),
 manager()?Promise.resolve({data:[],error:null}):db().rpc("get_dungeon_published_roster",{p_event_id:S.event.id}),
 db().rpc("get_my_dungeon_assignments",{p_event_id:S.event.id})
 ]);
-for(const result of [r,u,p,m])if(result.error)throw result.error;
-S.rounds=r.data||[];S.signups=u.data||[];S.publicRoster=p.data||[];S.myAssignments=m.data||[];
-}else{S.rounds=[];S.signups=[];S.publicRoster=[];S.myAssignments=[];}
+for(const result of [r,p,m])if(result.error)throw result.error;
+S.rounds=r.data||[];S.publicRoster=p.data||[];S.myAssignments=m.data||[];
+}else{S.rounds=[];S.publicRoster=[];S.myAssignments=[];}
 render();msg("");
 }catch(e){msg("โหลดข้อมูลไม่สำเร็จ: "+e.message,true);}
 }
-function render(){ensure();document.querySelectorAll("[data-dct]").forEach(b=>b.classList.toggle("active",b.dataset.dct===S.tab));const h=$("dc-view");if(!h)return;if(S.tab==="check")checkRounds(h);else if(S.tab==="overview")eventManagement(h);else signup(h);}
+function render(){ensure();document.querySelectorAll("[data-dct]").forEach(b=>b.classList.toggle("active",b.dataset.dct===S.tab));const h=$("dc-view");if(!h)return;if(S.tab==="check")checkRounds(h);else if(S.tab==="signup")eventManagement(h);else partyManagement(h);}
 function checkRounds(h){
 const publishedEvents=S.events.map(e=>({event:e,rounds:S.publishedRounds.filter(r=>r.event_id===e.id&&S.publishedRoster.some(x=>x.round_id===r.id))})).filter(x=>x.rounds.length);
 if(!publishedEvents.length){h.innerHTML='<section class="dc-panel dc-empty">ยังไม่มีรอบดันเจี้ยนที่ฝ่ายบริหารจัดตี้และประกาศเรียบร้อยแล้ว</section>';return;}
@@ -82,15 +94,48 @@ h.querySelectorAll("[data-edit-event]").forEach(b=>b.addEventListener("click",()
 function eventManagement(h){
 if(!manager()){h.innerHTML='<section class="dc-panel dc-empty">ส่วนนี้สำหรับฝ่ายบริหารเท่านั้น</section>';return;}
 const editor=S.editor;
-const rows=S.events.map(e=>'<article class="dc-event"><div><strong>'+esc(e.dungeon_name)+(e.boss_name?' · '+esc(e.boss_name):'')+'</strong><small>'+date(e.event_date)+' · '+esc(e.weekly_start_date?'ประจำสัปดาห์':'อีเวนต์พิเศษ')+' · '+esc(e.status==="draft"&&e.is_published?"ตั้งเวลาแล้ว":statusLabel(e.status))+'</small><small>เปิด '+bangkokDateTime(e.signup_opens_at)+' · ปิด '+bangkokDateTime(e.signup_closes_at)+'</small></div><div class="dc-actions"><button class="dc-btn" data-event-view="'+e.id+'">รายละเอียด</button><button class="dc-btn" data-event-edit="'+e.id+'">แก้ไข</button></div></article>').join("");
+const rows=S.events.map(e=>{
+const own=S.signups.filter(x=>x.event_id===e.id).sort((a,b)=>new Date(b.signed_up_at)-new Date(a.signed_up_at))[0];
+const publicRows=S.publicSignups.filter(x=>x.event_id===e.id);
+const now=Date.now(),opens=e.signup_opens_at?new Date(e.signup_opens_at).getTime():NaN,closes=e.signup_closes_at?new Date(e.signup_closes_at).getTime():NaN;
+const state=e.status==="cancelled"?"cancelled":e.status==="closed"||e.status==="published"||Number.isFinite(closes)&&now>=closes?"closed":Number.isFinite(opens)&&now<opens?"scheduled":e.status==="open"?"open":"draft";
+const stateText=state==="open"?"เปิดรับสมัคร":state==="scheduled"?"ยังไม่ถึงเวลาเปิดรับสมัคร":state==="closed"?"ปิดรับสมัครแล้ว":state==="cancelled"?"ยกเลิกแล้ว":"ฉบับร่าง";
+const mine=own?.status==="registered";
+const ownStatus=mine?'<div class="dc-status">คุณลงทะเบียนแล้ว · '+esc(own.character_name_snapshot)+' · DPS '+esc(own.dps_text)+'</div>':own?.status==="withdrawn"?'<div class="dc-muted">คุณถอนชื่อแล้ว · สามารถลงชื่อใหม่ได้ขณะเปิดรับสมัคร</div>':'<div class="dc-muted">คุณยังไม่ได้ลงทะเบียน</div>';
+const action=state==="open"?(mine?'<button class="dc-btn" data-withdraw="'+e.id+'">ถอนชื่อออก</button>':'<button class="dc-btn primary" data-join-open="'+e.id+'">ลงชื่อเข้าร่วม</button>'):'<span class="dc-muted">'+stateText+'</span>';
+const joinForm=S.joiningEventId===e.id?'<form class="dc-form" data-join-form="'+e.id+'"><p class="dc-muted" style="grid-column:1/-1">ตัวละคร: <strong>'+esc(window.currentMember?.character_name||"ไม่พบชื่อตัวละคร")+'</strong> · '+esc(window.currentMember?.game_class||"ไม่พบคลาส")+'</p><label class="dc-label">ค่า DPS ตีหุ่น<input class="dc-field" name="dps_text" required maxlength="24" inputmode="decimal" placeholder="เช่น 280K"></label><label class="dc-label">ภาพ DPS (ไม่บังคับ)<input class="dc-field" name="screenshot" type="file" accept="image/png,image/jpeg,image/webp"></label><div class="dc-actions" style="grid-column:1/-1"><button class="dc-btn primary" type="submit">ยืนยันลงชื่อ</button><button class="dc-btn" type="button" data-join-cancel>ยกเลิก</button></div></form>':'';
+const roster=publicRows.map((x,i)=>'<div class="dc-event"><div><strong>'+(manager()?(i+1)+'. ':'')+classHtml(x.game_class)+' '+esc(x.character_name)+'</strong><small>DPS '+esc(x.dps_text)+'</small></div>'+(manager()?'<small>คิว '+esc(x.queue_position)+'</small>':'')+'</div>').join("")||'<p class="dc-muted">ยังไม่มีผู้ลงทะเบียน</p>';
+return '<article class="dc-panel"><header class="dc-head"><div><h3>'+esc(e.dungeon_name)+(e.boss_name?' · '+esc(e.boss_name):'')+'</h3><p class="dc-muted">'+date(e.event_date)+' · '+(e.weekly_start_date?'อีเวนต์ประจำสัปดาห์':'อีเวนต์พิเศษ')+'</p><span class="dc-status">'+stateText+'</span></div><div class="dc-actions">'+(manager()?'<button class="dc-btn" data-event-edit="'+e.id+'">แก้ไข</button><button class="dc-btn" data-party-event="'+e.id+'">จัดตี้</button>':'')+action+'</div></header><p class="dc-muted">เปิดรับสมัคร '+bangkokDateTime(e.signup_opens_at)+' · ปิดรับสมัคร '+bangkokDateTime(e.signup_closes_at)+'</p>'+ownStatus+(state==="open"&&!S.discordLinked?'<p class="dc-status bad">กรุณาเชื่อมบัญชี Discord และยืนยันสมาชิกก่อนลงชื่อ</p>':'')+joinForm+'<section><h4>รายชื่อผู้ลงทะเบียน · '+publicRows.length+' คน</h4>'+roster+'</section></article>';
+}).join("");
 let form="";
 if(editor){
 const opening=editor.signup_opens_at?bangkokDateTime(editor.signup_opens_at):"",closing=editor.signup_closes_at?bangkokDateTime(editor.signup_closes_at):"",isLocked=editor.status!=="draft";
 form='<section class="dc-panel"><div class="dc-head"><div><h3>'+(S.editorIsNew?"สร้างอีเวนต์พิเศษ":"แก้ไขรายละเอียดอีเวนต์")+'</h3><p class="dc-muted">'+(editor.weekly_start_date?"อีเวนต์ประจำสัปดาห์":"อีเวนต์พิเศษ")+' · วันที่และเวลาใช้รูปแบบ Guild War (dd/mm/yyyy และ HH:mm · Asia/Bangkok)</p></div><button class="dc-btn" type="button" id="dc-editor-cancel">ปิด</button></div><form id="dc-event-form" class="dc-form"><label class="dc-label">ชื่อดันเจี้ยน / หัวข้อ<input class="dc-field" name="dungeon_name" type="text" maxlength="120" required value="'+esc(editor.dungeon_name||"")+'"></label><label class="dc-label">ชื่อบอส<input class="dc-field" name="boss_name" type="text" maxlength="100" value="'+esc(editor.boss_name||"")+'"></label><label class="dc-label">วันที่จัดกิจกรรม<input class="dc-field" name="event_date" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" autocomplete="off" data-activity-date-input required value="'+esc(date(editor.event_date))+'"></label><label class="dc-label">วันและเวลาเปิดรับสมัคร<input class="dc-field" name="signup_opens_at" type="text" inputmode="numeric" maxlength="16" placeholder="DD/MM/YYYY HH:mm" autocomplete="off" data-activity-datetime-input value="'+opening+'"></label><label class="dc-label">วันและเวลาปิดรับสมัคร<input class="dc-field" name="signup_closes_at" type="text" inputmode="numeric" maxlength="16" placeholder="DD/MM/YYYY HH:mm" autocomplete="off" data-activity-datetime-input value="'+closing+'"></label><label class="dc-label" style="grid-column:1/-1">รายละเอียดเพิ่มเติม<textarea class="dc-field" name="description" rows="3" maxlength="2000">'+esc(editor.description||"")+'</textarea></label><div class="dc-actions" style="grid-column:1/-1"><button class="dc-btn primary" type="submit">บันทึกฉบับร่าง</button>'+(isLocked?'':'<button class="dc-btn primary" type="button" id="dc-publish-schedule">ยืนยันกำหนดการและตั้งเวลาเปิดรับสมัคร</button>')+(editor.is_published&&!isLocked?'<button class="dc-btn" type="button" id="dc-unpublish-schedule">ยกเลิกการตั้งเวลา</button>':'')+'</div></form></section>';
 }
-h.innerHTML='<section class="dc-panel"><div class="dc-head"><div><h3>จัดการอีเวนต์ดันเจี้ยน</h3><p class="dc-muted">อีเวนต์ประจำสัปดาห์สร้าง Draft อัตโนมัติทุกวันอาทิตย์ ส่วนอีเวนต์พิเศษสร้างได้ตามต้องการ</p></div><button id="dc-new-event" class="dc-btn primary">+ สร้างอีเวนต์พิเศษ</button></div>'+(rows||'<p class="dc-empty">ยังไม่มีอีเวนต์</p>')+'</section>'+form;
+h.innerHTML='<section class="dc-panel"><div class="dc-head"><div><h3>ลงชื่อดันเจี้ยน</h3><p class="dc-muted">ลงชื่อผ่านเว็บไซต์หรือ Discord ได้ รายชื่อจะอัปเดตในประกาศ Discord อัตโนมัติ</p></div>'+(manager()?'<button id="dc-new-event" class="dc-btn primary">+ สร้างอีเวนต์พิเศษ</button>':'')+'</div>'+(rows||'<p class="dc-empty">ยังไม่มีกิจกรรมดันเจี้ยน</p>')+'</section>'+form;
 $("dc-new-event")?.addEventListener("click",()=>{const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Bangkok"});S.editor={dungeon_name:"",boss_name:"",event_date:today,signup_opens_at:null,signup_closes_at:null,description:"",status:"draft",is_published:false,weekly_start_date:null};S.editorIsNew=true;render();});
-h.querySelectorAll("[data-event-view]").forEach(b=>b.addEventListener("click",()=>{S.event=S.events.find(x=>x.id===b.dataset.eventView);S.round=null;S.loadedRound=null;S.tab="signup";load();}));
+h.querySelectorAll("[data-event-view]").forEach(b=>b.addEventListener("click",()=>{S.event=S.events.find(x=>x.id===b.dataset.eventView);S.round=null;S.loadedRound=null;S.tab="party";load();}));
+h.querySelectorAll("[data-party-event]").forEach(b=>b.addEventListener("click",()=>{S.event=S.events.find(x=>x.id===b.dataset.partyEvent);S.round=null;S.loadedRound=null;S.tab="party";load();}));
+h.querySelectorAll("[data-join-open]").forEach(b=>b.addEventListener("click",()=>{if(!S.discordLinked){msg("กรุณาเชื่อมบัญชี Discord และยืนยันสมาชิกก่อนลงชื่อ",true);return;}S.joiningEventId=b.dataset.joinOpen;render();}));
+h.querySelectorAll("[data-join-cancel]").forEach(b=>b.addEventListener("click",()=>{S.joiningEventId=null;render();}));
+h.querySelectorAll("[data-join-form]").forEach(form=>form.addEventListener("submit",async ev=>{
+ev.preventDefault();const eventId=form.dataset.joinForm,f=new FormData(form),dps=String(f.get("dps_text")||"").trim(),file=f.get("screenshot");
+if(!dps||!/^[0-9]+(?:[.,][0-9]+)?\s*[kKmM]?$/.test(dps)){msg("กรุณากรอกค่า DPS เป็นตัวเลข เช่น 280K",true);return;}
+let path=null;
+try{
+if(file&&file.size){if(file.size>5*1024*1024)throw new Error("ภาพ DPS ต้องมีขนาดไม่เกิน 5 MB");if(!["image/png","image/jpeg","image/webp"].includes(file.type))throw new Error("รองรับไฟล์ PNG, JPG และ WebP เท่านั้น");
+const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,80);path=eventId+"/"+window.currentMember.user_id+"/"+Date.now()+"-"+safe;
+const upload=await db().storage.from("dungeon-screenshots").upload(path,file,{contentType:file.type,upsert:false});if(upload.error)throw upload.error;
+}
+const result=await db().rpc("dungeon_join_from_web",{p_event_id:eventId,p_dps_text:dps,p_screenshot_path:path});
+if(result.error)throw result.error;if(!result.data?.success)throw new Error(result.data?.message||"ลงชื่อไม่สำเร็จ");
+S.joiningEventId=null;
+const sync=await db().functions.invoke("dungeon-discord-publish",{body:{action:"open_signup",event_id:eventId}});
+await load();
+msg(sync.error||!sync.data?.success?"ลงชื่อสำเร็จ แต่การอัปเดตประกาศ Discord ไม่สำเร็จ: "+(sync.data?.message||sync.error?.message||"Unknown error"):"ลงชื่อดันเจี้ยนสำเร็จ และอัปเดตประกาศ Discord แล้ว",!!(sync.error||!sync.data?.success));
+}catch(err){if(path)await db().storage.from("dungeon-screenshots").remove([path]);msg("ลงชื่อไม่สำเร็จ: "+err.message,true);}
+}));
+h.querySelectorAll("[data-withdraw]").forEach(b=>b.addEventListener("click",async()=>{if(!confirm("ยืนยันถอนชื่อออกจากกิจกรรมนี้หรือไม่?"))return;try{const result=await db().rpc("dungeon_withdraw_from_web",{p_event_id:b.dataset.withdraw});if(result.error)throw result.error;if(!result.data?.success)throw new Error(result.data?.message||"ถอนชื่อไม่สำเร็จ");const sync=await db().functions.invoke("dungeon-discord-publish",{body:{action:"open_signup",event_id:b.dataset.withdraw}});await load();msg(sync.error||!sync.data?.success?"ถอนชื่อแล้ว แต่การอัปเดต Discord ไม่สำเร็จ: "+(sync.data?.message||sync.error?.message||"Unknown error"):"ถอนชื่อเรียบร้อยแล้ว และอัปเดตประกาศ Discord แล้ว",!!(sync.error||!sync.data?.success));}catch(err){msg("ถอนชื่อไม่สำเร็จ: "+err.message,true);}}));
 h.querySelectorAll("[data-event-edit]").forEach(b=>b.addEventListener("click",()=>{S.editor=S.events.find(x=>x.id===b.dataset.eventEdit);S.editorIsNew=false;render();}));
 $("dc-editor-cancel")?.addEventListener("click",()=>{S.editor=null;render();});
 const formEl=$("dc-event-form");
@@ -125,23 +170,15 @@ formEl?.addEventListener("submit",ev=>{ev.preventDefault();save(false,false);});
 $("dc-publish-schedule")?.addEventListener("click",()=>save(true,false));
 $("dc-unpublish-schedule")?.addEventListener("click",()=>save(false,true));
 }
-function signup(h){
+function partyManagement(h){
+if(!manager()){h.innerHTML='<section class="dc-panel dc-empty">หน้านี้สำหรับฝ่ายบริหารเท่านั้น</section>';return;}
 if(!S.event){h.innerHTML='<section class="dc-panel dc-empty">ยังไม่มีกิจกรรมดันเจี้ยน</section>';return;}
 const e=S.event;
 const rounds=S.rounds.map(r=>'<button class="dc-round" data-round="'+r.id+'"><strong>รอบ '+String(r.round_number).padStart(2,"0")+'</strong><small>'+String(r.start_time).slice(0,5)+' น. · '+(r.team_preset==="two_tank"?"Tank 2 คน":"Tank 1 คน")+'</small></button>').join("")||'<p class="dc-empty">ยังไม่มีรอบ</p>';
-const ownSignup=S.signups[0];
-const memberStatus=ownSignup?.status==="registered"
-?"<span class=\"dc-status\">ลงทะเบียนแล้ว</span> · "+esc(ownSignup.character_name_snapshot)+" · DPS "+esc(ownSignup.dps_text)
-:ownSignup?.status==="withdrawn"
-?"<span class=\"dc-status bad\">ถอนชื่อแล้ว</span> · สามารถกลับไปลงชื่อใหม่ผ่านปุ่มใน Discord ได้"
-:"คุณยังไม่ได้ลงทะเบียน · กรุณาลงชื่อผ่านปุ่มใน Discord";
-const roster=manager()
-?'<div class="dc-scroll"><table class="dc-table"><thead><tr><th>คิว</th><th>ตัวละคร</th><th>คลาส</th><th>DPS</th><th>ภาพ DPS</th></tr></thead><tbody>'+(S.signups.filter(x=>x.status==="registered").map(x=>'<tr><td>'+x.queue_position+'</td><td>'+esc(x.character_name_snapshot)+'</td><td>'+classHtml(x.game_class_snapshot)+'</td><td>'+esc(x.dps_text)+'</td><td>'+(x.screenshot_path?'<button class="dc-btn" type="button" data-shot="'+esc(x.screenshot_path)+'">เปิดภาพ</button>':'—')+'</td></tr>').join("")||'<tr><td colspan="5">ยังไม่มีผู้ลงทะเบียน</td></tr>')+'</tbody></table></div>'
-:'<p class="dc-muted">'+memberStatus+'</p>';
-const assignments='<section class="dc-panel"><h3>รอบและปาร์ตี้ที่ได้รับมอบหมาย</h3>'+(S.myAssignments.length?S.myAssignments.map(x=>'<article class="dc-event"><div><strong>ROUND '+String(x.round_number).padStart(2,"0")+' · PARTY '+x.party_number+'</strong><small>ตำแหน่ง '+x.slot_position+' · '+String(x.start_time).slice(0,5)+' น. · DPS '+esc(x.dps_text)+'</small></div></article>').join(""):'<p class="dc-muted">ยังไม่มีการจัดปาร์ตี้ให้คุณ หรือฝ่ายบริหารยังไม่ได้ประกาศผล</p>')+'</section>';
+
 h.innerHTML='<section class="dc-panel"><header class="dc-head"><div><h3>'+esc(e.dungeon_name)+(e.boss_name?' · '+esc(e.boss_name):'')+'</h3><p class="dc-muted">'+date(e.event_date)+' · '+esc(statusLabel(e.status))+'</p></div>'+(manager()?'<div class="dc-actions"><button id="dc-edit-current-event" class="dc-btn">แก้ไขรายละเอียด</button>'+(!["cancelled","published"].includes(e.status)?'<button id="dc-add-round" class="dc-btn primary">+ เพิ่มรอบ</button>':'')+'</div>':'')+'</header>'+(manager()?'<form id="dc-round-form" class="dc-form" hidden><label class="dc-label">เวลาเริ่มรอบ<input class="dc-field" type="text" inputmode="numeric" maxlength="5" placeholder="HH:mm" autocomplete="off" data-activity-time-input name="start_time" required></label><label class="dc-label">รูปแบบทีม<select class="dc-field" name="team_preset"><option value="one_tank">Tank รวม 1 คน</option><option value="two_tank">Tank รวม 2 คน</option></select></label><div><button class="dc-btn primary">บันทึกรอบ</button></div></form>':'')+'<div class="dc-rounds">'+rounds+'</div></section><section class="dc-panel"><h3>รายชื่อผู้ลงทะเบียน</h3><p class="dc-muted">'+(manager()?"หมายเลขคิวแสดงเฉพาะฝ่ายบริหาร":"สถานะการลงทะเบียนของคุณ")+'</p>'+roster+'</section>'+assignments+'<div id="dc-party-area"></div>';
 h.querySelectorAll("[data-shot]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;const q=await db().storage.from("dungeon-screenshots").createSignedUrl(b.dataset.shot,300);if(q.error){msg("เปิดภาพ DPS ไม่สำเร็จ: "+q.error.message,true);b.disabled=false;return;}const a=document.createElement("a");a.href=q.data.signedUrl;a.target="_blank";a.rel="noopener noreferrer";a.textContent="เปิดภาพ";b.replaceWith(a);}));
-$("dc-edit-current-event")?.addEventListener("click",()=>{S.editor=S.event;S.editorIsNew=false;S.tab="overview";render();});
+$("dc-edit-current-event")?.addEventListener("click",()=>{S.editor=S.event;S.editorIsNew=false;S.tab="signup";render();});
 $("dc-add-round")?.addEventListener("click",()=>$("dc-round-form").hidden=false);
 $("dc-round-form")?.addEventListener("submit",async ev=>{
 ev.preventDefault();
@@ -157,7 +194,7 @@ if(sync&&(sync.error||!sync.data?.success)){msg("เพิ่มรอบที�
 msg(sync?"เพิ่มรอบที่ "+num+" และอัปเดตโพสต์ใน Discord แล้ว":"เพิ่มรอบที่ "+num+" แล้ว ระบบจะนำรอบนี้ไปแสดงเมื่อบอทเปิดรับสมัคร");
 }catch(e){msg("เพิ่มรอบไม่สำเร็จ: "+e.message,true);}
 });
-h.querySelectorAll("[data-round]").forEach(b=>b.addEventListener("click",async()=>{S.round=b.dataset.round;S.tab="signup";try{await loadSlots();render();}catch(e){msg("โหลดรายชื่อตี้ไม่สำเร็จ: "+e.message,true);}}));parties(h.querySelector("#dc-party-area"));
+h.querySelectorAll("[data-round]").forEach(b=>b.addEventListener("click",async()=>{S.round=b.dataset.round;S.tab="party";try{await loadSlots();render();}catch(e){msg("โหลดรายชื่อตี้ไม่สำเร็จ: "+e.message,true);}}));parties(h.querySelector("#dc-party-area"));
 }
 function classHtml(c){const m=C[c]||["#aaa","DPS"];return '<span class="dc-class" style="--cc:'+m[0]+'"><img src="'+icon(c)+'" alt="">'+esc(c)+'</span>';}
 async function loadSlots(){const q=await db().from("dungeon_party_members").select("*").eq("round_id",S.round).order("party_number").order("position");if(q.error)throw q.error;S.slots={};(q.data||[]).forEach(x=>S.slots[x.party_number+":"+x.position]=x.signup_id);S.loadedRound=S.round;}
