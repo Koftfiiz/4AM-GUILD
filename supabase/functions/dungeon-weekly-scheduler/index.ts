@@ -174,6 +174,38 @@ Deno.serve(async (request: Request) => {
     const opened: string[] = [];
     const failed: Array<{ event_id: string; message: string }> = [];
 
+    // Refresh the requested existing Dungeon signup embed in place.
+    const requestedEmbedMessageId = "1584313067963949228";
+    const requestedEventQ = await admin.from("dungeon_events")
+      .select("id,dungeon_name,boss_name,event_date,status,discord_channel_id,discord_forum_channel_id,discord_embed_message_id")
+      .eq("discord_embed_message_id", requestedEmbedMessageId)
+      .maybeSingle();
+    if (requestedEventQ.error) throw new Error("Unable to load requested Dungeon event: " + requestedEventQ.error.message);
+    if (requestedEventQ.data) {
+      const eventRow = requestedEventQ.data;
+      const threadId = String(eventRow.discord_channel_id || "");
+      if (!/^\\d{17,20}$/.test(threadId) || String(eventRow.discord_forum_channel_id || "") !== forumChannelId) {
+        throw new Error("Requested Dungeon embed is not linked to the configured production Forum");
+      }
+      const [roundsQ, signupsQ] = await Promise.all([
+        admin.from("dungeon_rounds").select("round_number,start_time,team_preset").eq("event_id", eventRow.id).order("round_number"),
+        admin.from("dungeon_signups").select("queue_position,character_name_snapshot,game_class_snapshot,dps_text")
+          .eq("event_id", eventRow.id).eq("status", "registered").order("queue_position", { ascending: true }).limit(80)
+      ]);
+      if (roundsQ.error || signupsQ.error) throw new Error("Unable to load Dungeon roster for embed refresh");
+      const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], eventRow.status === "closed", signupsQ.data || []);
+      const updateResponse = await fetch("https://discord.com/api/v10/channels/" + threadId + "/messages/" + requestedEmbedMessageId, {
+        method: "PATCH",
+        headers: discordHeaders,
+        body: JSON.stringify({
+          embeds: [embed],
+          components: eventRow.status === "closed" ? [] : getDungeonSignupComponents(String(eventRow.id)),
+          allowed_mentions: { parse: [] }
+        })
+      });
+      if (!updateResponse.ok) throw new Error("Requested Dungeon embed update failed: " + await discordError(updateResponse, "Discord API error"));
+    }
+
     // Backfill the separate role-notification message for already-open Dungeon events.
     const mentionBackfill = await admin.from("dungeon_events")
       .select("id,discord_channel_id,discord_mention_message_id")
