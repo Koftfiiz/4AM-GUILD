@@ -10681,6 +10681,9 @@ function openGuildPage(pageName, options = {}) {
   const targetPage = $(isCommunityView ? "page-community" : "page-" + pageName);
   if (targetPage) targetPage.classList.remove("hidden");
 
+  // Load Dungeon Center data whenever its route becomes active.
+  if (pageName === "dungeon-center") window.dungeonCenterLoad?.();
+
   // Render the requested Guild War panel before background subscriptions.
   // A Realtime setup failure must never prevent the user from switching tabs.
   if (pageName === "war-center") {
