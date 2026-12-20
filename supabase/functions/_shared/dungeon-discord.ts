@@ -37,10 +37,8 @@ export function buildDungeonSignupEmbed(
   closed = false,
   signups: Array<Record<string, any>> = []
 ) {
-  const dungeon = String(eventRow.dungeon_name || "ลงดันประจำสัปดาห์").slice(0, 180);
   const boss = String(eventRow.boss_name || "").trim().slice(0, 100);
   const description = [
-    "**" + dungeon + "**",
     boss ? "👹 บอส: **" + boss + "** 📅 **" + formatDungeonDate(eventRow.event_date) + "**" : "📅 **" + formatDungeonDate(eventRow.event_date) + "**",
     "",
     "สมาชิกกดปุ่มด้านล่างเพื่อลงชื่อ",
@@ -81,8 +79,8 @@ export function buildDungeonSignupEmbed(
     description: description + (closed ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
     color: closed ? 0x6B2732 : 0xD92D45,
     fields: [
-      { name: "คิว 1–40", value: leftValue.slice(0, 1024), inline: true },
-      { name: "คิว 41–80", value: rightValue.slice(0, 1024), inline: true },
+      { name: "\u200b", value: leftValue.slice(0, 1024), inline: true },
+      { name: "\u200b", value: rightValue.slice(0, 1024), inline: true },
 
     ],
     image: { url: DUNGEON_ATTENDANCE_IMAGE },
