@@ -10,17 +10,6 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   headers: { "Content-Type": "application/json" }
 });
 
-const POST_DESCRIPTION = [
-  "ลงชื่อลงดันเจี้ยนประจำสัปดาห์ สมาชิกกดปุ่มด้านล่างเพื่อลงชื่อ",
-  "",
-  "**วิธีลงชื่อ**",
-  "",
-  "1. กดปุ่ม `ลงชื่อเข้าร่วม` เพื่อสมัครเข้าร่วมดันเจี้ยน",
-  "2. ตรวจสอบและยืนยันชื่อตัวละครกับคลาสอาชีพที่ระบบแสดง จากนั้นกรอกค่า DPS",
-  "3. หากต้องการถอนชื่อ ให้กดปุ่ม `ถอนชื่อ`",
-  "4. สามารถกลับมาลงชื่อใหม่ได้ โดยจะได้รับคิวใหม่ต่อท้ายสมาชิกคนอื่น"
-].join("\n");
-
 function bangkokDateParts(date = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Bangkok",
@@ -68,7 +57,6 @@ async function ensureWeeklyDraft(admin: ReturnType<typeof createClient>) {
     dungeon_name: "ลงดันประจำสัปดาห์",
     event_date: monday,
     weekly_start_date: monday,
-    description: POST_DESCRIPTION,
     status: "draft",
     is_published: false
   }).select("id").single();
