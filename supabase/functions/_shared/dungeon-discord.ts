@@ -52,10 +52,12 @@ export function buildDungeonSignupEmbed(
     "**" + dungeon + "**" + (boss ? "\n👹 บอส: **" + boss + "**" : ""),
     "📅 **" + formatDungeonDate(eventRow.event_date) + "**"
   ].join("\n");
+  const customDescription = String(eventRow.description || "").trim().slice(0, 1800);
 
   return {
     title: "ลงดันประจำสัปดาห์",
     description: DUNGEON_SIGNUP_DESCRIPTION +
+      (customDescription ? "\n\n" + customDescription : "") +
       "\n\n" + details +
       (closed ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
     color: closed ? 0x6B2732 : 0xD92D45,
