@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const C={Ironclad:["#e9c84a","Tank"],Bloodstrom:["#e34b55","DPS"],Celestune:["#5b9bff","DPS"],Numina:["#c17bff","DPS"],Sylph:["#f3a7d9","Sylph"],Nightwaker:["#83cfff","DPS"],Dragonsvelte:["#72cf87","DPS"],Mystech:["#e8dc82","DPS"]};
 const icon=c=>"/assets/class-icon/"+encodeURIComponent(c)+".png";
-const S={events:[],event:null,rounds:[],signups:[],publicRoster:[],publishedRounds:[],publishedRoster:[],round:null,slots:{},loadedRound:null,tab:"check",myAssignments:[],publicSignups:[],discordLinked:false,joiningEventId:null,editor:null,editorIsNew:false,bound:false,expandedEvents:{},showPastPartyEvents:false,poolClass:"all",poolSearch:"",dragPayload:null,selectedSignupId:null,pendingRounds:[],roundSlots:{}};
+const S={events:[],event:null,rounds:[],signups:[],publicRoster:[],publishedRounds:[],publishedRoster:[],round:null,slots:{},loadedRound:null,tab:"signup",myAssignments:[],publicSignups:[],discordLinked:false,joiningEventId:null,editor:null,editorIsNew:false,bound:false,expandedEvents:{},showPastPartyEvents:false,poolClass:"all",poolSearch:"",dragPayload:null,selectedSignupId:null,pendingRounds:[],roundSlots:{}};
 const db=()=>window.supabaseClient;
 const memberId=()=>window.currentMember?.user_id||window.currentUser?.id||"";
 const manager=()=>{const m=window.currentMember||{};return !!window.currentUser&&m.active===true&&m.membership_status==="active"&&["developer","leader","management"].includes(String(m.role||"").toLowerCase())&&!(window.isRolePreviewActive&&window.isRolePreviewActive());};
@@ -168,8 +168,20 @@ x.textContent += `
 #page-dungeon-center .dc-assignment-member-results.is-drop-active{outline:2px dashed rgba(235,72,92,.9);outline-offset:4px;background:rgba(150,25,45,.12);border-radius:7px}
 #page-dungeon-center .dc-party-roster-panel .dc-pool-drop-hint{margin-top:9px;padding:9px;border:1px dashed rgba(229,72,88,.35);border-radius:6px;color:#c9b9bb;font-size:14px;text-align:center}
 @media(max-width:650px){#page-dungeon-center .dc-party-roster-panel{padding:12px}#page-dungeon-center .dc-party-roster-heading{align-items:flex-start}#page-dungeon-center .dc-party-counts{width:100%}#page-dungeon-center .dc-party-count-chip{flex:1;justify-content:center}#page-dungeon-center .dc-assignment-member-results{max-height:230px}#page-dungeon-center .dc-assignment-member-pill{max-width:100%;flex-wrap:wrap}}
-`;document.head.appendChild(x);}
-function ensure(){if(!$("page-dungeon-center")){$("page-war-center")?.insertAdjacentHTML("afterend",'<section id="page-dungeon-center" class="page page-padded hidden"><header class="dc-head"><div><span class="section-kicker" style="color:#f05a68">4AM GUILD · DUNGEON OPERATIONS</span><h2>Dungeon Center</h2><p class="dc-muted">จัดการกิจกรรม รอบลงดัน และจัดปาร์ตี้</p></div><button id="dc-refresh" class="dc-btn">↻ รีเฟรช</button></header><nav class="dc-tabs"><button data-dct="check" class="active">เช็ครอบลงดัน</button><button data-dct="signup">ลงชื่อดันเจี้ยน</button><button data-dct="party">จัดตี้ลงดัน</button></nav><div id="dc-view"></div><p id="dungeon-status" class="dc-status"></p></section>');}
+`;x.textContent += String.raw`
+/* Dungeon-only layout refinements: two round cards side by side and taller drag targets. */
+#page-dungeon-center .dc-round-boards{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+#page-dungeon-center .dc-round-board .dc-drop-slot{box-sizing:border-box;min-height:60px;margin:6px 0;padding:10px 12px;gap:9px}
+#page-dungeon-center .dc-round-board .dc-drop-slot img{width:22px;height:22px;flex:0 0 22px}
+#page-dungeon-center .dc-round-board .dc-drop-slot strong{font-size:15px}
+#page-dungeon-center .dc-assignment-member-pill{box-sizing:border-box;min-height:64px;padding:9px 11px;gap:8px;max-width:320px;flex-wrap:wrap;align-content:center}
+#page-dungeon-center .dc-assignment-member-pill img{width:22px;height:22px;flex:0 0 22px}
+#page-dungeon-center .dc-assignment-member-pill small{flex:1 0 calc(100% - 30px);margin-left:30px;line-height:1.35}
+@media(max-width:850px){#page-dungeon-center .dc-round-boards{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:650px){#page-dungeon-center .dc-assignment-member-pill{max-width:100%;min-height:64px}}
+`;
+document.head.appendChild(x);}
+function ensure(){if(!$("page-dungeon-center")){$("page-war-center")?.insertAdjacentHTML("afterend",'<section id="page-dungeon-center" class="page page-padded hidden"><header class="dc-head"><div><span class="section-kicker" style="color:#f05a68">4AM GUILD · DUNGEON OPERATIONS</span><h2>Dungeon Center</h2><p class="dc-muted">จัดการกิจกรรม รอบลงดัน และจัดปาร์ตี้</p></div><button id="dc-refresh" class="dc-btn">↻ รีเฟรช</button></header><nav class="dc-tabs"><button data-dct="signup" class="active">ลงชื่อดันเจี้ยน</button><button data-dct="check">เช็ครอบลงดัน</button><button data-dct="party">จัดตี้ลงดัน</button></nav><div id="dc-view"></div><p id="dungeon-status" class="dc-status"></p></section>');}
 if(!$('[data-page="dungeon-center"]')){$('.sidebar-nav [data-page="war-center"]')?.insertAdjacentHTML("afterend",'<button class="nav-item" data-page="dungeon-center"><svg class="icon"><use href="#i-skull"/></svg><span>Dungeon Center</span></button>');}
 if(typeof PAGE_TITLES!=="undefined")PAGE_TITLES["dungeon-center"]="Dungeon Center";styles();
 if(!S.bound){
