@@ -1028,11 +1028,6 @@ Deno.serve(async (request: Request) => {
       .eq("event_id", eventId).eq("status", "registered")
       .order("queue_position", { ascending: true }).limit(80);
     if (signupError) throw new Error(signupError.message);
-    const { data: rounds, error: roundsError } = await supabase.from("dungeon_rounds")
-      .select("round_number,start_time,team_preset")
-      .eq("event_id", eventId)
-      .order("round_number", { ascending: true });
-    if (roundsError) throw new Error(roundsError.message);
     const rows = signups || [];
     const emojiByClass: Record<string, string> = {
       Ironclad: "<:4am_ironclad:1580650316599140442>", Bloodstrom: "<:4am_bloodstrom:1580650319598067792>",
@@ -1040,14 +1035,29 @@ Deno.serve(async (request: Request) => {
       Sylph: "<:4am_sylph:1580650327617835038>", Nightwaker: "<:4am_nightwaker:1580650330780074035>",
       Dragonsvelte: "<:4am_dragonsvelte:1580650333028487452>", Mystech: "<:4am_mystech:1580650335502868490>"
     };
-    const entry = (item: any, index: number) => {
+    const entryLines = rows.map((item: any, index: number) => {
       const icon = emojiByClass[String(item.game_class_snapshot || "")] || "";
       const name = String(item.character_name_snapshot || "ไม่ทราบชื่อ").replace(/[\r\n]/g, " ").slice(0, 80);
       const dps = String(item.dps_text || "—").replace(/[\r\n]/g, " ").slice(0, 24);
       return String(index + 1) + ". " + (icon ? icon + " " : "") + name + " · " + dps;
-    };
-    const left = rows.slice(0, 40).map((item: any, index: number) => entry(item, index)).join("\n") || "ยังไม่มีผู้ลงชื่อ";
-    const right = rows.slice(40, 80).map((item: any, index: number) => entry(item, index + 40)).join("\n") || "—";
+    });
+
+    // Discord field values are limited to 1,024 characters. Split between
+    // complete signup lines so no registered queue entry is ever truncated.
+    const fieldValues: string[] = [];
+    let currentField = "";
+    for (const line of entryLines) {
+      const candidate = currentField ? currentField + "\n" + line : line;
+      if (candidate.length > 1024 && currentField) {
+        fieldValues.push(currentField);
+        currentField = line;
+      } else {
+        currentField = candidate;
+      }
+    }
+    if (currentField) fieldValues.push(currentField);
+    if (!fieldValues.length) fieldValues.push("ยังไม่มีผู้ลงชื่อ");
+
     const boss = String(eventRow.boss_name || "").trim();
     const dateParts = String(eventRow.event_date || "").slice(0, 10).split("-");
     const dateText = dateParts.length === 3 ? dateParts[2] + "/" + dateParts[1] + "/" + dateParts[0] : "—";
@@ -1066,24 +1076,54 @@ Deno.serve(async (request: Request) => {
       "",
       "**รายชื่อคนลงดัน**"
     ].join("\n");
-    const embed = {
-      title: "ลงดันประจำสัปดาห์",
-      description: description + (eventRow.status === "closed" ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
-      color: eventRow.status === "closed" ? 0x6B2732 : 0xD92D45,
-      fields: [
-        { name: "\u200b", value: left.slice(0, 1024), inline: true },
-        { name: "\u200b", value: right.slice(0, 1024), inline: true },
+    const title = "ลงดันประจำสัปดาห์";
+    const footerText = "4AM GUILD · Dungeon Center · ผู้สมัคร " + rows.length + " คน · #" + String(eventId).slice(0, 8);
+    const color = eventRow.status === "closed" ? 0x6B2732 : 0xD92D45;
+    const embeds: Array<Record<string, any>> = [];
+    let fields: Array<Record<string, any>> = [];
+    let embedTextLength = title.length + description.length + footerText.length + 100;
 
-      ],
-      image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/dungeon-attendance.gif" },
-      footer: { text: "4AM GUILD · Dungeon Center · ผู้สมัคร " + rows.length + " คน · #" + String(eventId).slice(0, 8) }
-    };
+    for (const value of fieldValues) {
+      const field = { name: "\u200b", value, inline: true };
+      const fieldTextLength = field.name.length + field.value.length;
+      if (fields.length >= 25 || embedTextLength + fieldTextLength > 5800) {
+        embeds.push({
+          title: embeds.length ? "รายชื่อคนลงดัน (ต่อ)" : title,
+          ...(embeds.length ? {} : {
+            description: description + (eventRow.status === "closed" ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
+            image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/dungeon-attendance.gif" },
+            footer: { text: footerText }
+          }),
+          color,
+          fields
+        });
+        fields = [];
+        embedTextLength = "รายชื่อคนลงดัน (ต่อ)".length;
+      }
+      fields.push(field);
+      embedTextLength += fieldTextLength;
+    }
+
+    if (fields.length || !embeds.length) {
+      embeds.push({
+        title: embeds.length ? "รายชื่อคนลงดัน (ต่อ)" : title,
+        ...(embeds.length ? {} : {
+          description: description + (eventRow.status === "closed" ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
+          image: { url: "https://raw.githubusercontent.com/Koftfiiz/4AM-GUILD/main/assets/dungeon-attendance.gif" },
+          footer: { text: footerText }
+        }),
+        color,
+        fields
+      });
+    }
+    if (embeds.length > 10) throw new Error("จำนวน Embed เกินขีดจำกัด Discord; ไม่ได้ส่งข้อความที่มีรายชื่อไม่ครบ");
+
     const response = await fetch("https://discord.com/api/v10/channels/" +
       encodeURIComponent(String(eventRow.discord_channel_id)) + "/messages/" +
       encodeURIComponent(String(eventRow.discord_embed_message_id)), {
       method: "PATCH",
       headers: { Authorization: "Bot " + botToken, "Content-Type": "application/json" },
-      body: JSON.stringify({ embeds: [embed] })
+      body: JSON.stringify({ embeds })
     });
     if (!response.ok) throw new Error("Discord embed update failed (" + response.status + "): " + (await response.text()).slice(0, 300));
   };
