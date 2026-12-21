@@ -159,7 +159,7 @@ const publishedEvents=S.events.map(e=>({event:e,rounds:S.publishedRounds.filter(
 if(!publishedEvents.length){h.innerHTML='<section class="dc-panel dc-empty">ยังไม่มีรอบดันเจี้ยนที่ฝ่ายบริหารจัดตี้และประกาศเรียบร้อยแล้ว</section>';return;}
 h.innerHTML=publishedEvents.map(({event,rounds})=>'<section class="dc-panel"><header class="dc-head"><div><h3>'+esc(event.dungeon_name)+(event.boss_name?' · '+esc(event.boss_name):'')+'</h3><p class="dc-muted">'+date(event.event_date)+'</p></div></header>'+rounds.map(r=>{
 const rows=S.publishedRoster.filter(x=>x.round_id===r.id);
-const partyHtml=p=>'<section class="dc-party"><h3>PARTY '+p+'</h3>'+rows.filter(x=>Number(x.party_number)===p).sort((a,b)=>Number(a.slot_position)-Number(b.slot_position)).map(x=>'<div class="dc-slot" style="--cc:'+(C[x.game_class]?.[0]||"#888")+'"><img src="'+icon(x.game_class)+'" alt=""><span><strong>'+esc(x.character_name)+'</strong><small class="dc-muted">DPS '+esc(x.dps_text)+'</small></span></div>').join("")+'</section>';
+const partyHtml=p=>'<section class="dc-party"><h3>PARTY '+p+'</h3>'+rows.filter(x=>Number(x.party_number)===p).sort((a,b)=>Number(a.slot_position)-Number(b.slot_position)).map(x=>'<div class="dc-slot" style="--cc:'+(C[x.game_class]?.[0]||"#888")+'"><img src="'+icon(x.game_class)+'" alt=""><span><strong>'+esc(x.character_name)+'</strong><small class="dc-muted">'+esc(x.dps_text)+'</small></span></div>').join("")+'</section>';
 return '<section class="dc-panel"><header class="dc-head"><div><h3>รอบ '+String(r.round_number).padStart(2,"0")+'</h3><p class="dc-muted">เริ่มเวลา '+String(r.start_time).slice(0,5)+' น. · '+(r.team_preset==="two_tank"?"Tank 2 คน":"Tank 1 คน")+'</p></div><span class="dc-status">จัดตี้แล้ว</span></header><div class="dc-parties">'+partyHtml(1)+partyHtml(2)+'</div></section>';
 }).join("")+'</section>').join("");
 }
@@ -189,10 +189,9 @@ const ownRow=S.signups.find(s=>s.event_id===e.id&&Number(s.queue_position)===Num
 const shot=manager()&&ownRow?.screenshot_path?'<button class="dc-btn" type="button" data-shot="'+esc(ownRow.screenshot_path)+'">เปิดภาพ DPS</button>':"";
 return '<div class="dc-roster-row"><div class="dc-roster-person">'+(manager()?'<small>'+String(x.queue_position)+'.</small>':"")+'<img src="'+icon(x.game_class)+'" alt=""><strong>'+esc(x.character_name)+'</strong></div><div class="dc-roster-meta"><span>DPS '+esc(x.dps_text)+'</span>'+(manager()?'<span>คิว '+esc(x.queue_position)+'</span>':"")+shot+'</div></div>';
 }).join("");
-const leftRoster=rosterColumn(orderedPublicRows.slice(0,40));
-const rightRoster=rosterColumn(orderedPublicRows.slice(40,80));
-const roster=orderedPublicRows.length?'<div class="dc-roster-columns"><div class="dc-roster-column">'+leftRoster+'</div><div class="dc-roster-column">'+rightRoster+'</div></div>':'<p class="dc-muted">ยังไม่มีผู้ลงทะเบียน</p>';
-const expanded=!!S.expandedEvents[e.id];
+const rosterColumns=Array.from({length:4},(_,i)=>rosterColumn(orderedPublicRows.slice(i*20,(i+1)*20)));
+ const roster=orderedPublicRows.length?'<div class="dc-roster-columns">'+rosterColumns.map(items=>'<div class="dc-roster-column">'+items+'</div>').join("")+'</div>':'<p class="dc-muted">ยังไม่มีผู้ลงทะเบียน</p>';
+ const expanded=!!S.expandedEvents[e.id];
 return '<article class="dc-event-card war-signup-card"><header class="dc-event-card-head"><div class="dc-event-card-title"><h3>'+esc(e.dungeon_name)+(e.boss_name?' · '+esc(e.boss_name):'')+'</h3><p class="dc-muted">'+date(e.event_date)+' · '+(e.weekly_start_date?'อีเวนต์ประจำสัปดาห์':'อีเวนต์พิเศษ')+' · '+stateText+'</p></div><div class="dc-event-card-actions">'+(manager()?'<button class="dc-btn" data-event-edit="'+e.id+'">แก้ไข</button><button class="dc-btn" data-party-event="'+e.id+'">จัดตี้</button>':'')+action+'<button class="dc-detail-toggle" type="button" data-toggle-details="'+e.id+'" aria-expanded="'+expanded+'">'+(expanded?'⌃ ซ่อนรายละเอียด':'⌄ แสดงรายละเอียด')+'</button></div></header>'+(expanded?'<div class="dc-event-details"><p class="dc-muted">เปิดรับสมัคร '+bangkokDateTime(e.signup_opens_at)+' · ปิดรับสมัคร '+bangkokDateTime(e.signup_closes_at)+'</p>'+ownStatus+(state==="open"&&!S.discordLinked?'<p class="dc-status bad">กรุณาเชื่อมบัญชี Discord และยืนยันสมาชิกก่อนลงชื่อ</p>':'')+joinForm+'<section><h4>รายชื่อผู้ลงทะเบียน · '+publicRows.length+' คน</h4><div class="dc-roster-list">'+roster+'</div></section></div>':'')+'</article>';
 }).join("");
 let form="";
