@@ -260,39 +260,46 @@ $("dc-publish-schedule")?.addEventListener("click",()=>save(true,false));
 $("dc-unpublish-schedule")?.addEventListener("click",()=>save(false,true));
 }
 function partyManagement(h){
-if(!manager()){h.innerHTML='<section class="dc-panel dc-empty">หน้านี้สำหรับฝ่ายบริหารเท่านั้น</section>';return;}
-if(!S.events.length){h.innerHTML='<section class="dc-panel dc-empty">ยังไม่มีกิจกรรมดันเจี้ยน</section>';return;}
-if(!S.event)S.event=S.events[0];
-const e=S.event;
-const desired=Math.max(S.rounds.length+(S.pendingRounds?.length||0),1);
-const pending=S.pendingRounds||[];
-const roundConfigs=pending.map((x,i)=>'<div class="dc-round-config-row"><strong>รอบ '+String(Math.max(0,...S.rounds.map(r=>Number(r.round_number)))+i+1).padStart(2,"0")+'</strong><input class="dc-field" type="text" inputmode="numeric" maxlength="5" placeholder="HH:mm" data-pending-time="'+i+'" value="'+esc(x.start_time||"")+'"><select class="dc-field" data-pending-tank="'+i+'"><option value="one_tank" '+(x.team_preset==="one_tank"?"selected":"")+'>Tank รวม 1 คน</option><option value="two_tank" '+(x.team_preset==="two_tank"?"selected":"")+'>Tank รวม 2 คน</option></select></div>').join("");
-h.innerHTML='<section class="dc-panel"><header class="dc-head"><div><h3>จัดตี้ลงดัน</h3><p class="dc-muted">กำหนดจำนวนรอบ แล้วจัดสมาชิกแยกในแต่ละรอบได้จากหน้าเดียว</p></div><select id="dc-event-select" class="dc-field" style="width:auto">'+S.events.map(x=>'<option value="'+x.id+'" '+(x.id===e.id?'selected':'')+'>'+esc(x.dungeon_name)+(x.boss_name?' · '+esc(x.boss_name):'')+'</option>').join("")+'</select></header><div class="dc-head"><div><strong>'+esc(e.dungeon_name)+(e.boss_name?' · '+esc(e.boss_name):'')+'</strong><p class="dc-muted">'+date(e.event_date)+' · '+esc(statusLabel(e.status))+'</p></div><button id="dc-edit-current-event" class="dc-btn">แก้ไขรายละเอียดอีเวนต์</button></div><div class="dc-party-round-settings"><label class="dc-label">จำนวนรอบทั้งหมด<input id="dc-round-count" class="dc-field" type="number" min="1" max="12" value="'+desired+'"></label><button id="dc-set-round-count" class="dc-btn">กำหนดจำนวนรอบ</button><span class="dc-muted">มีรอบแล้ว '+S.rounds.length+' รอบ</span></div>'+(roundConfigs?'<div class="dc-round-config-list">'+roundConfigs+'</div><button id="dc-save-new-rounds" class="dc-btn primary">บันทึกรอบที่เพิ่ม</button>':"")+'</section><div id="dc-party-workspace"></div>';
-$("dc-event-select")?.addEventListener("change",async ev=>{S.event=S.events.find(x=>x.id===ev.target.value);S.round=null;S.loadedRound=null;S.roundSlots={};S.pendingRounds=[];await load();});
-$("dc-edit-current-event")?.addEventListener("click",()=>{S.editor=S.event;S.editorIsNew=false;S.tab="signup";render();});
-$("dc-set-round-count")?.addEventListener("click",async()=>{
-const count=Number($("dc-round-count")?.value);
-if(!Number.isInteger(count)||count<1||count>12){msg("จำนวนรอบต้องอยู่ระหว่าง 1–12 รอบ",true);return;}
-if(count<S.rounds.length){
-const removing=S.rounds.filter(x=>Number(x.round_number)>count);
-if(removing.some(x=>x.published_at)){msg("ไม่สามารถลดจำนวนรอบได้ เพราะมีรอบที่ประกาศ Discord ไปแล้ว",true);return;}
-if(!confirm("ยืนยันลดเหลือ "+count+" รอบหรือไม่? รอบที่ "+removing.map(x=>x.round_number).join(", ")+" และข้อมูลจัดตี้ในรอบเหล่านั้นจะถูกลบ"))return;
-try{const del=await db().from("dungeon_rounds").delete().in("id",removing.map(x=>x.id));if(del.error)throw del.error;S.rounds=S.rounds.filter(x=>Number(x.round_number)<=count);S.roundSlots={};S.loadedRound=null;}catch(err){msg("ลดจำนวนรอบไม่สำเร็จ: "+err.message,true);return;}
-}
-S.pendingRounds=Array.from({length:Math.max(0,count-S.rounds.length)},()=>({start_time:"",team_preset:"one_tank"}));
-render();
-});
-h.querySelectorAll("[data-pending-time]").forEach(x=>x.addEventListener("input",()=>{S.pendingRounds[Number(x.dataset.pendingTime)].start_time=x.value;}));
-h.querySelectorAll("[data-pending-tank]").forEach(x=>x.addEventListener("change",()=>{S.pendingRounds[Number(x.dataset.pendingTank)].team_preset=x.value;}));
-$("dc-save-new-rounds")?.addEventListener("click",async()=>{
-if(!S.pendingRounds.length)return;
-const rows=S.pendingRounds.map((x,i)=>({event_id:e.id,round_number:Math.max(0,...S.rounds.map(r=>Number(r.round_number)))+i+1,start_time:parseDungeonTime(x.start_time),team_preset:x.team_preset}));
-if(rows.some(x=>!x.start_time)){msg("กรุณากำหนดเวลา HH:mm ให้ครบทุกรอบ",true);return;}
-try{const q=await db().from("dungeon_rounds").insert(rows);if(q.error)throw q.error;S.pendingRounds=[];S.roundSlots={};S.loadedRound=null;await load();msg("เพิ่มรอบใหม่ "+rows.length+" รอบเรียบร้อยแล้ว");}catch(err){msg("เพิ่มรอบไม่สำเร็จ: "+err.message,true);}
-});
-const workspace=h.querySelector("#dc-party-workspace");
-if(S.loadedRound!=="all:"+e.id){workspace.innerHTML='<section class="dc-panel dc-empty">กำลังโหลดข้อมูลทุก round...</section>';loadAllRoundSlots().then(()=>render()).catch(err=>msg("โหลดข้อมูลจัดตี้ไม่สำเร็จ: "+err.message,true));}
-else parties(workspace);
+ if(!manager()){h.innerHTML='<section class="dc-panel dc-empty">หน้านี้สำหรับฝ่ายบริหารเท่านั้น</section>';return;}
+ if(!S.events.length){h.innerHTML='<section class="dc-panel dc-empty">ยังไม่มีกิจกรรมดันเจี้ยน</section>';return;}
+ const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Bangkok"});
+ const isPast=e=>String(e.event_date||"").slice(0,10)<today||e.status==="cancelled";
+ if(!S.events.some(x=>x.id===S.event?.id))S.event=S.events.find(x=>!isPast(x))||S.events[0];
+ const e=S.event;
+ const activeEvents=S.events.filter(x=>!isPast(x));
+ const pastEvents=S.events.filter(isPast);
+ const pending=S.pendingRounds||[];
+ const desired=Math.max(S.rounds.length+pending.length,1);
+ const roundConfigs=pending.map((x,i)=>'<div class="dc-round-config-row"><strong>รอบ '+(Math.max(0,...S.rounds.map(r=>Number(r.round_number)))+i+1)+'</strong><input class="dc-field" type="text" inputmode="numeric" maxlength="5" placeholder="HH:mm" data-pending-time="'+i+'" value="'+esc(x.start_time||"")+'"><select class="dc-field" data-pending-tank="'+i+'"><option value="one_tank" '+(x.team_preset==="one_tank"?"selected":"")+'>Tank รวม 1 คน</option><option value="two_tank" '+(x.team_preset==="two_tank"?"selected":"")+'>Tank รวม 2 คน</option></select></div>').join("");
+ const eventCard=ev=>'<button type="button" class="dc-party-event-card '+(ev.id===e.id?'active':'')+'" data-select-party-event="'+ev.id+'"><span class="dc-party-event-title">'+esc(partyEventTitle(ev))+'</span><span class="dc-party-event-meta">'+esc(statusLabel(ev.status))+(ev.id===e.id?' · กำลังเลือก':'')+'</span></button>';
+ const pastExpanded=!!S.showPastPartyEvents;
+ h.innerHTML='<section class="dc-panel"><header class="dc-head"><div><h3>จัดตี้ลงดัน</h3><p class="dc-muted">เลือกอีเวนต์จากรายการลงชื่อดันเจี้ยน แล้วจัดสมาชิกตามรอบที่กำหนดไว้</p></div></header><div class="dc-party-event-grid">'+(activeEvents.map(eventCard).join("")||'<p class="dc-empty">ไม่มีอีเวนต์ที่กำลังดำเนินการ</p>')+'</div>'+(pastEvents.length?'<div class="dc-past-events"><button type="button" class="dc-past-toggle" id="dc-toggle-past-events" aria-expanded="'+pastExpanded+'">'+(pastExpanded?'⌃ ซ่อนดันเจี้ยนที่จบไปแล้ว':'⌄ แสดงดันเจี้ยนที่จบไปแล้ว')+' · '+pastEvents.length+' อีเวนต์</button>'+(pastExpanded?'<div class="dc-party-event-grid dc-past-event-grid">'+pastEvents.map(eventCard).join("")+'</div>':'')+'</div>':'')+'</section><section class="dc-panel"><header class="dc-head"><div><h3>'+esc(partyEventTitle(e))+'</h3><p class="dc-muted">'+date(e.event_date)+' · '+esc(statusLabel(e.status))+'</p></div><button id="dc-edit-current-event" class="dc-btn" type="button">แก้ไขรายละเอียดอีเวนต์</button></header><div class="dc-party-round-settings"><label class="dc-label">จำนวนรอบทั้งหมด<input id="dc-round-count" class="dc-field" type="number" min="1" max="12" value="'+desired+'"></label><button id="dc-set-round-count" class="dc-btn" type="button">กำหนดจำนวนรอบ</button><span class="dc-muted">มีรอบแล้ว '+S.rounds.length+' รอบ</span></div>'+(roundConfigs?'<div class="dc-round-config-list">'+roundConfigs+'</div><button id="dc-save-new-rounds" class="dc-btn primary" type="button">บันทึกรอบที่เพิ่ม</button>':"")+'</section><div id="dc-party-workspace"></div>';
+ h.querySelectorAll("[data-select-party-event]").forEach(b=>b.addEventListener("click",async()=>{if(S.event?.id===b.dataset.selectPartyEvent)return;S.event=S.events.find(x=>x.id===b.dataset.selectPartyEvent);S.round=null;S.loadedRound=null;S.roundSlots={};S.pendingRounds=[];await load();}));
+ $("dc-toggle-past-events")?.addEventListener("click",()=>{S.showPastPartyEvents=!S.showPastPartyEvents;render();});
+ $("dc-edit-current-event")?.addEventListener("click",()=>{S.editor=S.event;S.editorIsNew=false;S.tab="signup";render();});
+ $("dc-set-round-count")?.addEventListener("click",async()=>{
+ const count=Number($("dc-round-count")?.value);
+ if(!Number.isInteger(count)||count<1||count>12){msg("จำนวนรอบต้องอยู่ระหว่าง 1–12 รอบ",true);return;}
+ if(count<S.rounds.length){
+ const removing=S.rounds.filter(x=>Number(x.round_number)>count);
+ if(removing.some(x=>x.published_at)){msg("ไม่สามารถลดจำนวนรอบได้ เพราะมีรอบที่ประกาศ Discord ไปแล้ว",true);return;}
+ if(!confirm("ยืนยันลดเหลือ "+count+" รอบหรือไม่? รอบที่ "+removing.map(x=>x.round_number).join(", ")+" และข้อมูลจัดตี้ในรอบเหล่านั้นจะถูกลบ"))return;
+ try{const del=await db().from("dungeon_rounds").delete().in("id",removing.map(x=>x.id));if(del.error)throw del.error;S.rounds=S.rounds.filter(x=>Number(x.round_number)<=count);S.roundSlots={};S.loadedRound=null;}catch(err){msg("ลดจำนวนรอบไม่สำเร็จ: "+err.message,true);return;}
+ }
+ S.pendingRounds=Array.from({length:Math.max(0,count-S.rounds.length)},()=>({start_time:"",team_preset:"one_tank"}));
+ render();
+ });
+ h.querySelectorAll("[data-pending-time]").forEach(x=>x.addEventListener("input",()=>{S.pendingRounds[Number(x.dataset.pendingTime)].start_time=x.value;}));
+ h.querySelectorAll("[data-pending-tank]").forEach(x=>x.addEventListener("change",()=>{S.pendingRounds[Number(x.dataset.pendingTank)].team_preset=x.value;}));
+ $("dc-save-new-rounds")?.addEventListener("click",async()=>{
+ if(!S.pendingRounds.length)return;
+ const rows=S.pendingRounds.map((x,i)=>({event_id:e.id,round_number:Math.max(0,...S.rounds.map(r=>Number(r.round_number)))+i+1,start_time:parseDungeonTime(x.start_time),team_preset:x.team_preset}));
+ if(rows.some(x=>!x.start_time)){msg("กรุณากำหนดเวลา HH:mm ให้ครบทุกรอบ",true);return;}
+ try{const q=await db().from("dungeon_rounds").insert(rows);if(q.error)throw q.error;S.pendingRounds=[];S.roundSlots={};S.loadedRound=null;await load();msg("เพิ่มรอบใหม่ "+rows.length+" รอบเรียบร้อยแล้ว");}catch(err){msg("เพิ่มรอบไม่สำเร็จ: "+err.message,true);}
+ });
+ const workspace=h.querySelector("#dc-party-workspace");
+ if(S.loadedRound!=="all:"+e.id){workspace.innerHTML='<section class="dc-panel dc-empty">กำลังโหลดข้อมูลทุกรอบ...</section>';loadAllRoundSlots().then(()=>render()).catch(err=>msg("โหลดข้อมูลจัดตี้ไม่สำเร็จ: "+err.message,true));}
+ else parties(workspace);
 }
 async function loadAllRoundSlots(){
 const ids=S.rounds.map(r=>r.id);
