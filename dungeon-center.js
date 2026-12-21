@@ -95,7 +95,26 @@ function styles(){if($("dc-style"))return;const x=document.createElement("style"
 #page-dungeon-center .dc-pool-member{min-height:38px;padding:5px 7px}
 #page-dungeon-center .dc-pool-member strong{font-size:14px;font-weight:600}
 @media(max-width:600px){#page-dungeon-center .dc-round-board .dc-party-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#page-dungeon-center .dc-round-board-head .dc-actions{width:100%}#page-dungeon-center .dc-round-board-head .dc-actions .dc-btn{flex:1}}
-`;document.head.appendChild(x);}
+`;x.textContent += `
+#page-dungeon-center .dc-roster-columns{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#page-dungeon-center .dc-create-event-dashed{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:68px;padding:14px;border:1px dashed rgba(229,72,88,.72);border-radius:9px;background:linear-gradient(145deg,rgba(80,18,29,.24),rgba(10,8,10,.6));color:#ff8a98;font-size:15px;font-weight:800;letter-spacing:.04em;cursor:pointer}
+#page-dungeon-center .dc-create-event-dashed>span{font-size:25px;line-height:1}
+#page-dungeon-center .dc-create-event-dashed:hover{border-color:#ff6477;background:linear-gradient(145deg,rgba(120,24,40,.34),rgba(10,8,10,.72));box-shadow:0 0 16px rgba(220,50,70,.14)}
+#page-dungeon-center .dc-party-event-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
+#page-dungeon-center .dc-party-event-card{display:grid;gap:6px;min-width:0;padding:13px 14px;border:1px solid rgba(190,45,60,.35);border-radius:9px;background:linear-gradient(145deg,rgba(27,13,17,.92),rgba(8,7,8,.94));color:#fff;text-align:left;cursor:pointer}
+#page-dungeon-center .dc-party-event-card.active{border-color:#e54858;background:linear-gradient(145deg,rgba(91,22,34,.62),rgba(12,8,10,.96));box-shadow:inset 0 0 0 1px rgba(229,72,88,.18)}
+#page-dungeon-center .dc-party-event-title{font-size:16px;font-weight:800;line-height:1.4;overflow-wrap:anywhere}
+#page-dungeon-center .dc-party-event-meta{color:#b9a6aa;font-size:14px}
+#page-dungeon-center .dc-past-events{margin-top:12px;padding-top:10px;border-top:1px solid rgba(190,25,48,.18)}
+#page-dungeon-center .dc-past-toggle{min-height:38px;padding:7px 10px;border:1px solid rgba(190,45,60,.3);border-radius:7px;background:#100b0e;color:#e8cbd0;font-size:14px;font-weight:700;cursor:pointer}
+#page-dungeon-center .dc-round-board .dc-drop-slot-identity{display:grid;gap:2px;min-width:0;flex:1}
+#page-dungeon-center .dc-round-board .dc-drop-slot strong{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#page-dungeon-center .dc-round-board .dc-drop-slot small{display:block!important;color:#c9b7bb;font-size:13px;line-height:1.2}
+#page-dungeon-center .dc-pool-member.is-selected{outline:2px solid #ef596b;background:#541923}
+@media(max-width:1000px){#page-dungeon-center .dc-roster-columns{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){#page-dungeon-center .dc-roster-columns{grid-template-columns:1fr}#page-dungeon-center .dc-party-event-grid{grid-template-columns:1fr}}
+`;
+document.head.appendChild(x);}
 function ensure(){if(!$("page-dungeon-center")){$("page-war-center")?.insertAdjacentHTML("afterend",'<section id="page-dungeon-center" class="page page-padded hidden"><header class="dc-head"><div><span class="section-kicker" style="color:#f05a68">4AM GUILD · DUNGEON OPERATIONS</span><h2>Dungeon Center</h2><p class="dc-muted">จัดการกิจกรรม รอบลงดัน และจัดปาร์ตี้</p></div><button id="dc-refresh" class="dc-btn">↻ รีเฟรช</button></header><nav class="dc-tabs"><button data-dct="check" class="active">เช็ครอบลงดัน</button><button data-dct="signup">ลงชื่อดันเจี้ยน</button><button data-dct="party">จัดตี้ลงดัน</button></nav><div id="dc-view"></div><p id="dungeon-status" class="dc-status"></p></section>');}
 if(!$('[data-page="dungeon-center"]')){$('.sidebar-nav [data-page="war-center"]')?.insertAdjacentHTML("afterend",'<button class="nav-item" data-page="dungeon-center"><svg class="icon"><use href="#i-skull"/></svg><span>Dungeon Center</span></button>');}
 if(typeof PAGE_TITLES!=="undefined")PAGE_TITLES["dungeon-center"]="Dungeon Center";styles();
