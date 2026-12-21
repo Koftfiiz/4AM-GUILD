@@ -7,6 +7,7 @@ const S={events:[],event:null,rounds:[],signups:[],publicRoster:[],publishedRoun
 const db=()=>window.supabaseClient;
 const memberId=()=>window.currentMember?.user_id||window.currentUser?.id||"";
 const manager=()=>{const m=window.currentMember||{};return !!window.currentUser&&m.active===true&&m.membership_status==="active"&&["developer","leader","management"].includes(String(m.role||"").toLowerCase())&&!(window.isRolePreviewActive&&window.isRolePreviewActive());};
+const canViewParty=()=>{const m=window.currentMember||{};return !!window.currentUser&&m.active===true&&m.membership_status==="active"&&["admin","management","leader","developer"].includes(String(m.role||"").toLowerCase())&&!(window.isRolePreviewActive&&window.isRolePreviewActive());};
 const msg=(s,bad)=>{const n=$("dungeon-status");if(n){n.textContent=s;n.className="dc-status"+(bad?" bad":"");}};
 const date=s=>s?String(s).slice(8,10)+"/"+String(s).slice(5,7)+"/"+String(s).slice(0,4):"—";
 const shortDate=s=>s?String(s).slice(8,10)+"/"+String(s).slice(5,7)+"/"+String(s).slice(2,4):"—";
@@ -549,7 +550,7 @@ $("dc-publish-schedule")?.addEventListener("click",()=>save(true,false));
 $("dc-unpublish-schedule")?.addEventListener("click",()=>save(false,true));
 }
 function partyManagement(h){
- if(!manager()){h.innerHTML='<section class="dc-panel dc-empty">หน้านี้สำหรับฝ่ายบริหารเท่านั้น</section>';return;}
+ if(!canViewParty()){h.innerHTML='<section class="dc-panel dc-empty">หน้านี้สำหรับ System Role Admin ขึ้นไปเท่านั้น</section>';return;}
  if(!S.events.length){h.innerHTML='<section class="dc-panel dc-empty">ยังไม่มีกิจกรรมดันเจี้ยน</section>';return;}
  const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Bangkok"});
  const isPast=e=>String(e.event_date||"").slice(0,10)<today||e.status==="cancelled";
@@ -563,8 +564,8 @@ function partyManagement(h){
  const eventCard=ev=>{const expanded=S.managingEventId===ev.id;return '<div class="dc-party-event-item"><article class="dc-war-event-card'+(expanded?' is-expanded':' is-collapsed')+'"><div class="dc-war-event-main"><h3>'+esc(partyEventTitle(ev))+'</h3><p>'+date(ev.event_date)+' · '+esc(ev.boss_name||"ไม่ระบุชื่อบอส")+'</p></div><button class="dc-detail-toggle" type="button" data-toggle-party-details="'+esc(ev.id)+'" aria-expanded="'+expanded+'" aria-controls="dc-party-details-'+esc(ev.id)+'"><span aria-hidden="true">'+(expanded?'⌃':'⌄')+'</span> '+(expanded?"ซ่อนรายละเอียด":"แสดงรายละเอียด")+'</button></article><div class="dc-event-details dc-party-event-details" id="dc-party-details-'+esc(ev.id)+'"'+(expanded?'':' hidden')+'>'+(expanded?managerPanel:"")+'</div></div>';};
  const pastExpanded=!!S.showPastPartyEvents;
  const managing=S.managingEventId===e.id;
- const managerPanel=managing?'<section class="dc-panel dc-party-inline-panel"><header class="dc-head"><div><h3>'+esc(partyEventTitle(e))+'</h3><p class="dc-muted">'+date(e.event_date)+' · '+esc(statusLabel(e.status))+'</p></div><div class="dc-actions"><span class="dc-war-stage dc-war-stage-'+esc(e.status||"draft")+'">'+esc(statusLabel(e.status))+'</span><button id="dc-edit-current-event" class="dc-btn" type="button">แก้ไขรายละเอียดอีเวนต์</button><button class="dc-btn danger" type="button" data-delete-party-event="'+esc(e.id)+'">ลบตี้</button></div></header><div class="dc-party-round-settings"><label class="dc-label">จำนวนรอบทั้งหมด<input id="dc-round-count" class="dc-field" type="number" min="1" max="12" value="'+desired+'"></label><button id="dc-set-round-count" class="dc-btn" type="button">กำหนดจำนวนรอบ</button><span class="dc-muted">มีรอบแล้ว '+S.rounds.length+' รอบ</span></div>'+(roundConfigs?'<div class="dc-round-config-list">'+roundConfigs+'</div><button id="dc-save-new-rounds" class="dc-btn primary" type="button">บันทึกรอบที่เพิ่ม</button>':"")+'</section><div id="dc-party-workspace"></div>':"";
- h.innerHTML='<section class="dc-panel"><header class="dc-head"><div><h3>จัดตี้ลงดัน</h3><p class="dc-muted">เลือกอีเวนต์ที่ต้องการ แล้วกดจัดการตี้เพื่อเปิดพื้นที่จัดสมาชิก</p></div></header><div class="dc-party-event-grid">'+(activeEvents.map(eventCard).join("")||'<p class="dc-empty">ไม่มีอีเวนต์ที่กำลังดำเนินการ</p>')+'</div>'+(pastEvents.length?'<div class="dc-past-events"><button type="button" class="dc-past-toggle" id="dc-toggle-past-events" aria-expanded="'+pastExpanded+'">'+(pastExpanded?'⌃ ซ่อนดันเจี้ยนที่จบไปแล้ว':'⌄ แสดงดันเจี้ยนที่จบไปแล้ว')+' · '+pastEvents.length+' อีเวนต์</button>'+(pastExpanded?'<div class="dc-party-event-grid dc-past-event-grid">'+pastEvents.map(eventCard).join("")+'</div>':"")+'</div>':"")+'</section>';
+ const managerPanel=managing?'<section class="dc-panel dc-party-inline-panel"><header class="dc-head"><div><h3>'+esc(partyEventTitle(e))+'</h3><p class="dc-muted">'+date(e.event_date)+' · '+esc(statusLabel(e.status))+'</p></div>'+(manager()?'<div class="dc-actions"><span class="dc-war-stage dc-war-stage-'+esc(e.status||"draft")+'">'+esc(statusLabel(e.status))+'</span><button id="dc-edit-current-event" class="dc-btn" type="button">แก้ไขรายละเอียดอีเวนต์</button><button class="dc-btn danger" type="button" data-delete-party-event="'+esc(e.id)+'">ลบตี้</button></div>':'<span class="dc-muted">โหมดดูอย่างเดียว</span>')+'</header>'+(manager()?'<div class="dc-party-round-settings"><label class="dc-label">จำนวนรอบทั้งหมด<input id="dc-round-count" class="dc-field" type="number" min="1" max="12" value="'+desired+'"></label><button id="dc-set-round-count" class="dc-btn" type="button">กำหนดจำนวนรอบ</button><span class="dc-muted">มีรอบแล้ว '+S.rounds.length+' รอบ</span></div>'+(roundConfigs?'<div class="dc-round-config-list">'+roundConfigs+'</div><button id="dc-save-new-rounds" class="dc-btn primary" type="button">บันทึกรอบที่เพิ่ม</button>':""):'')+'</section><div id="dc-party-workspace"></div>':"";
+ h.innerHTML='<section class="dc-panel"><header class="dc-head"><div><h3>จัดตี้ลงดัน</h3><p class="dc-muted">'+(manager()?'เลือกอีเวนต์ที่ต้องการ แล้วกดจัดการตี้เพื่อเปิดพื้นที่จัดสมาชิก':'เลือกอีเวนต์เพื่อดูตารางจัดตี้ (ดูได้อย่างเดียว)')+'</p></div></header><div class="dc-party-event-grid">'+(activeEvents.map(eventCard).join("")||'<p class="dc-empty">ไม่มีอีเวนต์ที่กำลังดำเนินการ</p>')+'</div>'+(pastEvents.length?'<div class="dc-past-events"><button type="button" class="dc-past-toggle" id="dc-toggle-past-events" aria-expanded="'+pastExpanded+'">'+(pastExpanded?'⌃ ซ่อนดันเจี้ยนที่จบไปแล้ว':'⌄ แสดงดันเจี้ยนที่จบไปแล้ว')+' · '+pastEvents.length+' อีเวนต์</button>'+(pastExpanded?'<div class="dc-party-event-grid dc-past-event-grid">'+pastEvents.map(eventCard).join("")+'</div>':"")+'</div>':"")+'</section>';
   h.querySelectorAll("[data-toggle-party-details]").forEach(b=>b.addEventListener("click",async()=>{const id=b.dataset.togglePartyDetails;if(S.managingEventId===id){S.managingEventId=null;render();return;}S.event=S.events.find(x=>x.id===id)||null;S.managingEventId=id;S.round=null;S.loadedRound=null;S.roundSlots={};S.pendingRounds=[];await load();}));
  h.querySelectorAll("[data-delete-party-event]").forEach(b=>b.addEventListener("click",async()=>{const id=b.dataset.deletePartyEvent,ev=S.events.find(x=>x.id===id);if(!ev)return;const ok=confirm("ยืนยันลบตี้ดันเจี้ยน "+partyEventTitle(ev)+" หรือไม่?\\n\\nระบบจะลบกิจกรรมนี้ รวมถึงรายชื่อลงทะเบียน รอบ และข้อมูลจัดตี้ทั้งหมดออกจากเว็บไซต์ การลบนี้ไม่สามารถย้อนกลับได้");if(!ok)return;b.disabled=true;try{const q=await db().from("dungeon_events").delete().eq("id",id);if(q.error)throw q.error;if(S.managingEventId===id)S.managingEventId=null;if(S.event?.id===id)S.event=null;S.rounds=[];S.roundSlots={};S.loadedRound=null;await load();msg("ลบตี้ดันเจี้ยนและข้อมูลที่เกี่ยวข้องเรียบร้อยแล้ว");}catch(err){b.disabled=false;msg("ลบตี้ไม่สำเร็จ: "+err.message,true);}}));
  $("dc-toggle-past-events")?.addEventListener("click",()=>{S.showPastPartyEvents=!S.showPastPartyEvents;render();});
@@ -590,11 +591,28 @@ function partyManagement(h){
  try{const q=await db().from("dungeon_rounds").insert(rows);if(q.error)throw q.error;S.pendingRounds=[];S.roundSlots={};S.loadedRound=null;await load();msg("เพิ่มรอบใหม่ "+rows.length+" รอบเรียบร้อยแล้ว");}catch(err){msg("เพิ่มรอบไม่สำเร็จ: "+err.message,true);}
  });
  if(managing){
- $( "dc-back-to-party-events")?.addEventListener("click",()=>{S.managingEventId=null;render();});
  const workspace=h.querySelector("#dc-party-workspace");
  if(S.loadedRound!=="all:"+e.id){workspace.innerHTML='<section class="dc-panel dc-empty">กำลังโหลดข้อมูลทุกรอบ...</section>';loadAllRoundSlots().then(()=>render()).catch(err=>msg("โหลดข้อมูลจัดตี้ไม่สำเร็จ: "+err.message,true));}
- else renderAllPartyRounds(workspace);
+ else if(manager())renderAllPartyRounds(workspace);
+ else renderPartyRoundsReadOnly(workspace);
  }
+}
+function renderPartyRoundsReadOnly(h){
+ const active=S.signups.filter(x=>x.event_id===S.event.id&&x.status==="registered").sort((a,b)=>Number(a.queue_position)-Number(b.queue_position));
+ const assignedIds=new Set();
+ const roundsHtml=S.rounds.map(r=>{
+  const slots=S.roundSlots[r.id]||{};
+  const assigned=Object.values(slots).filter(Boolean);
+  assigned.forEach(id=>assignedIds.add(id));
+  const party=p=>'<section class="dc-party-admin-card"><h3>PARTY '+p+' · '+Object.entries(slots).filter(([k,v])=>k.startsWith(p+":")&&v).length+'/6</h3>'+Array.from({length:6},(_,i)=>{
+   const id=slots[p+":"+(i+1)]||"",s=active.find(x=>x.id===id);
+   return '<div class="dc-drop-slot '+(s?'is-filled':'')+'" style="--cc:'+((C[s?.game_class_snapshot]||["#888"])[0])+'">'+(s?'<img src="'+icon(s.game_class_snapshot)+'" alt=""><span class="dc-drop-slot-identity"><strong>'+esc(s.character_name_snapshot)+'</strong><small>'+esc(s.dps_text||"—")+'</small></span>':'<span class="dc-slot-empty">ว่าง</span>')+'</div>';
+  }).join("")+'</section>';
+  return '<section class="dc-round-board"><header class="dc-round-board-head"><div class="dc-round-board-summary"><h3>รอบ '+String(r.round_number)+'</h3><span class="dc-muted">'+String(r.start_time||"").slice(0,5)+' น. · '+assigned.length+'/12 คน</span></div></header><div class="dc-party-grid">'+party(1)+party(2)+'</div></section>';
+ }).join("");
+ const unassigned=active.filter(x=>!assignedIds.has(x.id));
+ const unassignedHtml=unassigned.length?'<section class="dc-panel"><h3>รายชื่อที่ยังไม่ได้จัดตี้ · '+unassigned.length+' คน</h3><div class="dc-assignment-member-results">'+unassigned.map(x=>'<div class="dc-assignment-member-pill" style="--cc:'+((C[x.game_class_snapshot]||["#888"])[0])+'"><img src="'+icon(x.game_class_snapshot)+'" alt=""><span>'+esc(x.character_name_snapshot)+'</span><small>'+esc(x.dps_text||"—")+'</small></div>').join("")+'</div></section>':"";
+ h.innerHTML='<div class="dc-party-admin dc-party-admin-stacked"><section class="dc-party-roster-panel"><div class="dc-party-roster-heading"><div><strong>รายชื่อผู้ลงทะเบียนทั้งหมด · '+active.length+' คน</strong><span>ตารางนี้เป็นโหมดดูอย่างเดียว</span></div><div class="dc-party-counts"><span class="dc-party-count-chip">TOTAL <b>'+active.length+'</b></span><span class="dc-party-count-chip is-unassigned">ยังไม่จัด <b>'+unassigned.length+'</b></span></div></div></section><div class="dc-round-boards">'+(roundsHtml||'<section class="dc-panel dc-empty">ยังไม่มีรอบที่บันทึกไว้</section>')+'</div>'+unassignedHtml+'</div>';
 }
 async function loadAllRoundSlots(){
 const ids=S.rounds.map(r=>r.id);
