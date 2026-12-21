@@ -69,22 +69,33 @@ export function buildDungeonSignupEmbed(
     const dps = String(signup.dps_text || "—").replace(/[\r\n]/g, " ").slice(0, 24);
     return String(index + 1) + ". " + (emoji ? emoji + " " : "") + name + " · " + dps;
   };
-  // Discord limits each field to 1,024 characters and each embed to 6,000.
-  // Split only at entry boundaries; never slice away a registered queue entry.
-  const entryLines = signups.slice(0, 80).map((item, index) => formatEntry(item, index));
-  const fieldValues: string[] = [];
-  let currentField = "";
-  for (const line of entryLines) {
-    const candidate = currentField ? currentField + "\n" + line : line;
-    if (candidate.length > 1024 && currentField) {
-      fieldValues.push(currentField);
-      currentField = line;
-    } else {
-      currentField = candidate;
+  // Discord fields are capped at 1,024 characters. Keep the two roster
+  // columns fixed: queues 1-40 on the left and 41-80 on the right.
+  const splitColumn = (lines: string[]) => {
+    const chunks: string[] = [];
+    let current = "";
+    for (const line of lines) {
+      const candidate = current ? current + "\n" + line : line;
+      if (candidate.length > 1024 && current) {
+        chunks.push(current);
+        current = line;
+      } else {
+        current = candidate;
+      }
     }
-  }
-  if (currentField) fieldValues.push(currentField);
-  if (!fieldValues.length) fieldValues.push("ยังไม่มีผู้ลงชื่อ");
+    if (current) chunks.push(current);
+    return chunks;
+  };
+  const leftChunks = splitColumn(entryLines.slice(0, 40));
+  const rightChunks = splitColumn(entryLines.slice(40, 80));
+  if (!leftChunks.length && !rightChunks.length) leftChunks.push("ยังไม่มีผู้ลงชื่อ");
+  const columnPairs = Array.from(
+    { length: Math.max(leftChunks.length, rightChunks.length, 1) },
+    (_, index) => [
+      leftChunks[index] || "\u200b",
+      rightChunks[index] || "\u200b"
+    ]
+  );
 
   const footerText = (closed
     ? "4AM GUILD · Dungeon Center · ปิดรับสมัครแล้ว"
@@ -92,24 +103,32 @@ export function buildDungeonSignupEmbed(
     " · ผู้สมัคร " + signups.length + " คน" +
     (eventRow.id ? " · #" + String(eventRow.id).slice(0, 8) : "");
   const embeds: Array<Record<string, any>> = [];
-  let fields: Array<Record<string, any>> = [];
-  let embedTextLength = description.length + footerText.length + 100;
-  for (const value of fieldValues) {
-    const field = { name: "\u200b", value, inline: true };
-    if (fields.length >= 25 || embedTextLength + value.length + 2 > 5800) {
+  let currentFields: Array<Record<string, any>> = [];
+  let currentTextLength = 0;
+  for (let index = 0; index < columnPairs.length; index++) {
+    const [leftValue, rightValue] = columnPairs[index];
+    const pairLength = leftValue.length + rightValue.length + 4;
+    if (currentFields.length >= 24 || currentTextLength + pairLength > 5600) {
       embeds.push({
         title: embeds.length ? "รายชื่อคนลงดัน (ต่อ)" : "ลงดันประจำสัปดาห์",
+        ...(embeds.length ? {} : {
+          description: description + (closed ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
+          image: { url: DUNGEON_ATTENDANCE_IMAGE },
+          footer: { text: footerText }
+        }),
         color: closed ? 0x6B2732 : 0xD92D45,
-        fields,
-        footer: embeds.length ? undefined : { text: footerText }
+        fields: currentFields
       });
-      fields = [];
-      embedTextLength = 100;
+      currentFields = [];
+      currentTextLength = 0;
     }
-    fields.push(field);
-    embedTextLength += value.length + 2;
+    currentFields.push(
+      { name: "\u200b", value: leftValue, inline: true },
+      { name: "\u200b", value: rightValue, inline: true }
+    );
+    currentTextLength += pairLength;
   }
-  if (fields.length || !embeds.length) {
+  if (currentFields.length || !embeds.length) {
     embeds.push({
       title: embeds.length ? "รายชื่อคนลงดัน (ต่อ)" : "ลงดันประจำสัปดาห์",
       ...(embeds.length ? {} : {
@@ -118,12 +137,9 @@ export function buildDungeonSignupEmbed(
         footer: { text: footerText }
       }),
       color: closed ? 0x6B2732 : 0xD92D45,
-      fields
+      fields: currentFields
     });
   }
-  embeds[0].description = description + (closed ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : "");
-  embeds[0].image = { url: DUNGEON_ATTENDANCE_IMAGE };
-  embeds[0].footer = { text: footerText };
   return embeds;
 }
 export function getDungeonSignupComponents(eventId: string) {
