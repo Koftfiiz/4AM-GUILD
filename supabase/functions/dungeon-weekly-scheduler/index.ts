@@ -173,6 +173,8 @@ Deno.serve(async (request: Request) => {
 
     const opened: string[] = [];
     const failed: Array<{ event_id: string; message: string }> = [];
+    let refreshedEmbedMessageId: string | null = null;
+    let refreshedSignupCount = 0;
 
     // Refresh the requested existing Dungeon signup embed in place.
     const requestedEmbedMessageId = "1584313067963949228";
@@ -204,6 +206,10 @@ Deno.serve(async (request: Request) => {
         })
       });
       if (!updateResponse.ok) throw new Error("Requested Dungeon embed update failed: " + await discordError(updateResponse, "Discord API error"));
+      refreshedEmbedMessageId = requestedEmbedMessageId;
+      refreshedSignupCount = (signupsQ.data || []).length;
+    } else {
+      throw new Error("Requested Dungeon event was not found for message ID " + requestedEmbedMessageId);
     }
 
     // Backfill the separate role-notification message for already-open Dungeon events.
@@ -459,6 +465,8 @@ Deno.serve(async (request: Request) => {
     return json({
       success: failed.length === 0,
       weekly_draft: weeklyDraft,
+      refreshed_embed_message_id: refreshedEmbedMessageId,
+      refreshed_signup_count: refreshedSignupCount,
       opened,
       closed,
       failed
