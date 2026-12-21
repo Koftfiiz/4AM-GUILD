@@ -455,7 +455,34 @@ await load();
 msg(sync.error||!sync.data?.success?"ลงชื่อสำเร็จ แต่การอัปเดตประกาศ Discord ไม่สำเร็จ: "+(sync.data?.message||sync.error?.message||"Unknown error"):"ลงชื่อดันเจี้ยนสำเร็จ และอัปเดตประกาศ Discord แล้ว",!!(sync.error||!sync.data?.success));
 }catch(err){if(path)await db().storage.from("dungeon-screenshots").remove([path]);msg("ลงชื่อไม่สำเร็จ: "+err.message,true);}
 }));
-h.querySelectorAll("[data-shot]").forEach(b=>b.addEventListener("click",async()=>{b.disabled=true;const q=await db().storage.from("dungeon-screenshots").createSignedUrl(b.dataset.shot,300);if(q.error){msg("เปิดภาพ DPS ไม่สำเร็จ: "+q.error.message,true);b.disabled=false;return;}const a=document.createElement("a");a.href=q.data.signedUrl;a.target="_blank";a.rel="noopener noreferrer";a.textContent="เปิดภาพ";b.replaceWith(a);}));
+h.querySelectorAll("[data-shot]").forEach(b=>b.addEventListener("click",async()=>{
+if(b.disabled)return;
+b.disabled=true;
+try{
+const q=await db().storage.from("dungeon-screenshots").createSignedUrl(b.dataset.shot,300);
+if(q.error)throw q.error;
+if(!q.data?.signedUrl)throw new Error("ระบบไม่ได้รับลิงก์สำหรับเปิดภาพ");
+const overlay=document.createElement("div");
+overlay.setAttribute("role","dialog");
+overlay.setAttribute("aria-modal","true");
+overlay.setAttribute("aria-label","ภาพ DPS");
+overlay.style.cssText="position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.88);";
+const panel=document.createElement("div");
+panel.style.cssText="position:relative;display:flex;flex-direction:column;align-items:center;gap:12px;max-width:min(1100px,96vw);max-height:92vh;padding:14px;border:1px solid rgba(229,72,88,.55);border-radius:10px;background:#100b0e;box-shadow:0 18px 70px rgba(0,0,0,.65);";
+const close=document.createElement("button");
+close.type="button";close.textContent="ปิดภาพ";
+close.style.cssText="align-self:flex-end;min-height:38px;padding:7px 14px;border:1px solid #ffffff30;border-radius:6px;background:#8f1e2b;color:#fff;font-size:15px;font-weight:700;cursor:pointer;";
+const img=document.createElement("img");
+img.src=q.data.signedUrl;img.alt="ภาพผล DPS";img.style.cssText="display:block;max-width:100%;max-height:calc(92vh - 90px);object-fit:contain;border-radius:6px;";
+const closeOverlay=()=>{overlay.remove();document.removeEventListener("keydown",onKey);};
+const onKey=ev=>{if(ev.key==="Escape")closeOverlay();};
+close.addEventListener("click",closeOverlay);
+overlay.addEventListener("click",ev=>{if(ev.target===overlay)closeOverlay();});
+document.addEventListener("keydown",onKey);
+panel.append(close,img);overlay.append(panel);document.body.append(overlay);
+}catch(err){msg("เปิดภาพ DPS ไม่สำเร็จ: "+(err?.message||String(err)),true);}
+finally{b.disabled=false;}
+}));
 h.querySelectorAll("[data-withdraw]").forEach(b=>b.addEventListener("click",async()=>{if(!confirm("ยืนยันถอนชื่อออกจากกิจกรรมนี้หรือไม่?"))return;try{const result=await db().rpc("dungeon_withdraw_from_web",{p_event_id:b.dataset.withdraw});if(result.error)throw result.error;if(!result.data?.success)throw new Error(result.data?.message||"ถอนชื่อไม่สำเร็จ");const sync=await db().functions.invoke("dungeon-discord-publish",{body:{action:"open_signup",event_id:b.dataset.withdraw}});await load();msg(sync.error||!sync.data?.success?"ถอนชื่อแล้ว แต่การอัปเดต Discord ไม่สำเร็จ: "+(sync.data?.message||sync.error?.message||"Unknown error"):"ถอนชื่อเรียบร้อยแล้ว และอัปเดตประกาศ Discord แล้ว",!!(sync.error||!sync.data?.success));}catch(err){msg("ถอนชื่อไม่สำเร็จ: "+err.message,true);}}));
 h.querySelectorAll("[data-event-edit]").forEach(b=>b.addEventListener("click",()=>{S.editor=S.events.find(x=>x.id===b.dataset.eventEdit);S.editorIsNew=false;render();}));
 $("dc-editor-cancel")?.addEventListener("click",()=>{S.editor=null;render();});
