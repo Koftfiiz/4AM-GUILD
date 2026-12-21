@@ -513,7 +513,7 @@ const classFilters='<button class="dc-class-filter '+(S.poolClass==="all"?"activ
 const pool=filtered.map(x=>{
 const assigned=assignments.get(x.id);
 const round=assigned?S.rounds.find(r=>r.id===assigned.roundId):null;
-const status=assigned?'จัดแล้ว · รอบ '+String(round?.round_number||"—")+' / PARTY '+assigned.partyNumber:"ยังไม่จัด";
+const status=assigned?'รอบ '+String(round?.round_number||"—")+' (P'+assigned.partyNumber+')':"ยังไม่จัด";
 return '<button class="dc-assignment-member-pill '+(assigned?'is-assigned':'')+' '+(S.selectedSignupId===x.id?"is-selected":"")+'" type="button" '+(assigned?'disabled':'draggable="true"')+' style="--cc:'+((C[x.game_class_snapshot]||["#888"])[0])+'" '+(assigned?'':'data-dc-pool-member="'+x.id+'"')+'><img src="'+icon(x.game_class_snapshot)+'" alt=""><span>'+esc(x.character_name_snapshot)+'</span><small>'+status+'</small></button>';
 }).join("")||'<p class="dc-empty">ไม่พบสมาชิกที่ตรงกับตัวกรอง</p>';
 function slot(r,p,n){
