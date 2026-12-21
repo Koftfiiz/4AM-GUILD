@@ -16,8 +16,8 @@ const bangkokDateTime=s=>{if(!s)return"—";const p=new Intl.DateTimeFormat("en-
 const parseBangkokDate=s=>{const m=String(s||"").trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(!m)return null;const d=Number(m[1]),mo=Number(m[2]),y=Number(m[3]);const check=new Date(Date.UTC(y,mo-1,d));return y>=1000&&y<=9999&&check.getUTCFullYear()===y&&check.getUTCMonth()===mo-1&&check.getUTCDate()===d?y+"-"+m[2]+"-"+m[1]:null;};
 const parseBangkokDateTime=s=>{const m=String(s||"").trim().match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})$/);if(!m)return null;const date=parseBangkokDate(m[1]+"/"+m[2]+"/"+m[3]),hh=Number(m[4]),mm=Number(m[5]);if(!date||hh>23||mm>59)return null;return new Date(date+"T"+m[4]+":"+m[5]+":00+07:00").toISOString();};
 const parseDungeonTime=s=>{const v=String(s||"").trim();const m=v.match(/^(\d{2}):(\d{2})$/);if(!m||Number(m[1])>23||Number(m[2])>59)return null;return v+":00";};
-const normalizeTimeInput=input=>{const digits=String(input.value||"").replace(/[^0-9]/g,"").slice(0,4);input.value=digits.length>2?digits.slice(0,2)+":"+digits.slice(2):digits;};
-const timePicker=(kind,id,value)=>'<input class="dc-field dc-time-input" type="text" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="HH:mm" pattern="(?:[01]\\d|2[0-3]):[0-5]\\d" data-'+kind+'-time="'+id+'" aria-label="เวลาเริ่มรอบ รูปแบบ 24 ชั่วโมง HH:mm" value="'+String(value||"").slice(0,5)+'">';
+
+const timePicker=(kind,id,value)=>'<input class="dc-field dc-time-input" type="text" autocomplete="off" spellcheck="false" data-'+kind+'-time="'+id+'" aria-label="เวลาเริ่มรอบ" value="'+String(value||"").slice(0,5)+'">';
 const readTimePicker=(root,kind,id)=>root.querySelector('[data-'+kind+'-time="'+id+'"]')?.value||"";
 
 const eventPostTitle=e=>((String(e?.dungeon_name||"ลงดันประจำสัปดาห์").trim())+(e?.boss_name?" · "+String(e.boss_name).trim():"")).slice(0,100);
@@ -333,7 +333,7 @@ x.textContent += `
 #page-dungeon-center .dc-drop-slot[draggable="true"]>*{pointer-events:none}
 @media(max-width:600px){#page-dungeon-center .dc-round-board-controls{display:grid;grid-template-columns:1fr 1fr;width:100%}#page-dungeon-center .dc-round-board-controls .dc-label{min-width:0;max-width:none}#page-dungeon-center .dc-round-board-actions{gap:10px}#page-dungeon-center .dc-round-board-actions .dc-btn{flex:1;min-width:0}}
 /* Dungeon round header: long time field, action buttons remain in their own right-side column. */
-#page-dungeon-center .dc-round-board-head{display:grid!important;grid-template-columns:minmax(180px,1fr) minmax(240px,360px) auto!important;align-items:center!important;column-gap:18px!important;row-gap:12px!important}
+#page-dungeon-center .dc-round-board-head{display:grid!important;grid-template-columns:minmax(180px,.7fr) minmax(300px,1.5fr) auto!important;align-items:center!important;column-gap:20px!important;row-gap:12px!important}
 #page-dungeon-center .dc-round-board-summary{grid-column:1;grid-row:1;display:flex!important;flex-direction:column!important;align-items:flex-start!important;gap:9px!important;min-width:0}
 #page-dungeon-center .dc-round-board-summary h3{margin:0!important;line-height:1.35!important}
 #page-dungeon-center .dc-round-board-summary .dc-muted{display:block!important;margin:0!important;line-height:1.5!important}
@@ -496,12 +496,12 @@ function partyManagement(h){
  S.pendingRounds=Array.from({length:Math.max(0,count-S.rounds.length)},()=>({start_time:"",team_preset:"one_tank"}));
  render();
  });
-  h.querySelectorAll("[data-pending-time]").forEach(x=>{x.addEventListener("input",()=>normalizeTimeInput(x));x.addEventListener("change",()=>{const i=Number(x.dataset.pendingTime);S.pendingRounds[i].start_time=x.value;});});
-  h.querySelectorAll("[data-round-time]").forEach(x=>x.addEventListener("input",()=>normalizeTimeInput(x)));
+  h.querySelectorAll("[data-pending-time]").forEach(x=>x.addEventListener("change",()=>{const i=Number(x.dataset.pendingTime);S.pendingRounds[i].start_time=x.value;}));
+  
  $("dc-save-new-rounds")?.addEventListener("click",async()=>{
  if(!S.pendingRounds.length)return;
  const rows=S.pendingRounds.map((x,i)=>({event_id:e.id,round_number:Math.max(0,...S.rounds.map(r=>Number(r.round_number)))+i+1,start_time:parseDungeonTime(readTimePicker(h,"pending",i)||x.start_time),team_preset:x.team_preset}));
- if(rows.some(x=>!x.start_time)){msg("กรุณากำหนดเวลา HH:mm ให้ครบทุกรอบ",true);return;}
+ if(rows.some(x=>!x.start_time)){msg("กรุณากรอกเวลาเริ่มรอบให้ถูกต้องและครบทุกช่อง",true);return;}
  try{const q=await db().from("dungeon_rounds").insert(rows);if(q.error)throw q.error;S.pendingRounds=[];S.roundSlots={};S.loadedRound=null;await load();msg("เพิ่มรอบใหม่ "+rows.length+" รอบเรียบร้อยแล้ว");}catch(err){msg("เพิ่มรอบไม่สำเร็จ: "+err.message,true);}
  });
  if(managing){
@@ -523,7 +523,7 @@ S.loadedRound="all:"+S.event.id;
 }
 async function saveRoundSettings(roundId,timeValue){
 const time=parseDungeonTime(timeValue);
-if(!time){msg("เวลาเริ่มรอบต้องอยู่ในรูปแบบ HH:mm",true);return false;}
+if(!time){msg("กรุณากรอกเวลาเริ่มรอบให้ถูกต้อง",true);return false;}
 const q=await db().from("dungeon_rounds").update({start_time:time,published_at:null,discord_mention_message_id:null}).eq("id",roundId);
 if(q.error)throw q.error;
 return true;
@@ -584,7 +584,7 @@ const members=rows.filter(x=>x.party_number===p).map(x=>active.find(a=>a.id===x.
 const sylphs=members.filter(x=>x.game_class_snapshot==="Sylph").length;
 if(members.length!==6||sylphs!==1){msg("รอบ "+r.round_number+" · PARTY "+p+" ต้องมีสมาชิก 6 คน และ Sylph 1 คน",true);return;}
 }
-try{const parsed=parseDungeonTime(timeValue);if(!parsed){msg("กรุณากำหนดเวลาเริ่มรอบให้ครบ",true);return;}await saveRoundSettings(id,timeValue);r.start_time=parsed;r.published_at=null;const q=await db().rpc("save_dungeon_party_assignments",{p_round_id:id,p_assignments:rows});if(q.error)throw q.error;if(!q.data?.success)throw new Error(q.data?.message||"บันทึกไม่สำเร็จ");msg("บันทึกการจัดตี้และเวลาเรียบร้อยแล้ว");await loadAllRoundSlots();renderAllPartyRounds(h);}catch(err){msg("บันทึกการจัดตี้ไม่สำเร็จ: "+err.message,true);}
+try{const parsed=parseDungeonTime(timeValue);if(!parsed){msg("กรุณากรอกเวลาเริ่มรอบให้ถูกต้อง",true);return;}await saveRoundSettings(id,timeValue);r.start_time=parsed;r.published_at=null;const q=await db().rpc("save_dungeon_party_assignments",{p_round_id:id,p_assignments:rows});if(q.error)throw q.error;if(!q.data?.success)throw new Error(q.data?.message||"บันทึกไม่สำเร็จ");msg("บันทึกการจัดตี้และเวลาเรียบร้อยแล้ว");await loadAllRoundSlots();renderAllPartyRounds(h);}catch(err){msg("บันทึกการจัดตี้ไม่สำเร็จ: "+err.message,true);}
 }));
 h.querySelectorAll("[data-publish-round]").forEach(b=>b.addEventListener("click",async()=>{const id=b.dataset.publishRound;try{const q=await db().functions.invoke("dungeon-discord-publish",{body:{action:"publish_round",round_id:id}});if(q.error)throw q.error;if(!q.data?.success)throw new Error(q.data?.message||"ประกาศไม่สำเร็จ");msg("ประกาศรอบลงดันใน Discord เรียบร้อยแล้ว");await load();}catch(err){msg("ประกาศ Discord ไม่สำเร็จ: "+err.message,true);}}));
 }
