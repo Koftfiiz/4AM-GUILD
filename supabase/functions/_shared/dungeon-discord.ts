@@ -103,43 +103,24 @@ export function buildDungeonSignupEmbed(
     : "4AM GUILD · Dungeon Center · ลงชื่อผ่านปุ่มด้านล่าง") +
     " · ผู้สมัคร " + signups.length + " คน" +
     (eventRow.id ? " · #" + String(eventRow.id).slice(0, 8) : "");
-  const embeds: Array<Record<string, any>> = [];
-  let currentFields: Array<Record<string, any>> = [];
-  let currentTextLength = 0;
-  for (let index = 0; index < columnPairs.length; index++) {
-    const [leftValue, rightValue] = columnPairs[index];
-    const pairLength = leftValue.length + rightValue.length + 4;
-    if (currentFields.length >= 24 || currentTextLength + pairLength > 5600) {
-      embeds.push({
-        title: embeds.length ? "รายชื่อคนลงดัน (ต่อ)" : "ลงดันประจำสัปดาห์",
-        ...(embeds.length ? {} : {
-          description: description + (closed ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
-          image: { url: DUNGEON_ATTENDANCE_IMAGE },
-          footer: { text: footerText }
-        }),
-        color: closed ? 0x6B2732 : 0xD92D45,
-        fields: currentFields
-      });
-      currentFields = [];
-      currentTextLength = 0;
-    }
-    currentFields.push(
-      { name: "\u200b", value: leftValue, inline: true },
-      { name: "\u200b", value: rightValue, inline: true }
-    );
-    currentTextLength += pairLength;
-  }
-  if (currentFields.length || !embeds.length) {
-    embeds.push({
-      title: embeds.length ? "รายชื่อคนลงดัน (ต่อ)" : "ลงดันประจำสัปดาห์",
-      ...(embeds.length ? {} : {
-        description: description + (closed ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
-        image: { url: DUNGEON_ATTENDANCE_IMAGE },
-        footer: { text: footerText }
-      }),
-      color: closed ? 0x6B2732 : 0xD92D45,
-      fields: currentFields
-    });
+  // Discord lays out inline fields in groups of up to three. Never put
+  // more than one left/right pair in the same embed, or a later left chunk
+  // can be rendered as a third column instead of starting a new row.
+  const embeds: Array<Record<string, any>> = columnPairs.map(([leftValue, rightValue], index) => ({
+    title: index ? "รายชื่อคนลงดัน (ต่อ)" : "ลงดันประจำสัปดาห์",
+    ...(index ? {} : {
+      description: description + (closed ? "\\n\\n🔒 **ปิดรับสมัครแล้ว**" : ""),
+      image: { url: DUNGEON_ATTENDANCE_IMAGE },
+      footer: { text: footerText }
+    }),
+    color: closed ? 0x6B2732 : 0xD92D45,
+    fields: [
+      { name: "\\u200b", value: leftValue, inline: true },
+      { name: "\\u200b", value: rightValue, inline: true }
+    ]
+  }));
+  if (embeds.length > 10) {
+    throw new Error("Dungeon signup roster exceeded Discord's 10-embed message limit");
   }
   return embeds;
 }
