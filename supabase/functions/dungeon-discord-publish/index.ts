@@ -94,9 +94,9 @@ Deno.serve(async (request: Request) => {
       const signupsQ = await admin.from("dungeon_signups").select("queue_position,character_name_snapshot,game_class_snapshot,dps_text")
         .eq("event_id", eventId).eq("status", "registered").order("queue_position", { ascending: true }).limit(80);
       if (signupsQ.error) return json({ success: false, message: "Unable to load dungeon signups" }, 500);
-      const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], false, signupsQ.data || []);
+      const embeds = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], false, signupsQ.data || []);
       const payload = {
-        embeds: [embed],
+        embeds,
         components: getDungeonSignupComponents(eventId),
         allowed_mentions: { parse: [] }
       };
@@ -157,11 +157,11 @@ Deno.serve(async (request: Request) => {
       const signupsQ = await admin.from("dungeon_signups").select("queue_position,character_name_snapshot,game_class_snapshot,dps_text")
         .eq("event_id", eventId).eq("status", "registered").order("queue_position", { ascending: true }).limit(80);
       if (signupsQ.error) return json({ success: false, message: "Unable to load dungeon signups" }, 500);
-      const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], true, signupsQ.data || []);
+      const embeds = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], true, signupsQ.data || []);
       const threadId = String(eventRow.discord_channel_id);
       const closeUrl = "https://discord.com/api/v10/channels/" + threadId + "/messages/" + String(eventRow.discord_embed_message_id);
       const response = await fetch(closeUrl, {
-        method: "PATCH", headers, body: JSON.stringify({ embeds: [embed], components: [], allowed_mentions: { parse: [] } })
+        method: "PATCH", headers, body: JSON.stringify({ embeds, components: [], allowed_mentions: { parse: [] } })
       });
       if (!response.ok) return json({ success: false, message: "Discord API " + response.status + ": " + (await response.text()).slice(0, 500) }, 502);
       const rename = await fetch("https://discord.com/api/v10/channels/" + threadId, {
