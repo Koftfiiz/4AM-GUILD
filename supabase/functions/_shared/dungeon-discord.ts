@@ -69,6 +69,7 @@ export function buildDungeonSignupEmbed(
     const dps = String(signup.dps_text || "—").replace(/[\r\n]/g, " ").slice(0, 24);
     return String(index + 1) + ". " + (emoji ? emoji + " " : "") + name + " · " + dps;
   };
+  const entryLines = signups.slice(0, 80).map((item, index) => formatEntry(item, index));
   // Discord fields are capped at 1,024 characters. Keep the two roster
   // columns fixed: queues 1-40 on the left and 41-80 on the right.
   const splitColumn = (lines: string[]) => {
