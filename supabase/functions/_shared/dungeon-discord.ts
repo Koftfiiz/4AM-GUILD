@@ -4,12 +4,7 @@ export const DUNGEON_ATTENDANCE_IMAGE =
 export const DUNGEON_SIGNUP_DESCRIPTION = [
   "สมาชิกกดปุ่มด้านล่างเพื่อลงชื่อ",
   "",
-  "**วิธีลงชื่อ**",
-  "",
-  "1. กดปุ่ม `ลงชื่อเข้าร่วม` เพื่อสมัครเข้าร่วมดันเจี้ยน",
-  "2. ตรวจสอบและยืนยันชื่อตัวละครกับคลาสอาชีพที่ระบบแสดง จากนั้นกรอกค่า DPS",
-  "3. หากต้องการถอนชื่อ ให้กดปุ่ม `ถอนชื่อ`",
-  "4. สามารถกลับมาลงชื่อใหม่ได้ โดยจะได้รับคิวใหม่ต่อท้ายสมาชิกคนอื่น"
+  "**รายชื่อคนลงดัน**"
 ].join("\n");
 
 export function formatDungeonDate(value: string | null | undefined): string {
@@ -42,13 +37,6 @@ export function buildDungeonSignupEmbed(
     boss ? "👹 บอส: **" + boss + "**　　📅 **" + formatDungeonDate(eventRow.event_date) + "**" : "📅 **" + formatDungeonDate(eventRow.event_date) + "**",
     "",
     "สมาชิกกดปุ่มด้านล่างเพื่อลงชื่อ",
-    "",
-    "**วิธีลงชื่อ**",
-    "",
-    "1. กดปุ่ม `ลงชื่อเข้าร่วม` เพื่อสมัครเข้าร่วมดันเจี้ยน",
-    "2. ตรวจสอบและยืนยันชื่อตัวละครกับคลาสอาชีพที่ระบบแสดง จากนั้นกรอกค่า DPS",
-    "3. หากต้องการถอนชื่อ ให้กดปุ่ม `ถอนชื่อ`",
-    "4. สามารถกลับมาลงชื่อใหม่ได้ โดยจะได้รับคิวใหม่ต่อท้ายสมาชิกคนอื่น",
     "",
     "**รายชื่อคนลงดัน**"
   ].join("\n");
@@ -115,8 +103,8 @@ export function buildDungeonSignupEmbed(
     }),
     color: closed ? 0x6B2732 : 0xD92D45,
     fields: [
-      { name: "\\u200b", value: leftValue, inline: true },
-      { name: "\\u200b", value: rightValue, inline: true }
+      { name: "\u200b", value: leftValue, inline: true },
+      { name: "\u200b", value: rightValue, inline: true }
     ]
   }));
   if (embeds.length > 10) {
