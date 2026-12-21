@@ -121,6 +121,9 @@ export function buildDungeonSignupEmbed(
       fields
     });
   }
+  embeds[0].description = description + (closed ? "\\n\\n🔒 **ปิดรับสมัครแล้ว**" : "");
+  embeds[0].image = { url: DUNGEON_ATTENDANCE_IMAGE };
+  embeds[0].footer = { text: footerText };
   return embeds;
 }
 export function getDungeonSignupComponents(eventId: string) {
