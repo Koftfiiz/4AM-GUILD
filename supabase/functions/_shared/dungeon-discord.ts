@@ -25,7 +25,7 @@ export function getDungeonForumPostTitle(eventRow: Record<string, any>): string 
   const dungeon = String(eventRow.dungeon_name || "ลงดันประจำสัปดาห์").trim();
   const boss = String(eventRow.boss_name || "").trim();
   const title = (boss ? dungeon + " · " + boss : dungeon)
-    .replace(/[\\r\\n\\t]+/g, " ")
+    .replace(/[\\r\n\\t]+/g, " ")
     .replace(/\\s{2,}/g, " ")
     .trim();
   return title.slice(0, 100) || "ลงดันประจำสัปดาห์";
@@ -75,7 +75,7 @@ export function buildDungeonSignupEmbed(
   const fieldValues: string[] = [];
   let currentField = "";
   for (const line of entryLines) {
-    const candidate = currentField ? currentField + "\\n" + line : line;
+    const candidate = currentField ? currentField + "\n" + line : line;
     if (candidate.length > 1024 && currentField) {
       fieldValues.push(currentField);
       currentField = line;
@@ -95,7 +95,7 @@ export function buildDungeonSignupEmbed(
   let fields: Array<Record<string, any>> = [];
   let embedTextLength = description.length + footerText.length + 100;
   for (const value of fieldValues) {
-    const field = { name: "\\u200b", value, inline: true };
+    const field = { name: "\u200b", value, inline: true };
     if (fields.length >= 25 || embedTextLength + value.length + 2 > 5800) {
       embeds.push({
         title: embeds.length ? "รายชื่อคนลงดัน (ต่อ)" : "ลงดันประจำสัปดาห์",
@@ -113,7 +113,7 @@ export function buildDungeonSignupEmbed(
     embeds.push({
       title: embeds.length ? "รายชื่อคนลงดัน (ต่อ)" : "ลงดันประจำสัปดาห์",
       ...(embeds.length ? {} : {
-        description: description + (closed ? "\\n\\n🔒 **ปิดรับสมัครแล้ว**" : ""),
+        description: description + (closed ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
         image: { url: DUNGEON_ATTENDANCE_IMAGE },
         footer: { text: footerText }
       }),
@@ -121,7 +121,7 @@ export function buildDungeonSignupEmbed(
       fields
     });
   }
-  embeds[0].description = description + (closed ? "\\n\\n🔒 **ปิดรับสมัครแล้ว**" : "");
+  embeds[0].description = description + (closed ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : "");
   embeds[0].image = { url: DUNGEON_ATTENDANCE_IMAGE };
   embeds[0].footer = { text: footerText };
   return embeds;
