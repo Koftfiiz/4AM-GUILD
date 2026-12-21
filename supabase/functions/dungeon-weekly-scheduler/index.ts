@@ -193,12 +193,12 @@ Deno.serve(async (request: Request) => {
           .eq("event_id", eventRow.id).eq("status", "registered").order("queue_position", { ascending: true }).limit(80)
       ]);
       if (roundsQ.error || signupsQ.error) throw new Error("Unable to load Dungeon roster for embed refresh");
-      const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], eventRow.status === "closed", signupsQ.data || []);
+      const embeds = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], eventRow.status === "closed", signupsQ.data || []);
       const updateResponse = await fetch("https://discord.com/api/v10/channels/" + threadId + "/messages/" + requestedEmbedMessageId, {
         method: "PATCH",
         headers: discordHeaders,
         body: JSON.stringify({
-          embeds: [embed],
+          embeds,
           components: eventRow.status === "closed" ? [] : getDungeonSignupComponents(String(eventRow.id)),
           allowed_mentions: { parse: [] }
         })
