@@ -437,13 +437,21 @@ Deno.serve(async (request: Request) => {
           .order("round_number");
         if (roundsQ.error) throw new Error("Unable to load Dungeon rounds for close: " + roundsQ.error.message);
 
-        const embed = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], true);
+        const signupsQ = await admin.from("dungeon_signups")
+          .select("queue_position,character_name_snapshot,game_class_snapshot,dps_text")
+          .eq("event_id", eventRow.id)
+          .eq("status", "registered")
+          .order("queue_position", { ascending: true })
+          .limit(80);
+        if (signupsQ.error) throw new Error("Unable to load Dungeon signups for close: " + signupsQ.error.message);
+
+        const embeds = buildDungeonSignupEmbed(eventRow, roundsQ.data || [], true, signupsQ.data || []);
         const patch = await fetch(
           "https://discord.com/api/v10/channels/" + threadId + "/messages/" + messageId,
           {
             method: "PATCH",
             headers: discordHeaders,
-            body: JSON.stringify({ embeds: [embed], components: [], allowed_mentions: { parse: [] } })
+            body: JSON.stringify({ embeds, components: [], allowed_mentions: { parse: [] } })
           }
         );
         if (!patch.ok) throw new Error(await discordError(patch, "Discord Dungeon signup close failed"));
