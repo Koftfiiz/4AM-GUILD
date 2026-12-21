@@ -160,7 +160,7 @@ if(!publishedEvents.length){h.innerHTML='<section class="dc-panel dc-empty">ย�
 h.innerHTML=publishedEvents.map(({event,rounds})=>'<section class="dc-panel"><header class="dc-head"><div><h3>'+esc(event.dungeon_name)+(event.boss_name?' · '+esc(event.boss_name):'')+'</h3><p class="dc-muted">'+date(event.event_date)+'</p></div></header>'+rounds.map(r=>{
 const rows=S.publishedRoster.filter(x=>x.round_id===r.id);
 const partyHtml=p=>'<section class="dc-party"><h3>PARTY '+p+'</h3>'+rows.filter(x=>Number(x.party_number)===p).sort((a,b)=>Number(a.slot_position)-Number(b.slot_position)).map(x=>'<div class="dc-slot" style="--cc:'+(C[x.game_class]?.[0]||"#888")+'"><img src="'+icon(x.game_class)+'" alt=""><span><strong>'+esc(x.character_name)+'</strong><small class="dc-muted">'+esc(x.dps_text)+'</small></span></div>').join("")+'</section>';
-return '<section class="dc-panel"><header class="dc-head"><div><h3>รอบ '+String(r.round_number).padStart(2,"0")+'</h3><p class="dc-muted">เริ่มเวลา '+String(r.start_time).slice(0,5)+' น. · '+(r.team_preset==="two_tank"?"Tank 2 คน":"Tank 1 คน")+'</p></div><span class="dc-status">จัดตี้แล้ว</span></header><div class="dc-parties">'+partyHtml(1)+partyHtml(2)+'</div></section>';
+return '<section class="dc-panel"><header class="dc-head"><div><h3>รอบ '+String(r.round_number)+'</h3><p class="dc-muted">เริ่มเวลา '+String(r.start_time).slice(0,5)+' น. · '+(r.team_preset==="two_tank"?"Tank 2 คน":"Tank 1 คน")+'</p></div><span class="dc-status">จัดตี้แล้ว</span></header><div class="dc-parties">'+partyHtml(1)+partyHtml(2)+'</div></section>';
 }).join("")+'</section>').join("");
 }
 function overview(h){
@@ -328,7 +328,7 @@ const classFilters='<button class="dc-class-filter '+(S.poolClass==="all"?"activ
 const pool=active.filter(x=>!allAssigned.has(x.id)&&(S.poolClass==="all"||x.game_class_snapshot===S.poolClass)&&(!S.poolSearch||x.character_name_snapshot.toLowerCase().includes(S.poolSearch.toLowerCase()))).map(x=>'<button class="dc-pool-member" type="button" draggable="true" data-dc-pool-member="'+x.id+'"><img src="'+icon(x.game_class_snapshot)+'" alt=""><strong>'+esc(x.character_name_snapshot)+'</strong></button>').join("")||'<p class="dc-empty">ไม่พบสมาชิกที่ตรงกับตัวกรอง</p>';
 function slot(r,p,n){
 const slots=slotsFor(r.id),key=p+":"+n,id=slots[key]||"",s=active.find(x=>x.id===id);
-return '<div class="dc-drop-slot '+(s?'is-filled':'')+'" data-dc-drop-slot="'+r.id+'|'+key+'">'+(s?'<img src="'+icon(s.game_class_snapshot)+'" alt=""><strong draggable="true" data-dc-assigned-member="'+s.id+'" data-source-round="'+r.id+'" data-source-slot="'+key+'">'+esc(s.character_name_snapshot)+'</strong>':'<span class="dc-slot-empty">ว่าง</span>')+'</div>';
+return '<div class="dc-drop-slot '+(s?'is-filled':'')+'" data-dc-drop-slot="'+r.id+'|'+key+'">'+(s?'<img src="'+icon(s.game_class_snapshot)+'" alt=""><span class="dc-drop-slot-identity"><strong draggable="true" data-dc-assigned-member="'+s.id+'" data-source-round="'+r.id+'" data-source-slot="'+key+'">'+esc(s.character_name_snapshot)+'</strong><small>'+esc(s.dps_text||"—")+'</small></span>':'<span class="dc-slot-empty">ว่าง</span>')+'</div>';
 }
 function partyCard(r,p){
 const slots=slotsFor(r.id);
