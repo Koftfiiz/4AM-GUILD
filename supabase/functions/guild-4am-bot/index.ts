@@ -1042,22 +1042,29 @@ Deno.serve(async (request: Request) => {
       return String(index + 1) + ". " + (icon ? icon + " " : "") + name + " · " + dps;
     });
 
-    // Discord field values are limited to 1,024 characters. Split between
-    // complete signup lines so no registered queue entry is ever truncated.
-    const fieldValues: string[] = [];
-    let currentField = "";
-    for (const line of entryLines) {
-      const candidate = currentField ? currentField + "\n" + line : line;
-      if (candidate.length > 1024 && currentField) {
-        fieldValues.push(currentField);
-        currentField = line;
-      } else {
-        currentField = candidate;
+    // Keep Discord's two roster columns fixed: queues 1-40 left, 41-80 right.
+    const splitColumn = (lines: string[]) => {
+      const chunks: string[] = [];
+      let current = "";
+      for (const line of lines) {
+        const candidate = current ? current + "\n" + line : line;
+        if (candidate.length > 1024 && current) {
+          chunks.push(current);
+          current = line;
+        } else {
+          current = candidate;
+        }
       }
-    }
-    if (currentField) fieldValues.push(currentField);
-    if (!fieldValues.length) fieldValues.push("ยังไม่มีผู้ลงชื่อ");
-
+      if (current) chunks.push(current);
+      return chunks;
+    };
+    const leftChunks = splitColumn(entryLines.slice(0, 40));
+    const rightChunks = splitColumn(entryLines.slice(40, 80));
+    if (!leftChunks.length && !rightChunks.length) leftChunks.push("ยังไม่มีผู้ลงชื่อ");
+    const columnPairs = Array.from(
+      { length: Math.max(leftChunks.length, rightChunks.length, 1) },
+      (_, index) => [leftChunks[index] || "\u200b", rightChunks[index] || "\u200b"]
+    );
     const boss = String(eventRow.boss_name || "").trim();
     const dateParts = String(eventRow.event_date || "").slice(0, 10).split("-");
     const dateText = dateParts.length === 3 ? dateParts[2] + "/" + dateParts[1] + "/" + dateParts[0] : "—";
@@ -1080,13 +1087,12 @@ Deno.serve(async (request: Request) => {
     const footerText = "4AM GUILD · Dungeon Center · ผู้สมัคร " + rows.length + " คน · #" + String(eventId).slice(0, 8);
     const color = eventRow.status === "closed" ? 0x6B2732 : 0xD92D45;
     const embeds: Array<Record<string, any>> = [];
-    let fields: Array<Record<string, any>> = [];
-    let embedTextLength = title.length + description.length + footerText.length + 100;
-
-    for (const value of fieldValues) {
-      const field = { name: "\u200b", value, inline: true };
-      const fieldTextLength = field.name.length + field.value.length;
-      if (fields.length >= 25 || embedTextLength + fieldTextLength > 5800) {
+    let currentFields: Array<Record<string, any>> = [];
+    let currentTextLength = 0;
+    for (let index = 0; index < columnPairs.length; index++) {
+      const [leftValue, rightValue] = columnPairs[index];
+      const pairLength = leftValue.length + rightValue.length + 4;
+      if (currentFields.length >= 24 || currentTextLength + pairLength > 5600) {
         embeds.push({
           title: embeds.length ? "รายชื่อคนลงดัน (ต่อ)" : title,
           ...(embeds.length ? {} : {
@@ -1095,16 +1101,18 @@ Deno.serve(async (request: Request) => {
             footer: { text: footerText }
           }),
           color,
-          fields
+          fields: currentFields
         });
-        fields = [];
-        embedTextLength = "รายชื่อคนลงดัน (ต่อ)".length;
+        currentFields = [];
+        currentTextLength = 0;
       }
-      fields.push(field);
-      embedTextLength += fieldTextLength;
+      currentFields.push(
+        { name: "\u200b", value: leftValue, inline: true },
+        { name: "\u200b", value: rightValue, inline: true }
+      );
+      currentTextLength += pairLength;
     }
-
-    if (fields.length || !embeds.length) {
+    if (currentFields.length || !embeds.length) {
       embeds.push({
         title: embeds.length ? "รายชื่อคนลงดัน (ต่อ)" : title,
         ...(embeds.length ? {} : {
@@ -1113,7 +1121,7 @@ Deno.serve(async (request: Request) => {
           footer: { text: footerText }
         }),
         color,
-        fields
+        fields: currentFields
       });
     }
     if (embeds.length > 10) throw new Error("จำนวน Embed เกินขีดจำกัด Discord; ไม่ได้ส่งข้อความที่มีรายชื่อไม่ครบ");
