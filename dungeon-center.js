@@ -151,10 +151,11 @@ x.textContent += `
 #page-dungeon-center .dc-assignment-member-pill{display:inline-flex;align-items:center;gap:6px;max-width:260px;min-height:34px;padding:5px 9px;border:1px solid color-mix(in srgb,var(--cc) 62%,transparent);border-radius:5px;background:rgba(0,0,0,.25);color:#fff;font-size:15px;text-align:left}
 #page-dungeon-center .dc-assignment-member-pill img{width:20px;height:20px;flex:0 0 20px;object-fit:contain}
 #page-dungeon-center .dc-assignment-member-pill>span{overflow:hidden;color:var(--cc);font-size:15px;font-weight:900;text-overflow:ellipsis;white-space:nowrap}
-#page-dungeon-center .dc-assignment-member-pill small{color:#fff;font-size:13px;font-weight:500;white-space:nowrap}
+#page-dungeon-center .dc-assignment-member-pill small{color:#fff;font-size:14px;font-weight:500;white-space:normal}
 #page-dungeon-center .dc-assignment-member-pill:not(:disabled){cursor:grab;touch-action:pan-y}
 #page-dungeon-center .dc-assignment-member-pill.is-selected{outline:2px solid #ef596b;background:rgba(120,24,40,.55)}
 #page-dungeon-center .dc-assignment-member-pill.is-assigned{opacity:.72;cursor:default}
+#page-dungeon-center .dc-assignment-member-results.is-drop-active{outline:2px dashed rgba(235,72,92,.9);outline-offset:4px;background:rgba(150,25,45,.12);border-radius:7px}
 #page-dungeon-center .dc-party-roster-panel .dc-pool-drop-hint{margin-top:9px;padding:9px;border:1px dashed rgba(229,72,88,.35);border-radius:6px;color:#c9b9bb;font-size:14px;text-align:center}
 @media(max-width:650px){#page-dungeon-center .dc-party-roster-panel{padding:12px}#page-dungeon-center .dc-party-roster-heading{align-items:flex-start}#page-dungeon-center .dc-party-counts{width:100%}#page-dungeon-center .dc-party-count-chip{flex:1;justify-content:center}#page-dungeon-center .dc-assignment-member-results{max-height:230px}#page-dungeon-center .dc-assignment-member-pill{max-width:100%;flex-wrap:wrap}}
 `;document.head.appendChild(x);}
@@ -422,8 +423,12 @@ b.addEventListener("dragover",ev=>{ev.preventDefault();b.classList.add("is-over"
 b.addEventListener("dragleave",()=>b.classList.remove("is-over"));
 b.addEventListener("drop",ev=>{ev.preventDefault();b.classList.remove("is-over");const payload=S.dragPayload;if(!payload)return;const [targetRound,targetSlot]=b.dataset.dcDropSlot.split("|");const targetSlots=slotsFor(targetRound);if(payload.sourceRound){const sourceSlots=slotsFor(payload.sourceRound);const previous=targetSlots[targetSlot]||"";targetSlots[targetSlot]=payload.signupId;sourceSlots[payload.sourceSlot]=previous;}else{if(targetSlots[targetSlot]){msg("ช่องนี้มีสมาชิกอยู่แล้ว กรุณาเลือกช่องว่าง",true);return;}targetSlots[targetSlot]=payload.signupId;}S.dragPayload=null;renderAllPartyRounds(h);});
 });
-$("dc-pool-drop")?.addEventListener("dragover",ev=>ev.preventDefault());
-$("dc-pool-drop")?.addEventListener("drop",ev=>{ev.preventDefault();if(S.dragPayload?.sourceRound){delete slotsFor(S.dragPayload.sourceRound)[S.dragPayload.sourceSlot];S.dragPayload=null;renderAllPartyRounds(h);}});
+["dc-pool-list","dc-pool-drop"].forEach(id=>{
+const target=$(id);if(!target)return;
+target.addEventListener("dragover",ev=>{if(S.dragPayload?.sourceRound){ev.preventDefault();target.classList.add("is-drop-active");}});
+target.addEventListener("dragleave",()=>target.classList.remove("is-drop-active"));
+target.addEventListener("drop",ev=>{ev.preventDefault();target.classList.remove("is-drop-active");if(S.dragPayload?.sourceRound){delete slotsFor(S.dragPayload.sourceRound)[S.dragPayload.sourceSlot];S.dragPayload=null;renderAllPartyRounds(h);}});
+});
 h.querySelectorAll("[data-save-round-settings]").forEach(b=>b.addEventListener("click",async()=>{const id=b.dataset.saveRoundSettings,timeInput=h.querySelector('[data-round-time="'+id+'"]'),tankInput=h.querySelector('[data-round-tank="'+id+'"]');try{await saveRoundSettings(id,timeInput.value,tankInput.value);const r=S.rounds.find(x=>x.id===id);r.start_time=parseDungeonTime(timeInput.value);r.team_preset=tankInput.value;msg("บันทึกเวลาและรูปแบบ Tank แล้ว");renderAllPartyRounds(h);}catch(err){msg("บันทึกการตั้งค่ารอบไม่สำเร็จ: "+err.message,true);}}));
 h.querySelectorAll("[data-save-round]").forEach(b=>b.addEventListener("click",async()=>{
 const id=b.dataset.saveRound,slots=slotsFor(id),picks=Object.entries(slots).filter(([,v])=>v);
