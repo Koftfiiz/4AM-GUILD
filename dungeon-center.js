@@ -231,6 +231,28 @@ x.textContent += String.raw`
 #page-dungeon-center .dc-round-board-actions{grid-column:1}
 }
 `;
+x.textContent += String.raw`
+/* Compact round controls: keep the start-time label/input inline and actions at the top-right. */
+#page-dungeon-center .dc-round-board-head{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px}
+#page-dungeon-center .dc-round-board-summary{min-width:0}
+#page-dungeon-center .dc-round-board-controls{display:flex;align-items:center;min-width:0}
+#page-dungeon-center .dc-round-board-controls .dc-label{display:flex;align-items:center;gap:9px;width:auto;min-width:0;white-space:nowrap}
+#page-dungeon-center .dc-round-board-controls .dc-time-input{width:104px;min-width:104px;min-height:40px;padding:7px 9px}
+#page-dungeon-center .dc-round-board-actions{grid-column:auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:nowrap;margin:0;padding:0;border:0}
+#page-dungeon-center .dc-round-board-actions .dc-btn{min-width:0;white-space:nowrap}
+@media(max-width:700px){
+ #page-dungeon-center .dc-round-board-head{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+ #page-dungeon-center .dc-round-board-controls{grid-column:1/-1;grid-row:2}
+ #page-dungeon-center .dc-round-board-actions{grid-column:2;grid-row:1;justify-self:end;gap:6px}
+ #page-dungeon-center .dc-round-board-actions .dc-btn{padding:7px 9px;font-size:14px}
+}
+@media(max-width:420px){
+ #page-dungeon-center .dc-round-board-head{grid-template-columns:minmax(0,1fr) auto}
+ #page-dungeon-center .dc-round-board-controls .dc-label{gap:7px}
+ #page-dungeon-center .dc-round-board-controls .dc-time-input{width:94px;min-width:94px}
+ #page-dungeon-center .dc-round-board-actions .dc-btn{padding:6px 7px;font-size:13px}
+}
+`;
 document.head.appendChild(x);}
 function ensure(){if(!$("page-dungeon-center")){$("page-war-center")?.insertAdjacentHTML("afterend",'<section id="page-dungeon-center" class="page page-padded hidden"><header class="dc-head"><div><span class="section-kicker" style="color:#f05a68">4AM GUILD · DUNGEON OPERATIONS</span><h2>Dungeon Center</h2><p class="dc-muted">จัดการกิจกรรม รอบลงดัน และจัดปาร์ตี้</p></div><button id="dc-refresh" class="dc-btn">↻ รีเฟรช</button></header><nav class="dc-tabs"><button data-dct="signup" class="active">ลงชื่อดันเจี้ยน</button><button data-dct="check">เช็ครอบลงดัน</button><button data-dct="party">จัดตี้ลงดัน</button></nav><div id="dc-view"></div><p id="dungeon-status" class="dc-status"></p></section>');}
 if(!$('[data-page="dungeon-center"]')){$('.sidebar-nav [data-page="war-center"]')?.insertAdjacentHTML("afterend",'<button class="nav-item" data-page="dungeon-center"><svg class="icon"><use href="#i-skull"/></svg><span>Dungeon Center</span></button>');}
@@ -504,7 +526,7 @@ return '<section class="dc-party-admin-card"><h3>PARTY '+p+' · '+Object.entries
 }
 const roundsHtml=S.rounds.map(r=>{
 const slots=slotsFor(r.id),assigned=Object.values(slots).filter(Boolean),published=!!r.published_at;
-return '<section class="dc-round-board" data-round-board="'+r.id+'"><header class="dc-round-board-head"><div class="dc-round-board-summary"><h3>รอบ '+String(r.round_number)+'</h3><span class="dc-muted">'+String(r.start_time).slice(0,5)+' น. · '+assigned.length+'/12 คน</span></div><div class="dc-round-board-controls"><label class="dc-label">เวลาเริ่มรอบ'+timePicker("round",r.id,r.start_time)+'</label></div><div class="dc-round-board-actions"><button class="dc-btn primary" type="button" data-save-round="'+r.id+'">บันทึกตี้และเวลา</button><button class="dc-btn" type="button" data-publish-round="'+r.id+'" '+(published?'disabled':'')+'>ประกาศ Discord</button></div></header><div class="dc-party-grid">'+partyCard(r,1)+partyCard(r,2)+'</div></section>';}).join("");
+return '<section class="dc-round-board" data-round-board="'+r.id+'"><header class="dc-round-board-head"><div class="dc-round-board-summary"><h3>รอบ '+String(r.round_number)+'</h3><span class="dc-muted">'+String(r.start_time).slice(0,5)+' น. · '+assigned.length+'/12 คน</span></div><div class="dc-round-board-controls"><label class="dc-label"><span>เวลาเริ่มรอบ</span>'+timePicker("round",r.id,r.start_time)+'</label></div><div class="dc-round-board-actions"><button class="dc-btn primary" type="button" data-save-round="'+r.id+'">บันทึกตี้</button><button class="dc-btn" type="button" data-publish-round="'+r.id+'" '+(published?'disabled':'')+'>ประกาศ Discord</button></div></header><div class="dc-party-grid">'+partyCard(r,1)+partyCard(r,2)+'</div></section>';}).join("");
 h.innerHTML='<div class="dc-party-admin dc-party-admin-stacked"><section class="dc-party-roster-panel"><div class="dc-party-roster-heading"><div><strong>รายชื่อผู้ลงทะเบียนทั้งหมด · '+active.length+' คน</strong><span>สมาชิกที่จัดตี้แล้วจะแสดงสถานะไว้ในรายชื่อด้านบน</span></div><div class="dc-party-counts"><span class="dc-party-count-chip">TOTAL <b>'+active.length+'</b></span><span class="dc-party-count-chip is-unassigned">ยังไม่จัด <b>'+(active.length-allAssigned.size)+'</b></span></div></div><div class="dc-party-search-row"><label class="dc-party-search"><span>⌕</span><input id="dc-pool-search" type="search" placeholder="ค้นหาชื่อตัวละคร..." value="'+esc(S.poolSearch)+'"></label></div><div class="dc-party-class-row"><span class="dc-filter-caption">FILTER BY CLASS</span>'+classFilters+'</div><div class="dc-assignment-member-results" id="dc-pool-list">'+pool+'</div><div class="dc-pool-drop-hint" id="dc-pool-drop">ลากสมาชิกจากตี้มาวางที่นี่เพื่อนำออกจากตี้</div></section><div class="dc-round-boards">'+(roundsHtml||'<section class="dc-panel dc-empty">ยังไม่มีรอบ กรุณากำหนดจำนวนรอบด้านบน</section>')+'</div></div>';
 $("dc-pool-search")?.addEventListener("input",ev=>{const pos=ev.target.selectionStart;S.poolSearch=ev.target.value;renderAllPartyRounds(h);const next=$("dc-pool-search");next?.focus();next?.setSelectionRange(pos,pos);});
 h.querySelectorAll("[data-pool-class]").forEach(b=>b.addEventListener("click",()=>{S.poolClass=b.dataset.poolClass;renderAllPartyRounds(h);}));
