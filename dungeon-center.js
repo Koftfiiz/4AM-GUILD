@@ -3,12 +3,14 @@
 const $=id=>document.getElementById(id), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const C={Ironclad:["#e9c84a","Tank"],Bloodstrom:["#e34b55","DPS"],Celestune:["#5b9bff","DPS"],Numina:["#c17bff","DPS"],Sylph:["#f3a7d9","Sylph"],Nightwaker:["#83cfff","DPS"],Dragonsvelte:["#72cf87","DPS"],Mystech:["#e8dc82","DPS"]};
 const icon=c=>"/assets/class-icon/"+encodeURIComponent(c)+".png";
-const S={events:[],event:null,rounds:[],signups:[],publicRoster:[],publishedRounds:[],publishedRoster:[],round:null,slots:{},loadedRound:null,tab:"check",myAssignments:[],publicSignups:[],discordLinked:false,joiningEventId:null,editor:null,editorIsNew:false,bound:false,expandedEvents:{},poolClass:"all",poolSearch:"",dragPayload:null,selectedSignupId:null,pendingRounds:[],roundSlots:{}};
+const S={events:[],event:null,rounds:[],signups:[],publicRoster:[],publishedRounds:[],publishedRoster:[],round:null,slots:{},loadedRound:null,tab:"check",myAssignments:[],publicSignups:[],discordLinked:false,joiningEventId:null,editor:null,editorIsNew:false,bound:false,expandedEvents:{},showPastPartyEvents:false,poolClass:"all",poolSearch:"",dragPayload:null,selectedSignupId:null,pendingRounds:[],roundSlots:{}};
 const db=()=>window.supabaseClient;
 const memberId=()=>window.currentMember?.user_id||window.currentUser?.id||"";
 const manager=()=>{const m=window.currentMember||{};return !!window.currentUser&&m.active===true&&m.membership_status==="active"&&["developer","leader","management"].includes(String(m.role||"").toLowerCase())&&!(window.isRolePreviewActive&&window.isRolePreviewActive());};
 const msg=(s,bad)=>{const n=$("dungeon-status");if(n){n.textContent=s;n.className="dc-status"+(bad?" bad":"");}};
 const date=s=>s?String(s).slice(8,10)+"/"+String(s).slice(5,7)+"/"+String(s).slice(0,4):"—";
+const shortDate=s=>s?String(s).slice(8,10)+"/"+String(s).slice(5,7)+"/"+String(s).slice(2,4):"—";
+const partyEventTitle=e=>"ลงดัน · "+shortDate(e?.event_date)+" · "+String(e?.boss_name||"ไม่ระบุชื่อบอส").trim();
 const statusLabel=v=>({open:"เปิดรับสมัคร",closed:"ปิดรับสมัคร",published:"ประกาศผลแล้ว",draft:"ฉบับร่าง",cancelled:"ยกเลิก"}[v]||v||"-");
 const bangkokDateTime=s=>{if(!s)return"—";const p=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Bangkok",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date(s));const v={};p.forEach(x=>v[x.type]=x.value);return v.day+"/"+v.month+"/"+v.year+" "+v.hour+":"+v.minute;};
 const parseBangkokDate=s=>{const m=String(s||"").trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(!m)return null;const d=Number(m[1]),mo=Number(m[2]),y=Number(m[3]);const check=new Date(Date.UTC(y,mo-1,d));return y>=1000&&y<=9999&&check.getUTCFullYear()===y&&check.getUTCMonth()===mo-1&&check.getUTCDate()===d?y+"-"+m[2]+"-"+m[1]:null;};
