@@ -1070,7 +1070,7 @@ Deno.serve(async (request: Request) => {
     const dateText = dateParts.length === 3 ? dateParts[2] + "/" + dateParts[1] + "/" + dateParts[0] : "—";
     const description = [
       "**" + String(eventRow.dungeon_name || "ลงดันประจำสัปดาห์") + "**",
-      (boss ? "👹 บอส: **" + boss + "** " : "") + "📅 **" + dateText + "**",
+      (boss ? "👹 บอส: **" + boss + "**     " : "") + "📅 **" + dateText + "**",
       "",
       "สมาชิกกดปุ่มด้านล่างเพื่อลงชื่อ",
       "",
