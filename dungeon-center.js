@@ -97,6 +97,16 @@ function styles(){if($("dc-style"))return;const x=document.createElement("style"
 @media(max-width:600px){#page-dungeon-center .dc-round-board .dc-party-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#page-dungeon-center .dc-round-board-head .dc-actions{width:100%}#page-dungeon-center .dc-round-board-head .dc-actions .dc-btn{flex:1}}
 `;x.textContent += `
 
+
+/* Dungeon party event selector: match the full-size Guild War event cards.
+   Scoped to Dungeon Center; War styles and markup remain untouched. */
+#page-dungeon-center .dc-party-event-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin:18px 0 24px}
+#page-dungeon-center .dc-party-event-card{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;min-height:76px;padding:18px 20px;border:1px solid rgba(190,45,60,.35);border-radius:10px;background:rgba(24,15,18,.88);color:#fff;text-align:left;cursor:pointer;transition:border-color .16s ease,background .16s ease}
+#page-dungeon-center .dc-party-event-card.active{border-color:#e54858;background:linear-gradient(145deg,rgba(91,22,34,.62),rgba(12,8,10,.96));box-shadow:inset 0 0 0 1px rgba(229,72,88,.18)}
+#page-dungeon-center .dc-party-event-title{min-width:0;font-size:19px;font-weight:800;line-height:1.4;overflow-wrap:anywhere}
+#page-dungeon-center .dc-party-event-meta{flex:0 0 auto;color:#b9a6aa;font-size:15px;text-align:right}
+@media(max-width:700px){#page-dungeon-center .dc-party-event-card{align-items:flex-start;flex-direction:column;gap:8px;padding:18px 20px}#page-dungeon-center .dc-party-event-meta{text-align:left}}
+
 #page-dungeon-center .dc-create-event-dashed{box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:18px!important;width:100%!important;min-height:116px!important;margin:18px 0 22px!important;padding:22px 26px!important;text-align:left!important;white-space:normal!important;cursor:pointer;border:1px dashed rgba(218,83,96,.62)!important;border-radius:15px!important;color:#fff!important;background:linear-gradient(115deg,rgba(89,17,28,.22),rgba(12,9,11,.88) 58%,rgba(34,12,17,.72))!important;box-shadow:inset 0 1px rgba(255,255,255,.025),0 12px 34px rgba(0,0,0,.18)!important;transition:border-color .2s ease,background .2s ease,transform .2s ease,box-shadow .2s ease}
 #page-dungeon-center .dc-create-event-dashed:hover,#page-dungeon-center .dc-create-event-dashed:focus-visible{border-color:#e45a68!important;background:linear-gradient(115deg,rgba(123,27,42,.34),rgba(15,9,12,.94) 58%,rgba(48,13,21,.82))!important;box-shadow:0 0 0 3px rgba(190,45,63,.12),0 15px 38px rgba(0,0,0,.28)!important;transform:translateY(-2px);outline:none}
 #page-dungeon-center .dc-create-event-icon{display:grid;place-items:center;flex:0 0 58px;width:58px;height:58px;border:1px solid rgba(232,91,105,.72);border-radius:13px;color:#ff8992;background:rgba(151,34,51,.18);font-size:37px;font-weight:300;line-height:1;box-shadow:inset 0 0 22px rgba(197,46,64,.12),0 0 22px rgba(190,45,63,.1)}
