@@ -69,29 +69,59 @@ export function buildDungeonSignupEmbed(
     const dps = String(signup.dps_text || "—").replace(/[\r\n]/g, " ").slice(0, 24);
     return String(index + 1) + ". " + (emoji ? emoji + " " : "") + name + " · " + dps;
   };
-  const left = signups.slice(0, 40).map((item, index) => formatEntry(item, index));
-  const right = signups.slice(40, 80).map((item, index) => formatEntry(item, index + 40));
-  const leftValue = left.length ? left.join("\n") : "ยังไม่มีผู้ลงชื่อ";
-  const rightValue = right.length ? right.join("\n") : "—";
-
-  return {
-    title: "ลงดันประจำสัปดาห์",
-    description: description + (closed ? "\n\n🔒 **ปิดรับสมัครแล้ว**" : ""),
-    color: closed ? 0x6B2732 : 0xD92D45,
-    fields: [
-      { name: "\u200b", value: leftValue.slice(0, 1024), inline: true },
-      { name: "\u200b", value: rightValue.slice(0, 1024), inline: true },
-
-    ],
-    image: { url: DUNGEON_ATTENDANCE_IMAGE },
-    footer: {
-      text: (closed
-        ? "4AM GUILD · Dungeon Center · ปิดรับสมัครแล้ว"
-        : "4AM GUILD · Dungeon Center · ลงชื่อผ่านปุ่มด้านล่าง") +
-        " · ผู้สมัคร " + signups.length + " คน" +
-        (eventRow.id ? " · #" + String(eventRow.id).slice(0, 8) : "")
+  // Discord limits each field to 1,024 characters and each embed to 6,000.
+  // Split only at entry boundaries; never slice away a registered queue entry.
+  const entryLines = signups.slice(0, 80).map((item, index) => formatEntry(item, index));
+  const fieldValues: string[] = [];
+  let currentField = "";
+  for (const line of entryLines) {
+    const candidate = currentField ? currentField + "\\n" + line : line;
+    if (candidate.length > 1024 && currentField) {
+      fieldValues.push(currentField);
+      currentField = line;
+    } else {
+      currentField = candidate;
     }
-  };
+  }
+  if (currentField) fieldValues.push(currentField);
+  if (!fieldValues.length) fieldValues.push("ยังไม่มีผู้ลงชื่อ");
+
+  const footerText = (closed
+    ? "4AM GUILD · Dungeon Center · ปิดรับสมัครแล้ว"
+    : "4AM GUILD · Dungeon Center · ลงชื่อผ่านปุ่มด้านล่าง") +
+    " · ผู้สมัคร " + signups.length + " คน" +
+    (eventRow.id ? " · #" + String(eventRow.id).slice(0, 8) : "");
+  const embeds: Array<Record<string, any>> = [];
+  let fields: Array<Record<string, any>> = [];
+  let embedTextLength = description.length + footerText.length + 100;
+  for (const value of fieldValues) {
+    const field = { name: "\\u200b", value, inline: true };
+    if (fields.length >= 25 || embedTextLength + value.length + 2 > 5800) {
+      embeds.push({
+        title: embeds.length ? "รายชื่อคนลงดัน (ต่อ)" : "ลงดันประจำสัปดาห์",
+        color: closed ? 0x6B2732 : 0xD92D45,
+        fields,
+        footer: embeds.length ? undefined : { text: footerText }
+      });
+      fields = [];
+      embedTextLength = 100;
+    }
+    fields.push(field);
+    embedTextLength += value.length + 2;
+  }
+  if (fields.length || !embeds.length) {
+    embeds.push({
+      title: embeds.length ? "รายชื่อคนลงดัน (ต่อ)" : "ลงดันประจำสัปดาห์",
+      ...(embeds.length ? {} : {
+        description: description + (closed ? "\\n\\n🔒 **ปิดรับสมัครแล้ว**" : ""),
+        image: { url: DUNGEON_ATTENDANCE_IMAGE },
+        footer: { text: footerText }
+      }),
+      color: closed ? 0x6B2732 : 0xD92D45,
+      fields
+    });
+  }
+  return embeds;
 }
 export function getDungeonSignupComponents(eventId: string) {
   return [{
