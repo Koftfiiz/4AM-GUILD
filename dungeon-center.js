@@ -260,6 +260,7 @@ x.textContent += String.raw`
 }
 `;
 
+x.textContent += String.raw`
 /* Final explicit fix: each Dungeon round start-time field spans the full card width. */
 #page-dungeon-center .dc-round-board-head .dc-round-board-controls{
   grid-column:1/-1!important;grid-row:2!important;
@@ -287,7 +288,7 @@ x.textContent += String.raw`
   #page-dungeon-center .dc-round-board-head{column-gap:8px!important;row-gap:10px!important}
   #page-dungeon-center .dc-round-board-controls .dc-time-input{height:46px!important}
 }
-
+`;
 document.head.appendChild(x);}
 function ensure(){if(!$("page-dungeon-center")){$("page-war-center")?.insertAdjacentHTML("afterend",'<section id="page-dungeon-center" class="page page-padded hidden"><header class="dc-head"><div><span class="section-kicker" style="color:#f05a68">4AM GUILD · DUNGEON OPERATIONS</span><h2>Dungeon Center</h2><p class="dc-muted">จัดการกิจกรรม รอบลงดัน และจัดปาร์ตี้</p></div><button id="dc-refresh" class="dc-btn">↻ รีเฟรช</button></header><nav class="dc-tabs"><button data-dct="signup" class="active">ลงชื่อดันเจี้ยน</button><button data-dct="check">เช็ครอบลงดัน</button><button data-dct="party">จัดตี้ลงดัน</button></nav><div id="dc-view"></div><p id="dungeon-status" class="dc-status"></p></section>');}
 if(!$('[data-page="dungeon-center"]')){$('.sidebar-nav [data-page="war-center"]')?.insertAdjacentHTML("afterend",'<button class="nav-item" data-page="dungeon-center"><svg class="icon"><use href="#i-skull"/></svg><span>Dungeon Center</span></button>');}
