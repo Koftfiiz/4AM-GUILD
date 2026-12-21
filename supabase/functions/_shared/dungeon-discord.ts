@@ -39,7 +39,7 @@ export function buildDungeonSignupEmbed(
 ) {
   const boss = String(eventRow.boss_name || "").trim().slice(0, 100);
   const description = [
-    boss ? "👹 บอส: **" + boss + "**     📅 **" + formatDungeonDate(eventRow.event_date) + "**" : "📅 **" + formatDungeonDate(eventRow.event_date) + "**",
+    boss ? "👹 บอส: **" + boss + "**　　📅 **" + formatDungeonDate(eventRow.event_date) + "**" : "📅 **" + formatDungeonDate(eventRow.event_date) + "**",
     "",
     "สมาชิกกดปุ่มด้านล่างเพื่อลงชื่อ",
     "",
