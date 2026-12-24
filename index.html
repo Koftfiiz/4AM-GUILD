@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#090909">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="4AM GUILD">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/4am-guild-logo.png">
   <title>4AM GUILD | Sword of Justice</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -128,6 +134,59 @@
       loadSupabase(0);
     })();
   </script>
+
+  <script>
+    (() => {
+      let installPrompt = null;
+      let installButton = null;
+
+      window.addEventListener("beforeinstallprompt", (event) => {
+        event.preventDefault();
+        installPrompt = event;
+      });
+
+      window.addEventListener("appinstalled", () => {
+        installPrompt = null;
+        if (installButton) installButton.hidden = true;
+      });
+
+      function getInstallHelp() {
+        const isAppleMobile = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        if (isAppleMobile) {
+          return "วิธีติดตั้ง 4AM GUILD บน iPhone / iPad\n1. เปิดเว็บไซต์นี้ด้วย Safari\n2. กดปุ่มแชร์ (สัญลักษณ์สี่เหลี่ยมมีลูกศรขึ้น)\n3. เลือก “เพิ่มไปยังหน้าจอโฮม” (Add to Home Screen)\n4. กด เพิ่ม";
+        }
+        return "หากไม่พบหน้าต่างติดตั้ง ให้เปิดเว็บไซต์ด้วย Chrome หรือเบราว์เซอร์ที่รองรับ แล้วเปิดเมนู ⋮ และเลือก “ติดตั้งแอป” หรือ “เพิ่มไปยังหน้าจอหลัก”";
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        installButton = document.getElementById("pwa-install-button");
+        if (!installButton) return;
+        installButton.addEventListener("click", async () => {
+          if (installPrompt) {
+            installPrompt.prompt();
+            await installPrompt.userChoice;
+            installPrompt = null;
+            return;
+          }
+          window.alert(getInstallHelp());
+        });
+
+        if (window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true) {
+          installButton.hidden = true;
+        }
+      });
+
+      if ("serviceWorker" in navigator && window.isSecureContext) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("/service-worker.js").catch((error) => {
+            console.error("PWA service worker registration failed:", error);
+          });
+        });
+      }
+    })();
+  </script>
+
 </head>
 
 <body>
@@ -354,6 +413,9 @@
             <div class="user-dropdown" role="menu">
               <button type="button" class="dropdown-item" data-go-page="settings">
                 <svg class="icon"><use href="#i-gear"/></svg> ตั้งค่าบัญชี
+              </button>
+              <button type="button" class="dropdown-item" id="pwa-install-button">
+                <span aria-hidden="true">＋</span> ติดตั้ง 4AM GUILD
               </button>
               <button type="button" class="dropdown-item" id="logout-btn">
                 <svg class="icon"><use href="#i-logout"/></svg> ออกจากระบบ
