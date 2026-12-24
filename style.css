@@ -10426,14 +10426,3 @@ body.activity-lightbox-open{overflow:hidden}
 #page-war-signup .war-event-archive-list{display:grid;gap:9px;padding:0 12px 12px;border-top:1px solid rgba(220,55,72,.16)}
 #page-war-signup .war-event-archive-list .war-signup-card{margin:9px 0 0}
 @media(max-width:640px){#page-war-signup .war-event-archive>summary{gap:8px;padding:11px}#page-war-signup .war-event-archive-title{font-size:15px}}
-
-
-/* Quick access to the signed-in member's own portfolio */
-.portfolio-my-files-section{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:0 0 20px;padding:22px 24px;border:1px solid rgba(220,55,68,.55);border-left:4px solid #dc3744;border-radius:10px;background:linear-gradient(115deg,rgba(74,17,25,.42),rgba(13,10,13,.96) 65%);box-shadow:0 8px 26px rgba(0,0,0,.2)}
-.portfolio-my-files-copy{min-width:0}
-.portfolio-my-files-copy h3{margin:5px 0;color:var(--cream);font-size:21px}
-.portfolio-my-files-copy p{margin:0 0 5px;color:#eee;font-size:15px}
-.portfolio-my-files-copy small{color:var(--muted);font-size:14px}
-.portfolio-my-files-copy small strong{color:#ff8c96;font-size:16px}
-.portfolio-my-files-section .btn{flex:0 0 auto;white-space:nowrap}
-@media(max-width:600px){.portfolio-my-files-section{align-items:flex-start;flex-direction:column;padding:18px}.portfolio-my-files-section .btn{width:100%}}
