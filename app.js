@@ -4022,48 +4022,65 @@ function renderPortfolioReviewCenter() {
   }).join('');
 }
 async function renderPortfolioMemberDirectory() {
-  const container=$("portfolio-member-grid"); if(!container)return;
-  const search=String($("portfolio-member-search")?.value||"").trim().toLowerCase();
-  // The public Portfolio directory must only expose current 4AM/4PM members.
-  // Historical portfolios remain stored and visible in the management review center.
-  const ownMember=(allMembers||[]).find(m=>m.user_id===currentUser?.id&&isCurrentGuildMemberRecord(m));
-  const members=(allMembers||[]).filter(isCurrentGuildMemberRecord)
-    .filter(m=>m.user_id!==currentUser?.id)
-    .filter(m=>portfolioClassFilter==="all"||getMemberClass(m).toLowerCase()===portfolioClassFilter.toLowerCase())
-    .filter(m=>!search||[getMemberName(m),m.nickname,m.discord_name,getMemberClass(m),getMemberBondConnectionNames(m.user_id).join(" ")].filter(Boolean).join(" ").toLowerCase().includes(search))
-    .sort((a,b)=>getMemberName(a).localeCompare(getMemberName(b),"th"));
-  // Pin the signed-in member's own portfolio card above the filtered member directory.
-  if(ownMember)members.unshift(ownMember);
+  const container = $("portfolio-member-grid");
+  const ownContainer = $("portfolio-my-files-grid");
+  const ownSection = $("portfolio-my-files-section");
+  if (!container) return;
+  const search = String($("portfolio-member-search")?.value || "").trim().toLowerCase();
+  // Keep the signed-in member's collection in its own dedicated section.
+  // The public directory below contains other current 4AM/4PM members only.
+  const ownMember = (allMembers || []).find(m =>
+    m.user_id === currentUser?.id && isCurrentGuildMemberRecord(m)
+  );
+  if (ownSection) ownSection.classList.toggle("hidden", !ownMember);
+
+  const members = (allMembers || []).filter(isCurrentGuildMemberRecord)
+    .filter(m => m.user_id !== currentUser?.id)
+    .filter(m => portfolioClassFilter === "all" || getMemberClass(m).toLowerCase() === portfolioClassFilter.toLowerCase())
+    .filter(m => !search || [getMemberName(m), m.nickname, m.discord_name, getMemberClass(m), getMemberBondConnectionNames(m.user_id).join(" ")].filter(Boolean).join(" ").toLowerCase().includes(search))
+    .sort((a, b) => getMemberName(a).localeCompare(getMemberName(b), "th"));
+
   renderOwnBondProfileSection();
-  if(!members.length){showEmpty(container,"ไม่พบสมาชิก","ลองค้นหาด้วยชื่อตัวละคร ชื่อเล่น หรือคลาสอาชีพ");return;}
-  const cards=await Promise.all(members.map(async m=>{
-    const ps=allPortfolios.filter(p=>p.member_id===m.user_id);
-    const cn=getMemberClass(m),ci=getClassInfo(cn),color=ci?.color||"#aaa";
-    // Use each member's profile avatar as the portfolio directory cover.
-    // Fall back to the guild logo only when the member has no usable avatar.
-    let src=m.member_cover_url?await resolveAvatarUrl({...m,avatar_url:m.member_cover_url}):await resolveAvatarUrl(m);
-    if(!src||src===DEFAULT_AVATAR)src="/assets/4am-guild-logo.png?v=20261111b";
+
+  const renderMemberCard = async m => {
+    const ps = allPortfolios.filter(p => p.member_id === m.user_id);
+    const cn = getMemberClass(m), ci = getClassInfo(cn), color = ci?.color || "#aaa";
+    let src = m.member_cover_url ? await resolveAvatarUrl({...m, avatar_url:m.member_cover_url}) : await resolveAvatarUrl(m);
+    if (!src || src === DEFAULT_AVATAR) src = "/assets/4am-guild-logo.png?v=20261111b";
     const bondNames = getMemberBondConnectionNames(m.user_id);
     return `<article class="portfolio-member-card" style="--class-color:${color}">
       <button type="button" class="portfolio-member-open" data-portfolio-member-id="${escapeHTML(m.user_id)}">
-        <div class="portfolio-member-cover ${m.member_cover_url?"has-custom-cover":""} ${m.member_cover_crop_settings?.mode==="fit"?"has-fixed-cover-crop":""}"><img src="${escapeHTML(src)}" alt="รูปหน้าปก ${escapeHTML(getMemberName(m))}" loading="lazy"><span class="portfolio-member-count">${ps.length} แฟ้ม</span></div>
-        <div class="portfolio-member-card-content"><div class="portfolio-member-class">${ci?.iconPath?`<img src="${escapeHTML(ci.iconPath)}" alt="">`:""}<span>${escapeHTML(cn||"ยังไม่ระบุคลาส")}</span></div>
+        <div class="portfolio-member-cover ${m.member_cover_url ? "has-custom-cover" : ""} ${m.member_cover_crop_settings?.mode === "fit" ? "has-fixed-cover-crop" : ""}"><img src="${escapeHTML(src)}" alt="รูปหน้าปก ${escapeHTML(getMemberName(m))}" loading="lazy"><span class="portfolio-member-count">${ps.length} แฟ้ม</span></div>
+        <div class="portfolio-member-card-content"><div class="portfolio-member-class">${ci?.iconPath ? `<img src="${escapeHTML(ci.iconPath)}" alt="">` : ""}<span>${escapeHTML(cn || "ยังไม่ระบุคลาส")}</span></div>
         <h3>${escapeHTML(getMemberName(m))}</h3>
         <div class="portfolio-member-bonds"><strong>สายใยตัวละคร</strong><span>${bondNames.length ? escapeHTML(bondNames.join(" · ")) : "ยังไม่ได้ระบุสายใย"}</span></div>
-        <span class="portfolio-member-open-label">${m.user_id===currentUser?.id?"แฟ้มผลงานของคุณ":"ดูแฟ้มผลงาน"} <span>↗</span></span></div>
+        <span class="portfolio-member-open-label">${m.user_id === currentUser?.id ? "แฟ้มผลงานของคุณ" : "ดูแฟ้มผลงาน"} <span>↗</span></span></div>
       </button>
-      ${m.user_id===currentUser?.id?'<button type="button" class="portfolio-member-cover-edit" data-bond-profile-edit="true" aria-label="แก้ไข Bond Profile" title="แก้ไข Bond Profile">✎</button>':""}
+      ${m.user_id === currentUser?.id ? '<button type="button" class="portfolio-member-cover-edit" data-bond-profile-edit="true" aria-label="แก้ไข Bond Profile" title="แก้ไข Bond Profile">✎</button>' : ""}
     </article>`;
-  }));
-  container.innerHTML=cards.join("");
-  renderOwnBondProfileSection();
+  };
+
+  if (ownMember && ownContainer) {
+    ownContainer.innerHTML = await renderMemberCard(ownMember);
+  } else if (ownContainer) {
+    ownContainer.innerHTML = "";
+  }
+
+  if (!members.length) {
+    showEmpty(container, "ยังไม่มีสมาชิกคนอื่น", "เมื่อมีสมาชิก 4AM หรือ 4PM คนอื่น ระบบจะแสดงแฟ้มผลงานไว้ในส่วนนี้");
+  } else {
+    container.innerHTML = (await Promise.all(members.map(renderMemberCard))).join("");
+  }
+
   // Bind the pencil directly after rendering so its action never depends on a parent-grid delegate.
-  container.querySelectorAll("[data-bond-profile-edit]").forEach(button=>{
-    button.addEventListener("click",event=>{
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-      void openBondProfileEditor();
+  [ownContainer, container].filter(Boolean).forEach(grid => {
+    grid.querySelectorAll("[data-bond-profile-edit]").forEach(button => {
+      button.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        void openBondProfileEditor();
+      });
     });
   });
 }
