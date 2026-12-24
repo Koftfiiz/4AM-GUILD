@@ -142,6 +142,11 @@
       const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
       const isAppleMobile = () => /iphone|ipad|ipod/i.test(navigator.userAgent) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const closeAppleInstallGuide = () => {
+        const guide = document.getElementById("pwa-apple-install-guide");
+        if (guide) guide.classList.add("hidden");
+        document.body.classList.remove("pwa-install-guide-open");
+      };
 
       window.addEventListener("beforeinstallprompt", event => {
         event.preventDefault();
@@ -155,6 +160,7 @@
 
       document.addEventListener("DOMContentLoaded", () => {
         installButton = document.getElementById("pwa-install-button");
+        const guide = document.getElementById("pwa-apple-install-guide");
         if (isStandalone()) {
           if (installButton) installButton.hidden = true;
           return;
@@ -162,7 +168,6 @@
         if (!installButton) return;
 
         installButton.addEventListener("click", async () => {
-          // Invoke the browser's native install prompt directly from the user's click.
           if (installPrompt) {
             const promptEvent = installPrompt;
             installPrompt = null;
@@ -172,12 +177,24 @@
           }
 
           if (isAppleMobile()) {
-            window.alert("iPhone และ iPad ไม่อนุญาตให้เว็บไซต์เรียกหน้าต่าง Add to Home Screen โดยตรง จึงไม่สามารถสั่งบันทึกจากปุ่มนี้ได้");
+            if (guide) {
+              guide.classList.remove("hidden");
+              document.body.classList.add("pwa-install-guide-open");
+            }
             return;
           }
 
           window.alert("เบราว์เซอร์นี้ยังไม่พร้อมแสดงหน้าต่างติดตั้ง 4AM GUILD กรุณาใช้ Chrome หรือเบราว์เซอร์ที่รองรับ และลองอีกครั้ง");
         });
+
+        if (guide) {
+          guide.querySelectorAll("[data-pwa-guide-close]").forEach(button => {
+            button.addEventListener("click", closeAppleInstallGuide);
+          });
+          document.addEventListener("keydown", event => {
+            if (event.key === "Escape" && !guide.classList.contains("hidden")) closeAppleInstallGuide();
+          });
+        }
       });
 
       if ("serviceWorker" in navigator && window.isSecureContext) {
@@ -1787,5 +1804,24 @@
       </footer>
     </main>
   </div>
+ 
+  <div id="pwa-apple-install-guide" class="pwa-install-guide hidden" role="dialog" aria-modal="true" aria-labelledby="pwa-install-guide-title">
+    <button type="button" class="pwa-install-guide-backdrop" data-pwa-guide-close aria-label="ปิดหน้าต่าง"></button>
+    <section class="pwa-install-guide-card">
+      <button type="button" class="pwa-install-guide-close" data-pwa-guide-close aria-label="ปิดหน้าต่าง">×</button>
+      <img class="pwa-install-guide-logo" src="/assets/4am-guild-logo.png" alt="4AM GUILD">
+      <span class="pwa-install-guide-kicker">INSTALL 4AM GUILD</span>
+      <h2 id="pwa-install-guide-title">เพิ่ม 4AM GUILD ไปยังหน้าจอโฮม</h2>
+      <p class="pwa-install-guide-intro">ติดตั้งไว้บน iPad เพื่อเปิดใช้งานได้สะดวกเหมือนแอป</p>
+      <ol class="pwa-install-guide-steps">
+        <li><span class="pwa-install-step-number">1</span><span>แตะปุ่ม <strong>แชร์ (Share)</strong> <span class="pwa-share-symbol" aria-label="สัญลักษณ์แชร์">□↑</span> บนแถบ Safari</span></li>
+        <li><span class="pwa-install-step-number">2</span><span>เลื่อนเมนูลง แล้วเลือก <strong>Add to Home Screen</strong></span></li>
+        <li><span class="pwa-install-step-number">3</span><span>แตะ <strong>Add</strong> ที่มุมขวาบน เท่านี้ก็เรียบร้อย</span></li>
+      </ol>
+      <p class="pwa-install-guide-note">หากไม่พบเมนูนี้ กรุณาเปิดเว็บไซต์ผ่าน Safari</p>
+      <button type="button" class="pwa-install-guide-done" data-pwa-guide-close>เข้าใจแล้ว</button>
+    </section>
+  </div>
+
 </body>
 </html>
