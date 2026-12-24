@@ -10432,19 +10432,3 @@ body.activity-lightbox-open{overflow:hidden}
 .portfolio-my-files-section .portfolio-section-heading{margin:0 0 12px}
 .portfolio-my-files-section .portfolio-member-grid{margin-top:0}
 .portfolio-my-files-section.hidden{display:none!important}
-
-
-/* Automatic PWA installation prompt */
-.pwa-install-overlay{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.82);backdrop-filter:blur(8px)}
-.pwa-install-dialog{position:relative;width:min(100%,420px);padding:28px 24px 22px;border:1px solid rgba(225,55,75,.55);border-radius:20px;background:linear-gradient(155deg,#211014,#0d0d10 72%);box-shadow:0 22px 70px rgba(0,0,0,.6);color:#fff;text-align:center}
-.pwa-install-close{position:absolute;top:10px;right:12px;width:36px;height:36px;border:0;border-radius:50%;background:rgba(255,255,255,.08);color:#fff;font-size:25px;cursor:pointer}
-.pwa-install-logo{width:76px;height:76px;object-fit:contain;margin:0 auto 12px}
-.pwa-install-kicker{margin:0 0 7px;color:#f07888;font-size:12px;font-weight:800;letter-spacing:1.8px}
-.pwa-install-dialog h2{margin:0 0 10px;font-size:22px;line-height:1.35}
-.pwa-install-description{margin:0 auto 18px;color:#c9c2c5;font-size:15px;line-height:1.65}
-.pwa-install-steps{margin:0 0 20px;padding-left:24px;text-align:left;color:#eee;font-size:15px;line-height:1.8}
-.pwa-install-steps li{padding-left:4px;margin:5px 0}
-.pwa-install-primary{width:100%;min-height:48px;border:0;border-radius:12px;background:#c72e43;color:#fff;font-size:16px;font-weight:800;cursor:pointer}
-.pwa-install-primary:active{transform:scale(.985)}
-.pwa-install-note{margin:12px 0 0;color:#a9a0a4;font-size:13px;line-height:1.5}
-@media(min-width:700px){.pwa-install-overlay{padding:28px}.pwa-install-dialog{padding:32px 30px 24px}}
