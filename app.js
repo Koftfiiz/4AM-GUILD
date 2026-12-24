@@ -4990,11 +4990,13 @@ function registerPortfolioEvents() {
     openGuildPage("portfolio"); await renderPortfolios();
   });
   // Pencil controls are bound directly after each directory render.
-  $("portfolio-member-grid")?.addEventListener("click",async event=>{
-    if(event.target instanceof Element && event.target.closest("[data-bond-profile-edit]"))return;
-    const button=event.target instanceof Element ? event.target.closest("[data-portfolio-member-id]") : null;
-    if(!button)return;
-    currentPortfolioMemberId=button.dataset.portfolioMemberId;portfolioClassFilter="all";portfolioManageMode=false;await renderPortfolios();
+  ["portfolio-my-files-grid","portfolio-member-grid"].forEach(gridId=>{
+    $(gridId)?.addEventListener("click",async event=>{
+      if(event.target instanceof Element && event.target.closest("[data-bond-profile-edit]"))return;
+      const button=event.target instanceof Element ? event.target.closest("[data-portfolio-member-id]") : null;
+      if(!button)return;
+      currentPortfolioMemberId=button.dataset.portfolioMemberId;portfolioClassFilter="all";portfolioManageMode=false;await renderPortfolios();
+    });
   });
   $("portfolio-back-to-members")?.addEventListener("click",async()=>{
     currentPortfolioMemberId=null;portfolioManageMode=false;portfolioClassFilter="all";resetPortfolioForm();
