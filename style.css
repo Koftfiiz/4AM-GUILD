@@ -396,6 +396,16 @@ a { color: inherit; text-decoration: none; }
   border-color: rgba(220, 70, 85, .58);
   box-shadow: 0 0 12px rgba(190, 35, 55, .12);
 }
+.conn-install-button {
+  cursor: pointer;
+  font: inherit;
+  color: var(--cream);
+}
+.conn-install-button > span {
+  color: #ff6674;
+  font-size: 19px;
+  line-height: 1;
+}
 .conn-discord .icon { font-size: 22px; color: var(--discord); }
 .conn-discord.is-off { color: var(--muted); }
 .conn-discord.is-off .icon { color: #6b6f95; }
