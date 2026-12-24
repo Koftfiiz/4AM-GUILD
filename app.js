@@ -4026,21 +4026,14 @@ async function renderPortfolioMemberDirectory() {
   const search=String($("portfolio-member-search")?.value||"").trim().toLowerCase();
   // The public Portfolio directory must only expose current 4AM/4PM members.
   // Historical portfolios remain stored and visible in the management review center.
+  const ownMember=(allMembers||[]).find(m=>m.user_id===currentUser?.id&&isCurrentGuildMemberRecord(m));
   const members=(allMembers||[]).filter(isCurrentGuildMemberRecord)
+    .filter(m=>m.user_id!==currentUser?.id)
     .filter(m=>portfolioClassFilter==="all"||getMemberClass(m).toLowerCase()===portfolioClassFilter.toLowerCase())
     .filter(m=>!search||[getMemberName(m),m.nickname,m.discord_name,getMemberClass(m),getMemberBondConnectionNames(m.user_id).join(" ")].filter(Boolean).join(" ").toLowerCase().includes(search))
     .sort((a,b)=>getMemberName(a).localeCompare(getMemberName(b),"th"));
-  const ownMember=(allMembers||[]).find(m=>m.user_id===currentUser?.id&&isCurrentGuildMemberRecord(m));
-  const ownSection=$("portfolio-my-files-section");
-  const ownName=$("portfolio-my-files-name");
-  const ownCount=$("portfolio-my-files-count");
-  if(ownSection){
-    ownSection.classList.toggle("hidden",!ownMember);
-    if(ownMember){
-      if(ownName)ownName.textContent=getMemberName(ownMember);
-      if(ownCount)ownCount.textContent=allPortfolios.filter(p=>p.member_id===currentUser.id).length.toLocaleString("th-TH");
-    }
-  }
+  // Pin the signed-in member's own portfolio card above the filtered member directory.
+  if(ownMember)members.unshift(ownMember);
   renderOwnBondProfileSection();
   if(!members.length){showEmpty(container,"ไม่พบสมาชิก","ลองค้นหาด้วยชื่อตัวละคร ชื่อเล่น หรือคลาสอาชีพ");return;}
   const cards=await Promise.all(members.map(async m=>{
@@ -4978,13 +4971,6 @@ function registerPortfolioEvents() {
     currentPortfolioMemberId = button.dataset.reviewCenterOpen;
     portfolioClassFilter = "all"; portfolioManageMode = false;
     openGuildPage("portfolio"); await renderPortfolios();
-  });
-  $("portfolio-my-files-open")?.addEventListener("click",async()=>{
-    if(!currentUser?.id)return;
-    const ownMember=(allMembers||[]).find(m=>m.user_id===currentUser.id&&isCurrentGuildMemberRecord(m));
-    if(!ownMember){alert("ไม่พบข้อมูลสมาชิกกิลด์ของบัญชีนี้");return;}
-    currentPortfolioMemberId=currentUser.id;portfolioClassFilter="all";portfolioManageMode=false;
-    await renderPortfolios();
   });
   // Pencil controls are bound directly after each directory render.
   $("portfolio-member-grid")?.addEventListener("click",async event=>{
