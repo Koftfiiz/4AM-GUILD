@@ -139,99 +139,50 @@
     (() => {
       let installPrompt = null;
       let installButton = null;
-      let installDialog = null;
-      let installDialogShown = false;
-      const DISMISS_KEY = "4am-pwa-install-dismissed";
       const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
       const isAppleMobile = () => /iphone|ipad|ipod/i.test(navigator.userAgent) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-      const isMobileOrTablet = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent) ||
-        (navigator.maxTouchPoints > 1 && /macintosh|windows/i.test(navigator.userAgent));
 
-      window.addEventListener("beforeinstallprompt", (event) => {
+      window.addEventListener("beforeinstallprompt", event => {
         event.preventDefault();
         installPrompt = event;
-        showAutomaticInstallDialog();
       });
 
       window.addEventListener("appinstalled", () => {
         installPrompt = null;
         if (installButton) installButton.hidden = true;
-        closeInstallDialog();
-        try { localStorage.setItem(DISMISS_KEY, "installed"); } catch (_) {}
       });
-
-      function closeInstallDialog() {
-        if (installDialog) installDialog.remove();
-        installDialog = null;
-      }
-
-      function showAutomaticInstallDialog() {
-        if (installDialogShown || !isMobileOrTablet() || isStandalone()) return;
-        try {
-          if (localStorage.getItem(DISMISS_KEY)) return;
-        } catch (_) {}
-        installDialogShown = true;
-
-        const apple = isAppleMobile();
-        installDialog = document.createElement("div");
-        installDialog.className = "pwa-install-overlay";
-        installDialog.innerHTML = apple
-          ? '<section class="pwa-install-dialog" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title"><button type="button" class="pwa-install-close" aria-label="ปิด">×</button><img class="pwa-install-logo" src="/assets/4am-guild-logo.png" alt=""><p class="pwa-install-kicker">4AM GUILD MOBILE APP</p><h2 id="pwa-install-title">เพิ่ม 4AM GUILD ลงหน้าจอหลัก</h2><p class="pwa-install-description">เข้าใช้งานได้เหมือนแอป ไม่ต้องพิมพ์ที่อยู่เว็บไซต์ทุกครั้ง</p><ol class="pwa-install-steps"><li>กดปุ่ม <strong>แชร์</strong> ที่แถบด้านล่างของ Safari</li><li>เลือก <strong>เพิ่มไปยังหน้าจอโฮม</strong> (Add to Home Screen)</li><li>กด <strong>เพิ่ม</strong> เพื่อเสร็จสิ้น</li></ol><button type="button" class="pwa-install-primary" data-pwa-dismiss>เข้าใจแล้ว</button><p class="pwa-install-note">ต้องเปิดเว็บไซต์นี้ด้วย Safari</p></section>'
-          : (installPrompt
-            ? '<section class="pwa-install-dialog" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title"><button type="button" class="pwa-install-close" aria-label="ปิด">×</button><img class="pwa-install-logo" src="/assets/4am-guild-logo.png" alt=""><p class="pwa-install-kicker">4AM GUILD MOBILE APP</p><h2 id="pwa-install-title">ติดตั้ง 4AM GUILD</h2><p class="pwa-install-description">เพิ่มแอปลงในหน้าจอหลัก เพื่อเปิดใช้งานได้สะดวกเหมือนแอปทั่วไป</p><button type="button" class="pwa-install-primary" data-pwa-install>ติดตั้งแอป</button><p class="pwa-install-note">กดติดตั้ง แล้วกดยืนยันในหน้าต่างของเบราว์เซอร์</p></section>'
-            : '<section class="pwa-install-dialog" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title"><button type="button" class="pwa-install-close" aria-label="ปิด">×</button><img class="pwa-install-logo" src="/assets/4am-guild-logo.png" alt=""><p class="pwa-install-kicker">4AM GUILD MOBILE APP</p><h2 id="pwa-install-title">เพิ่ม 4AM GUILD ลงหน้าจอหลัก</h2><p class="pwa-install-description">เบราว์เซอร์นี้ยังไม่เปิดหน้าต่างติดตั้งอัตโนมัติ คุณยังสามารถเพิ่มเว็บเป็นแอปได้จากเมนูของเบราว์เซอร์</p><ol class="pwa-install-steps"><li>เปิดเมนู <strong>⋮</strong> ของ Chrome</li><li>เลือก <strong>ติดตั้งแอป</strong> หรือ <strong>เพิ่มไปยังหน้าจอหลัก</strong></li><li>กดยืนยันการติดตั้ง</li></ol><button type="button" class="pwa-install-primary" data-pwa-dismiss>เข้าใจแล้ว</button></section>');
-        document.body.appendChild(installDialog);
-        installDialog.addEventListener("click", async event => {
-          if (event.target === installDialog || event.target.closest(".pwa-install-close") || event.target.closest("[data-pwa-dismiss]")) {
-            try { localStorage.setItem(DISMISS_KEY, "dismissed"); } catch (_) {}
-            closeInstallDialog();
-            return;
-          }
-          if (event.target.closest("[data-pwa-install]")) {
-            if (!installPrompt) return;
-            const promptEvent = installPrompt;
-            installPrompt = null;
-            closeInstallDialog();
-            await promptEvent.prompt();
-            const choice = await promptEvent.userChoice;
-            if (choice?.outcome === "dismissed") {
-              try { localStorage.setItem(DISMISS_KEY, "dismissed"); } catch (_) {}
-            }
-          }
-        });
-      }
 
       document.addEventListener("DOMContentLoaded", () => {
         installButton = document.getElementById("pwa-install-button");
-        if (installButton) {
-          installButton.addEventListener("click", async () => {
-            if (installPrompt) {
-              const promptEvent = installPrompt;
-              installPrompt = null;
-              await promptEvent.prompt();
-              await promptEvent.userChoice;
-              return;
-            }
-            if (isAppleMobile()) showAutomaticInstallDialog();
-            else window.alert("เปิดเว็บไซต์ด้วย Chrome หรือเบราว์เซอร์ที่รองรับการติดตั้ง แล้วเลือก “ติดตั้งแอป” หรือ “เพิ่มไปยังหน้าจอหลัก” จากเมนูเบราว์เซอร์");
-          });
-        }
         if (isStandalone()) {
           if (installButton) installButton.hidden = true;
           return;
         }
-        if (isAppleMobile()) {
-          showAutomaticInstallDialog();
-        } else if (isMobileOrTablet()) {
-          // The native install event may arrive after DOMContentLoaded.
-          window.setTimeout(showAutomaticInstallDialog, 2500);
-        }
+        if (!installButton) return;
+
+        installButton.addEventListener("click", async () => {
+          // Invoke the browser's native install prompt directly from the user's click.
+          if (installPrompt) {
+            const promptEvent = installPrompt;
+            installPrompt = null;
+            promptEvent.prompt();
+            await promptEvent.userChoice;
+            return;
+          }
+
+          if (isAppleMobile()) {
+            window.alert("iPhone และ iPad ไม่อนุญาตให้เว็บไซต์เรียกหน้าต่าง Add to Home Screen โดยตรง จึงไม่สามารถสั่งบันทึกจากปุ่มนี้ได้");
+            return;
+          }
+
+          window.alert("เบราว์เซอร์นี้ยังไม่พร้อมแสดงหน้าต่างติดตั้ง 4AM GUILD กรุณาใช้ Chrome หรือเบราว์เซอร์ที่รองรับ และลองอีกครั้ง");
+        });
       });
 
       if ("serviceWorker" in navigator && window.isSecureContext) {
         window.addEventListener("load", () => {
-          navigator.serviceWorker.register("/service-worker.js").catch((error) => {
+          navigator.serviceWorker.register("/service-worker.js").catch(error => {
             console.error("PWA service worker registration failed:", error);
           });
         });
