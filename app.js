@@ -8325,8 +8325,8 @@ function registerWarCreationEvents(){
    }catch(error){console.error("War drag move failed:",error);alert("ย้ายสมาชิกไม่สำเร็จ: "+(error.message||"กรุณาลองใหม่"));}
   }
  });
- // Dedicated reserve drop zone: reserve status is persisted in the event roster snapshot.
- const reserveDropZone=$("war-raid-boards");
+ // Dedicated reserve drop zone: handle at document capture level so nested board,
+ // party and toolbar listeners cannot intercept the drop before it reaches the reserve zone.
  const saveMemberAsReserve=async(memberId,assignmentId=null)=>{
   if(!memberId||!currentWarAssignmentEventId)throw new Error("ไม่พบสมาชิกหรือกิจกรรมวอร์");
   const status=warMemberStatus(memberId);
@@ -8340,21 +8340,23 @@ function registerWarCreationEvents(){
   await loadSelectedWarEvent(currentWarAssignmentEventId);
   void autoSyncWarDiscordIfLinked(currentWarAssignmentEventId);
  };
- // Handle reserve drops in capture phase on the board container. This ensures
- // party-slot drop handlers cannot consume or interfere with reserve-zone drops.
- reserveDropZone?.addEventListener("dragover",e=>{
-  const zone=e.target.closest("[data-war-reserve-dropzone]");
+ const getReserveDropTarget=e=>{
+  const target=e.target instanceof Element?e.target:null;
+  return target?.closest("[data-war-reserve-dropzone]")||null;
+ };
+ document.addEventListener("dragover",e=>{
+  const zone=getReserveDropTarget(e);
   if(!zone||!isManagement()||isRolePreviewActive())return;
   e.preventDefault();
   if(e.dataTransfer)e.dataTransfer.dropEffect="move";
   zone.classList.add("is-war-drop-active");
  },true);
- reserveDropZone?.addEventListener("dragleave",e=>{
-  const zone=e.target.closest("[data-war-reserve-dropzone]");
+ document.addEventListener("dragleave",e=>{
+  const zone=getReserveDropTarget(e);
   if(zone&&!zone.contains(e.relatedTarget))zone.classList.remove("is-war-drop-active");
  },true);
- reserveDropZone?.addEventListener("drop",async e=>{
-  const zone=e.target.closest("[data-war-reserve-dropzone]");
+ document.addEventListener("drop",async e=>{
+  const zone=getReserveDropTarget(e);
   if(!zone)return;
   e.preventDefault();
   e.stopPropagation();
