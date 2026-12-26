@@ -5401,8 +5401,11 @@ async function loadSelectedWarEvent(eventId){
  ]);
  if(p.error){console.error("War party loading error:",p.error);currentWarParties=[];currentWarPartyAssignments=[];alert("โหลดรายชื่อปาร์ตี้ไม่สำเร็จ: "+p.error.message);return;}
  if(snapshot.error)console.error("War roster snapshot error:",snapshot.error);
+ const reserveSelection=isSignupClosed?await supabaseClient.from("war_event_roster_snapshots").select("member_id,reserve_selected").eq("event_id",eventId):{data:[],error:null};
+ if(reserveSelection.error)console.error("War reserve selection loading error:",reserveSelection.error);
+ const reserveSelectedIds=new Set((reserveSelection.data||[]).filter(row=>row.reserve_selected===true).map(row=>row.member_id));
  currentWarParties=p.data||[];warAssignmentSignups=s.error?[]:(s.data||[]);warAssignmentLeaves=l.error?[]:(l.data||[]);
- warAssignmentRosterSnapshot=snapshot.error?[]:(snapshot.data||[]);
+ warAssignmentRosterSnapshot=snapshot.error?[]:(snapshot.data||[]).map(row=>({...row,reserve_selected:reserveSelectedIds.has(row.member_id)}));
  warAssignmentAbsentees=warAssignmentRosterSnapshot.filter(x=>x.roster_status==="absent").map(x=>x.member_id);
  currentWarPartyAssignments=currentWarParties.flatMap(party=>(party.war_party_members||[]).map(member=>({...member,party_id:party.id,raid:party.raid,party_number:party.party_number})));
  renderWarAssignmentToolbar(getWarEventConfig(event).raidCount);renderAllWarParties();
@@ -5440,9 +5443,7 @@ function renderWarReserveSection(){
   section.innerHTML='<div class="raid-title"><span class="raid-badge raid-reserve">R</span><div class="raid-title-fields"><h2>สำรอง</h2><p>สมาชิกสำรอง · ลากสมาชิกเข้าออกได้ตามต้องการ</p></div></div><div class="war-reserve-dropzone" data-war-reserve-dropzone><div class="war-reserve-members" id="war-reserve-members"></div></div>';
   boards.appendChild(section);
  }
- const reserveRows=warAssignmentRosterSnapshot.length
-  ?Array.from(new Map(warAssignmentRosterSnapshot.filter(row=>row.roster_status==="reserve").map(row=>[row.member_id,row])).values())
-  :Array.from(new Map(warAssignmentSignups.filter(row=>row.status!=="cancelled"&&Number(row.queue_position)>=61).map(row=>[row.member_id,row])).values());
+ const reserveRows=Array.from(new Map(warAssignmentRosterSnapshot.filter(row=>row.roster_status==="reserve"&&row.reserve_selected===true).map(row=>[row.member_id,row])).values());
  const members=reserveRows.map(row=>{
   const member=allMembers.find(item=>item.user_id===row.member_id);if(!member)return null;
   // Keep assigned reserves out of the lower reserve table; they remain visible in the roster summary above FILTER BY CLASS.
