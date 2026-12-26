@@ -5681,7 +5681,8 @@ function getWarAssignmentRosterMembers(){
  const snapshotIds=new Set(warAssignmentRosterSnapshot.map(x=>x.member_id));
  // Snapshot is the authoritative roster after signup closes. Include reserve and
  // other snapshot members even if their signup row is no longer present.
- return allMembers.filter(m=>(m.active===true||snapshotIds.has(m.user_id))&&(signupIds.has(m.user_id)||managementAddedIds.has(m.user_id)||snapshotIds.has(m.user_id)));
+ // Guild War 4AM assignment pool must never include members whose current affiliation is 4PM.
+ return allMembers.filter(m=>String(m.guild_code||"").trim().toUpperCase()==="4AM"&&(m.active===true||snapshotIds.has(m.user_id))&&(signupIds.has(m.user_id)||managementAddedIds.has(m.user_id)||snapshotIds.has(m.user_id)));
 }
 function renderWarAssignmentToolbar(raidCount=2){
  const root=$("war-assignment-toolbar");if(!root)return;const active=getWarAssignmentRosterMembers();
