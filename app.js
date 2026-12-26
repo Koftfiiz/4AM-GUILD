@@ -8330,26 +8330,12 @@ function registerWarCreationEvents(){
   if(!memberId||!currentWarAssignmentEventId)throw new Error("ไม่พบสมาชิกหรือกิจกรรมวอร์");
   const status=warMemberStatus(memberId);
   if(status.leave||status.absent)throw new Error("สมาชิกที่ลาวอร์หรือขาดวอร์ไม่สามารถย้ายเข้ารายชื่อสำรองได้");
-  if(assignmentId){
-   const removed=await supabaseClient.from("war_party_members").delete().eq("id",assignmentId);
-   if(removed.error)throw removed.error;
-  }
-  const updated=await supabaseClient.from("war_event_roster_snapshots").update({roster_status:"reserve",updated_at:new Date().toISOString()}).eq("event_id",currentWarAssignmentEventId).eq("member_id",memberId).select("member_id").maybeSingle();
-  if(updated.error)throw updated.error;
-  if(!updated.data){
-   const signup=warAssignmentSignups.find(row=>row.member_id===memberId&&row.status!=="cancelled");
-   if(!signup)throw new Error("ไม่พบข้อมูลการลงชื่อของสมาชิกในกิจกรรมนี้");
-   const originalStatus=Number(signup.queue_position)>=61?"reserve":"signed_up";
-   const inserted=await supabaseClient.from("war_event_roster_snapshots").insert({
-    event_id:currentWarAssignmentEventId,
-    member_id:memberId,
-    signup_id:signup.id,
-    original_status:originalStatus,
-    roster_status:"reserve"
-   }).select("member_id").maybeSingle();
-   if(inserted.error)throw inserted.error;
-   if(!inserted.data)throw new Error("สร้างข้อมูลสำรองของสมาชิกไม่สำเร็จ");
-  }
+  const moved=await supabaseClient.rpc("move_war_member_to_reserve",{
+   p_event_id:currentWarAssignmentEventId,
+   p_member_id:memberId,
+   p_assignment_id:assignmentId||null
+  });
+  if(moved.error)throw moved.error;
   await loadSelectedWarEvent(currentWarAssignmentEventId);
   void autoSyncWarDiscordIfLinked(currentWarAssignmentEventId);
  };
