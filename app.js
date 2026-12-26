@@ -8387,7 +8387,7 @@ function registerWarCreationEvents(){
   const zone=e.target.closest("#war-assignment-results");
   if(!zone||!isManagement()||isRolePreviewActive())return;
   const payload=activeWarDragPayload||getWarDragPayload(e);
-  if(payload.type!=="assigned")return;
+  if(!["assigned","reserve"].includes(payload.type))return;
   e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect="move";zone.classList.add("is-war-drop-active");
  });
  warPoolDropZone?.addEventListener("dragleave",e=>{
@@ -8398,18 +8398,24 @@ function registerWarCreationEvents(){
   const zone=e.target.closest("#war-assignment-results");
   if(!zone)return;
   const payload=getWarDragPayload(e);
-  if(payload.type!=="assigned")return;
+  if(!["assigned","reserve"].includes(payload.type))return;
   e.preventDefault();e.stopPropagation();zone.classList.remove("is-war-drop-active");
-  if(!isManagement()||isRolePreviewActive()||!payload.assignmentId||!payload.memberId)return;
-  const assignment=currentWarPartyAssignments.find(x=>x.id===payload.assignmentId);
-  if(!assignment||assignment.member_id!==payload.memberId)return;
+  if(!isManagement()||isRolePreviewActive()||!payload.memberId)return;
   try{
-   const result=await supabaseClient.from("war_party_members").delete().eq("id",assignment.id);
-   if(result.error)throw result.error;
+   if(payload.type==="reserve"){
+    const result=await supabaseClient.from("war_event_roster_snapshots").update({reserve_selected:false}).eq("event_id",currentWarAssignmentEventId).eq("member_id",payload.memberId).eq("roster_status","reserve");
+    if(result.error)throw result.error;
+   }else{
+    if(!payload.assignmentId)return;
+    const assignment=currentWarPartyAssignments.find(x=>x.id===payload.assignmentId);
+    if(!assignment||assignment.member_id!==payload.memberId)return;
+    const result=await supabaseClient.from("war_party_members").delete().eq("id",assignment.id);
+    if(result.error)throw result.error;
+   }
    await loadSelectedWarEvent(currentWarAssignmentEventId);void autoSyncWarDiscordIfLinked(currentWarAssignmentEventId);
   }catch(error){
    console.error("War drag unassign failed:",error);
-   alert("นำสมาชิกออกจากตี้ไม่สำเร็จ: "+(error.message||"กรุณาลองใหม่"));
+   alert("นำสมาชิกกลับไป FILTER BY CLASS ไม่สำเร็จ: "+(error.message||"กรุณาลองใหม่"));
   }
  });
 
