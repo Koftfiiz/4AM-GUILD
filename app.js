@@ -8340,16 +8340,39 @@ function registerWarCreationEvents(){
   await loadSelectedWarEvent(currentWarAssignmentEventId);
   void autoSyncWarDiscordIfLinked(currentWarAssignmentEventId);
  };
- reserveDropZone?.addEventListener("dragover",e=>{const zone=e.target.closest("[data-war-reserve-dropzone]");if(!zone||!isManagement()||isRolePreviewActive())return;e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect="move";zone.classList.add("is-war-drop-active");});
- reserveDropZone?.addEventListener("dragleave",e=>{const zone=e.target.closest("[data-war-reserve-dropzone]");if(zone&&!zone.contains(e.relatedTarget))zone.classList.remove("is-war-drop-active");});
+ // Handle reserve drops in capture phase on the board container. This ensures
+ // party-slot drop handlers cannot consume or interfere with reserve-zone drops.
+ reserveDropZone?.addEventListener("dragover",e=>{
+  const zone=e.target.closest("[data-war-reserve-dropzone]");
+  if(!zone||!isManagement()||isRolePreviewActive())return;
+  e.preventDefault();
+  if(e.dataTransfer)e.dataTransfer.dropEffect="move";
+  zone.classList.add("is-war-drop-active");
+ },true);
+ reserveDropZone?.addEventListener("dragleave",e=>{
+  const zone=e.target.closest("[data-war-reserve-dropzone]");
+  if(zone&&!zone.contains(e.relatedTarget))zone.classList.remove("is-war-drop-active");
+ },true);
  reserveDropZone?.addEventListener("drop",async e=>{
-  const zone=e.target.closest("[data-war-reserve-dropzone]");if(!zone)return;
-  const payload=getWarDragPayload(e);if(!["pool","assigned","reserve"].includes(payload.type))return;
-  e.preventDefault();e.stopPropagation();zone.classList.remove("is-war-drop-active");
+  const zone=e.target.closest("[data-war-reserve-dropzone]");
+  if(!zone)return;
+  e.preventDefault();
+  e.stopPropagation();
+  e.stopImmediatePropagation();
+  zone.classList.remove("is-war-drop-active");
   if(!isManagement()||isRolePreviewActive())return;
-  try{await saveMemberAsReserve(payload.memberId,payload.assignmentId||null);}
-  catch(error){console.error("Move member to war reserve failed:",error);alert("ย้ายสมาชิกไปโซนสำรองไม่สำเร็จ: "+(error.message||"กรุณาลองใหม่"));}
- });
+  const payload=getWarDragPayload(e);
+  if(!["pool","assigned","reserve"].includes(payload.type)||!payload.memberId){
+   alert("ไม่พบข้อมูลสมาชิกที่กำลังลาก กรุณาลองลากจากการ์ดสมาชิกอีกครั้ง");
+   return;
+  }
+  try{
+   await saveMemberAsReserve(payload.memberId,payload.assignmentId||null);
+  }catch(error){
+   console.error("Move member to war reserve failed:",error);
+   alert("ย้ายสมาชิกไปโซนสำรองไม่สำเร็จ: "+(error.message||"กรุณาลองใหม่"));
+  }
+ },true);
  // Return an assigned member to the unassigned pool by dropping it over the member list.
  const warPoolDropZone=$("war-assignment-toolbar");
  warPoolDropZone?.addEventListener("dragover",e=>{
