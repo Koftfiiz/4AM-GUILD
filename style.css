@@ -10462,3 +10462,8 @@ body.activity-lightbox-open{overflow:hidden}
 .pwa-install-guide-done{width:100%;min-height:45px;border:1px solid #c94454;border-radius:10px;background:linear-gradient(135deg,#a92c3d,#721b2a);color:#fff;font-size:15px;font-weight:800}
 body.pwa-install-guide-open{overflow:hidden}
 @media(max-width:480px){.pwa-install-guide{padding:13px}.pwa-install-guide-card{padding:27px 18px 19px}.pwa-install-guide-card h2{font-size:19px}}
+
+
+/* Guild War: click-to-assign accessibility */
+#page-war .war-quick-assign-hint{margin:0 0 10px;padding:9px 12px;border:1px dashed rgba(255,85,105,.48);border-radius:7px;color:#f0c3ca;font-size:14px}
+#page-war [data-war-pool-member].is-war-quick-selected,#page-war [data-war-reserve-member].is-war-quick-selected{outline:2px solid #ff536b;outline-offset:2px;box-shadow:0 0 0 4px rgba(255,83,107,.16)}
