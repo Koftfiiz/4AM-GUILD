@@ -10467,3 +10467,9 @@ body.pwa-install-guide-open{overflow:hidden}
 /* Guild War: click-to-assign accessibility */
 #page-war .war-quick-assign-hint{margin:0 0 10px;padding:9px 12px;border:1px dashed rgba(255,85,105,.48);border-radius:7px;color:#f0c3ca;font-size:14px}
 #page-war [data-war-pool-member].is-war-quick-selected,#page-war [data-war-reserve-member].is-war-quick-selected{outline:2px solid #ff536b;outline-offset:2px;box-shadow:0 0 0 4px rgba(255,83,107,.16)}
+
+/* Guild War reserve card: explicit one-click return to FILTER BY CLASS. */
+#page-war .war-reserve-return-arrow{display:inline-grid;place-items:center;flex:0 0 32px;width:32px;height:32px;margin-left:5px;border:1px solid rgba(239,83,104,.72);border-radius:7px;background:rgba(112,18,34,.34);color:#ff9aaa;font-size:22px;font-weight:900;line-height:1;cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
+#page-war .war-reserve-return-arrow:hover{background:rgba(180,30,52,.5);border-color:#ff7187;transform:translateY(-1px)}
+#page-war .war-reserve-return-arrow:focus-visible{outline:2px solid #ff9aaa;outline-offset:2px}
+#page-war .war-reserve-return-arrow.is-saving{opacity:.5;pointer-events:none}
