@@ -5401,11 +5401,13 @@ async function loadSelectedWarEvent(eventId){
  ]);
  if(p.error){console.error("War party loading error:",p.error);currentWarParties=[];currentWarPartyAssignments=[];alert("โหลดรายชื่อปาร์ตี้ไม่สำเร็จ: "+p.error.message);return;}
  if(snapshot.error)console.error("War roster snapshot error:",snapshot.error);
- const reserveSelection=isSignupClosed?await supabaseClient.from("war_event_roster_snapshots").select("member_id,reserve_selected").eq("event_id",eventId):{data:[],error:null};
+ const reserveSelection=isSignupClosed?await supabaseClient.from("war_event_roster_snapshots").select("*").eq("event_id",eventId):{data:[],error:null};
  if(reserveSelection.error)console.error("War reserve selection loading error:",reserveSelection.error);
  const reserveSelectedIds=new Set((reserveSelection.data||[]).filter(row=>row.reserve_selected===true).map(row=>row.member_id));
  currentWarParties=p.data||[];warAssignmentSignups=s.error?[]:(s.data||[]);warAssignmentLeaves=l.error?[]:(l.data||[]);
- warAssignmentRosterSnapshot=snapshot.error?[]:(snapshot.data||[]).map(row=>({...row,reserve_selected:reserveSelectedIds.has(row.member_id)}));
+ // Read the complete persisted snapshot row as the canonical source. The capture RPC
+ // return shape omits reserve_selected and can be stale relative to manual reserve moves.
+ warAssignmentRosterSnapshot=isSignupClosed&&!reserveSelection.error?(reserveSelection.data||[]):(snapshot.error?[]:(snapshot.data||[]).map(row=>({...row,reserve_selected:reserveSelectedIds.has(row.member_id)})));
  warAssignmentAbsentees=warAssignmentRosterSnapshot.filter(x=>x.roster_status==="absent").map(x=>x.member_id);
  currentWarPartyAssignments=currentWarParties.flatMap(party=>(party.war_party_members||[]).map(member=>({...member,party_id:party.id,raid:party.raid,party_number:party.party_number})));
  renderWarAssignmentToolbar(getWarEventConfig(event).raidCount);renderAllWarParties();
