@@ -10391,7 +10391,7 @@ body.activity-lightbox-open{overflow:hidden}
 .war-reserve-members { display: grid; grid-template-columns: repeat(5, minmax(260px, 1fr)); gap: 8px; align-items: stretch; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: thin; }
 #page-war .war-reserve-member { width: 100%; min-width: 260px; min-height: 64px; justify-content: flex-start; text-align: left; cursor: grab; }
 #page-war .war-reserve-member .war-member-identity { min-width: 0; flex: 1 1 auto; }
-#page-war .war-reserve-member .war-member-skills { margin-right: 26px; }
+#page-war .war-reserve-member .war-member-skills { margin-right: 0; }
 #page-war .war-reserve-member .slot-member-name { overflow-wrap: anywhere; }
 #page-war .war-reserve-member .war-member-slot-edit { white-space: nowrap; }
 #page-war .war-reserve-assignment-status{display:block;margin-top:4px;font-size:14px;font-weight:750;line-height:1.3;white-space:normal}#page-war .war-reserve-assignment-status.is-assigned{color:#f0bdc5}#page-war .war-reserve-assignment-status.is-unassigned{color:#9fd8b4}#page-war .war-reserve-member.is-already-assigned{cursor:default;opacity:.88}#page-war .war-reserve-member.is-already-assigned .war-member-slot-edit{display:none}
@@ -10470,7 +10470,7 @@ body.pwa-install-guide-open{overflow:hidden}
 #page-war [data-war-pool-member].is-war-quick-selected,#page-war [data-war-reserve-member].is-war-quick-selected{outline:2px solid #ff536b;outline-offset:2px;box-shadow:0 0 0 4px rgba(255,83,107,.16)}
 
 /* Guild War reserve card: explicit one-click return to FILTER BY CLASS. */
-#page-war .war-reserve-return-arrow{position:absolute;top:4px;right:5px;z-index:2;display:grid;place-items:center;width:21px;height:21px;padding:0;border:1px solid rgba(239,83,104,.62);border-radius:5px;background:rgba(65,10,20,.92);color:#ff9aaa;font-size:15px;font-weight:900;line-height:1;cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
+#page-war .war-reserve-return-arrow{position:absolute;top:4px;right:4px;z-index:3;display:grid;place-items:center;width:21px;height:21px;padding:0;border:1px solid rgba(239,83,104,.72);border-radius:5px;background:rgba(65,10,20,.96);color:#ff9aaa;font-size:15px;font-weight:900;line-height:1;cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
 #page-war .war-reserve-return-arrow:hover{background:rgba(180,30,52,.92);border-color:#ff7187;transform:translateY(-1px)}
 #page-war .war-reserve-return-arrow:focus-visible{outline:2px solid #ff9aaa;outline-offset:2px}
 #page-war .war-reserve-return-arrow.is-saving{opacity:.5;pointer-events:none}
