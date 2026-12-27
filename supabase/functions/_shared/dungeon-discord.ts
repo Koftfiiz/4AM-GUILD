@@ -18,10 +18,12 @@ export function formatDungeonTime(value: string | null | undefined): string {
 
 export function getDungeonForumPostTitle(eventRow: Record<string, any>): string {
   const dungeon = String(eventRow.dungeon_name || "ลงดันประจำสัปดาห์").trim();
+  const date = formatDungeonDate(eventRow.event_date);
+  const shortDate = date === "—" ? date : date.slice(0, 6) + date.slice(-2);
   const boss = String(eventRow.boss_name || "").trim();
-  const title = (boss ? dungeon + " · " + boss : dungeon)
-    .replace(/[\\r\n\\t]+/g, " ")
-    .replace(/\\s{2,}/g, " ")
+  const title = [dungeon, shortDate, boss].filter(Boolean).join(" · ")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s{2,}/g, " ")
     .trim();
   return title.slice(0, 100) || "ลงดันประจำสัปดาห์";
 }
