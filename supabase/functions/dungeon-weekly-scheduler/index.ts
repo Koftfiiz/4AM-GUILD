@@ -44,21 +44,71 @@ function thaiDate(value: string) {
   return year && month && day ? day + "/" + month + "/" + year : "—";
 }
 
+function bangkokClock(value: string | null | undefined) {
+  if (!value) return "19:00";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+  }).formatToParts(new Date(value));
+  const values: Record<string, string> = {};
+  for (const part of parts) values[part.type] = part.value;
+  const clock = (values.hour || "19") + ":" + (values.minute || "00");
+  return clock > "05:00" ? clock : "19:00";
+}
+
+async function weeklyTemplate(admin: ReturnType<typeof createClient>, monday: string) {
+  const result = await admin.from("dungeon_events")
+    .select("dungeon_name,boss_name,description,signup_closes_at")
+    .not("weekly_start_date", "is", null)
+    .lt("weekly_start_date", monday)
+    .order("weekly_start_date", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (result.error) throw new Error("Unable to load previous weekly Dungeon template: " + result.error.message);
+  return result.data;
+}
+
 async function ensureWeeklyDraft(admin: ReturnType<typeof createClient>) {
   const monday = weeklyDraftStartDate();
+  // One-time transition: 28 Dec 2026 remains at 05:00; all following Mondays open at 00:00 Bangkok time.
+  const openingClock = monday === "2026-12-28" ? "05:00" : "00:00";
+  const opensAt = new Date(monday + "T" + openingClock + ":00+07:00").toISOString();
   const existing = await admin.from("dungeon_events")
-    .select("id,status")
+    .select("id,status,signup_opens_at,signup_closes_at,is_published")
     .eq("weekly_start_date", monday)
     .maybeSingle();
   if (existing.error) throw new Error("Unable to check weekly Dungeon draft: " + existing.error.message);
-  if (existing.data) return { created: false, event_id: existing.data.id, weekly_start_date: monday };
 
+  if (existing.data) {
+    if (existing.data.status !== "draft") {
+      return { created: false, event_id: existing.data.id, weekly_start_date: monday };
+    }
+    const patch: Record<string, unknown> = {
+      signup_opens_at: opensAt,
+      is_published: true,
+      updated_at: new Date().toISOString()
+    };
+    if (!existing.data.signup_closes_at || new Date(existing.data.signup_closes_at).getTime() <= new Date(opensAt).getTime()) {
+      const template = await weeklyTemplate(admin, monday);
+      const closeClock = bangkokClock(template?.signup_closes_at);
+      patch.signup_closes_at = new Date(monday + "T" + closeClock + ":00+07:00").toISOString();
+    }
+    const updated = await admin.from("dungeon_events").update(patch).eq("id", existing.data.id);
+    if (updated.error) throw new Error("Unable to schedule weekly Dungeon event: " + updated.error.message);
+    return { created: false, event_id: existing.data.id, weekly_start_date: monday, scheduled: true };
+  }
+
+  const template = await weeklyTemplate(admin, monday);
+  const closeClock = bangkokClock(template?.signup_closes_at);
   const inserted = await admin.from("dungeon_events").insert({
-    dungeon_name: "ลงดันประจำสัปดาห์",
+    dungeon_name: String(template?.dungeon_name || "ลงดันประจำสัปดาห์"),
+    boss_name: template?.boss_name || null,
+    description: template?.description || null,
     event_date: monday,
     weekly_start_date: monday,
+    signup_opens_at: opensAt,
+    signup_closes_at: new Date(monday + "T" + closeClock + ":00+07:00").toISOString(),
     status: "draft",
-    is_published: false
+    is_published: true
   }).select("id").single();
 
   if (inserted.error) {
@@ -75,7 +125,7 @@ async function ensureWeeklyDraft(admin: ReturnType<typeof createClient>) {
     throw new Error("Unable to create weekly Dungeon draft: " + inserted.error.message);
   }
 
-  return { created: true, event_id: inserted.data.id, weekly_start_date: monday };
+  return { created: true, event_id: inserted.data.id, weekly_start_date: monday, scheduled: true };
 }
 
 async function discordError(response: Response, label: string) {
@@ -284,7 +334,7 @@ Deno.serve(async (request: Request) => {
             {
               method: "PATCH",
               headers: discordHeaders,
-              body: JSON.stringify({ embeds: [embed], components, allowed_mentions: { parse: [] } })
+              body: JSON.stringify({ embeds: embed, components, allowed_mentions: { parse: [] } })
             }
           );
           if (!patch.ok) throw new Error(await discordError(patch, "Discord signup Embed update failed"));
@@ -337,7 +387,7 @@ Deno.serve(async (request: Request) => {
               {
                 method: "PATCH",
                 headers: discordHeaders,
-                body: JSON.stringify({ embeds: [embed], components, allowed_mentions: { parse: [] } })
+                body: JSON.stringify({ embeds: embed, components, allowed_mentions: { parse: [] } })
               }
             );
             if (!patch.ok) throw new Error(await discordError(patch, "Existing Dungeon Forum post recovery failed"));
@@ -350,7 +400,7 @@ Deno.serve(async (request: Request) => {
                 auto_archive_duration: 10080,
                 ...(requiredForumTag ? { applied_tags: [String(requiredForumTag.id)] } : {}),
                 message: {
-                  embeds: [embed],
+                  embeds: embed,
                   components,
                   allowed_mentions: { parse: [] }
                 }
