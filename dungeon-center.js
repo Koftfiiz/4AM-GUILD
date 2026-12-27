@@ -347,7 +347,9 @@ S.rounds=r.data||[];S.publicRoster=p.data||[];S.myAssignments=m.data||[];
 }else{S.rounds=[];S.publicRoster=[];S.myAssignments=[];}
 render();msg("");
 }catch(e){msg("โหลดข้อมูลไม่สำเร็จ: "+e.message,true);}
-x.textContent += `
+const dungeonLayoutStyle=$("dc-layout-style")||document.createElement("style");
+dungeonLayoutStyle.id="dc-layout-style";
+dungeonLayoutStyle.textContent = `
 #page-dungeon-center .dc-party-event-grid{grid-template-columns:minmax(0,1fr)!important;width:100%;align-items:stretch}
 #page-dungeon-center .dc-war-event-card{width:100%;max-width:none;box-sizing:border-box}
 #page-dungeon-center .dc-round-board-head{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
@@ -414,6 +416,7 @@ x.textContent += `
 }
 
 `;
+document.head.appendChild(dungeonLayoutStyle);
 
 }
 function render(){ensure();document.querySelectorAll("[data-dct]").forEach(b=>b.classList.toggle("active",b.dataset.dct===S.tab));const h=$("dc-view");if(!h)return;if(S.tab==="check")checkRounds(h);else if(S.tab==="signup")eventManagement(h);else partyManagement(h);}
