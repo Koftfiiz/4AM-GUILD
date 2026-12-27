@@ -16,14 +16,30 @@ export function formatDungeonTime(value: string | null | undefined): string {
   return String(value || "").slice(0, 5);
 }
 
+export function formatDungeonDateTime(value: string | null | undefined): string {
+  if (!value) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Bangkok",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(new Date(value));
+  const fields: Record<string, string> = {};
+  for (const part of parts) fields[part.type] = part.value;
+  return fields.day + "/" + fields.month + "/" + fields.year + " " + fields.hour + ":" + fields.minute;
+}
+
 export function getDungeonForumPostTitle(eventRow: Record<string, any>): string {
   const dungeon = String(eventRow.dungeon_name || "ลงดันประจำสัปดาห์").trim();
-  const date = formatDungeonDate(eventRow.event_date);
-  const shortDate = date === "—" ? date : date.slice(0, 6) + date.slice(-2);
+  const parts = String(eventRow.event_date || "").slice(0, 10).split("-");
+  const date = parts.length === 3 ? parts[2] + "/" + parts[1] + "/" + parts[0].slice(-2) : "";
   const boss = String(eventRow.boss_name || "").trim();
-  const title = [dungeon, shortDate, boss].filter(Boolean).join(" · ")
-    .replace(/[\r\n\t]+/g, " ")
-    .replace(/\s{2,}/g, " ")
+  const title = [dungeon, date, boss].filter(Boolean).join(" · ")
+    .replace(/[\\r\n\\t]+/g, " ")
+    .replace(/\\s{2,}/g, " ")
     .trim();
   return title.slice(0, 100) || "ลงดันประจำสัปดาห์";
 }
@@ -35,10 +51,15 @@ export function buildDungeonSignupEmbed(
   signups: Array<Record<string, any>> = []
 ) {
   const boss = String(eventRow.boss_name || "").trim().slice(0, 100);
+  const eventDetail = String(eventRow.description || "").trim().slice(0, 900);
+  const closeAt = eventRow.signup_closes_at ? formatDungeonDateTime(eventRow.signup_closes_at) : "";
   const description = [
     boss ? "👹 บอส: **" + boss + "**　　📅 **" + formatDungeonDate(eventRow.event_date) + "**" : "📅 **" + formatDungeonDate(eventRow.event_date) + "**",
+    ...(eventDetail ? ["", eventDetail] : []),
+    ...(closeAt ? ["", "⏳ ปิดรับสมัคร: **" + closeAt + " น.**"] : []),
     "",
     "สมาชิกกดปุ่มด้านล่างเพื่อลงชื่อ",
+    ...(closed ? ["", "🔒 **ปิดรับสมัครแล้ว**"] : []),
     "",
     "**รายชื่อคนลงดัน**"
   ].join("\n");
@@ -99,7 +120,7 @@ export function buildDungeonSignupEmbed(
   const embeds: Array<Record<string, any>> = columnPairs.map(([leftValue, rightValue], index) => ({
     title: index ? "รายชื่อคนลงดัน (ต่อ)" : "ลงดันประจำสัปดาห์",
     ...(index ? {} : {
-      description: description + (closed ? "\\n\\n🔒 **ปิดรับสมัครแล้ว**" : ""),
+      description,
       image: { url: DUNGEON_ATTENDANCE_IMAGE },
       footer: { text: footerText }
     }),
