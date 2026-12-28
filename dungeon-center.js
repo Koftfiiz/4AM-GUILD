@@ -638,7 +638,7 @@ const q=await db().from("dungeon_rounds").update({start_time:time,published_at:n
 if(q.error)throw q.error;
 return true;
 }
-if(!document.getElementById("dc-slot-picker-style")){const st=document.createElement("style");st.id="dc-slot-picker-style";st.textContent='.dc-drop-slot{cursor:pointer;width:100%;text-align:left}.dc-drop-slot:not(.is-filled){border:1px dashed rgba(220,65,80,.65)}.dc-slot-picker[hidden]{display:none!important}.dc-slot-picker{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.72)}.dc-slot-picker-dialog{width:min(540px,100%);max-height:80vh;display:flex;flex-direction:column;gap:12px;padding:18px;background:#151515;border:1px solid #87313d;border-radius:12px}.dc-slot-picker-dialog header{display:flex;justify-content:space-between;align-items:center}.dc-slot-picker-list{overflow:auto;display:flex;flex-direction:column;gap:6px}.dc-slot-picker-member{display:flex;align-items:center;gap:10px;padding:10px;background:#222;color:#fff;border:1px solid #444;border-radius:8px;text-align:left}.dc-slot-picker-member img{width:28px;height:28px}.dc-slot-picker-member span{display:flex;flex:1;flex-direction:column}.dc-slot-picker-member small,.dc-slot-picker-member em{color:#aaa;font-size:12px}.dc-slot-picker-member em{font-style:normal}.dc-slot-picker-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.dc-slot-picker-footer .dc-muted{font-size:12px}.dc-slot-picker-footer .danger{border-color:#a33b49;color:#ff9ba6}';document.head.appendChild(st);}function renderAllPartyRounds(h){
+if(!document.getElementById("dc-slot-picker-style")){const st=document.createElement("style");st.id="dc-slot-picker-style";st.textContent='.dc-drop-slot{cursor:pointer;width:100%;text-align:left}.dc-drop-slot:not(.is-filled){border:1px dashed rgba(220,65,80,.65)}.dc-slot-picker[hidden]{display:none!important}.dc-slot-picker{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;padding:16px;background:rgba(0,0,0,.72)}.dc-slot-picker-dialog{width:min(540px,100%);max-height:80vh;display:flex;flex-direction:column;gap:12px;padding:18px;background:#151515;border:1px solid #87313d;border-radius:12px}.dc-slot-picker-dialog header{display:flex;justify-content:space-between;align-items:center}.dc-slot-picker-list{overflow:auto;display:flex;flex-direction:column;gap:6px}.dc-slot-picker-member{display:flex;align-items:center;gap:10px;padding:10px;background:#222;color:#fff;border:1px solid #444;border-radius:8px;text-align:left}.dc-slot-picker-member img{width:28px;height:28px}.dc-slot-picker-member span{display:flex;flex:1;flex-direction:column}.dc-slot-picker-member small,.dc-slot-picker-member em{color:#aaa;font-size:12px}.dc-slot-picker-member em{font-style:normal}.dc-slot-picker-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.dc-slot-picker-footer .dc-muted{font-size:12px}.dc-slot-picker-footer .danger{border-color:#a33b49;color:#ff9ba6}.dc-slot-picker-footer [data-slot-picker-remove][hidden]{display:none!important}.dc-slot-picker-footer [data-slot-picker-remove]:not([hidden]){display:inline-flex!important;visibility:visible!important;opacity:1!important}';document.head.appendChild(st);}function renderAllPartyRounds(h){
 const active=S.signups.filter(x=>x.event_id===S.event.id&&x.status==="registered").sort((a,b)=>Number(a.queue_position)-Number(b.queue_position));
 const slotsFor=id=>S.roundSlots[id]||(S.roundSlots[id]={});
 const assignments=new Map();
@@ -652,11 +652,11 @@ const pool=filtered.map(x=>{
 const assigned=assignments.get(x.id);
 const round=assigned?S.rounds.find(r=>r.id===assigned.roundId):null;
 const status=assigned?'รอบ '+String(round?.round_number||"—")+' (P'+assigned.partyNumber+')':"ยังไม่จัด";
-return '<button class="dc-assignment-member-pill '+(assigned?'is-assigned':'')+' '+(S.selectedSignupId===x.id?"is-selected":"")+'" type="button" '+(assigned?'disabled':'')+' style="--cc:'+((C[x.game_class_snapshot]||["#888"])[0])+'" '+(assigned?'':'data-dc-pool-member="'+x.id+'"')+'><img src="'+icon(x.game_class_snapshot)+'" alt=""><span>'+esc(x.character_name_snapshot)+'</span><small>'+status+'</small></button>';
+return '<button class="dc-assignment-member-pill '+(assigned?'is-assigned':'')+' '+(S.selectedSignupId===x.id?"is-selected":"")+'" type="button" draggable="'+(!assigned)+'" '+(assigned?'disabled':'')+' style="--cc:'+((C[x.game_class_snapshot]||["#888"])[0])+'" '+(assigned?'':'data-dc-pool-member="'+x.id+'"')+'><img src="'+icon(x.game_class_snapshot)+'" alt=""><span>'+esc(x.character_name_snapshot)+'</span><small>'+status+'</small></button>';
 }).join("")||'<p class="dc-empty">ไม่พบสมาชิกที่ตรงกับตัวกรอง</p>';
 function slot(r,p,n){
 const slots=slotsFor(r.id),key=p+":"+n,id=slots[key]||"",s=active.find(x=>x.id===id);
-return '<button type="button" class="dc-drop-slot '+(s?'is-filled':'')+'" style="--cc:'+((C[s?.game_class_snapshot]||["#888"])[0])+'" data-dc-drop-slot="'+r.id+'|'+key+'"'+(s?' data-dc-assigned-member="'+s.id+'" data-source-round="'+r.id+'" data-source-slot="'+key+'"':'')+'>'+(s?'<img src="'+icon(s.game_class_snapshot)+'" alt=""><span class="dc-drop-slot-identity"><strong>'+esc(s.character_name_snapshot)+'</strong><small>'+esc(s.dps_text||"—")+'</small></span>':'<span class="dc-slot-empty">＋ เลือกสมาชิก</span>')+'</button>';
+return '<button type="button" draggable="'+!!s+'" class="dc-drop-slot '+(s?'is-filled':'')+'" style="--cc:'+((C[s?.game_class_snapshot]||["#888"])[0])+'" data-dc-drop-slot="'+r.id+'|'+key+'"'+(s?' data-dc-assigned-member="'+s.id+'" data-source-round="'+r.id+'" data-source-slot="'+key+'"':'')+'>'+(s?'<img src="'+icon(s.game_class_snapshot)+'" alt=""><span class="dc-drop-slot-identity"><strong>'+esc(s.character_name_snapshot)+'</strong><small>'+esc(s.dps_text||"—")+'</small></span>':'<span class="dc-slot-empty">＋ เลือกสมาชิก</span>')+'</button>';
 }
 function partyCard(r,p){
 const slots=slotsFor(r.id);
@@ -676,101 +676,81 @@ b.addEventListener("click",()=>{if(S.suppressNextPoolClick){S.suppressNextPoolCl
 
 const picker=h.querySelector("#dc-slot-picker"),pickerList=h.querySelector("#dc-slot-picker-list"),pickerSearch=h.querySelector("#dc-slot-picker-search"),pickerRemove=h.querySelector("[data-slot-picker-remove]");let pickerTarget=null;
 function closePicker(){if(picker)picker.hidden=true;pickerTarget=null;}
-function showPickerList(){const q=String(pickerSearch?.value||"").toLowerCase().trim(),used=new Map();Object.entries(S.roundSlots).forEach(([rid,slots])=>Object.entries(slots||{}).forEach(([key,id])=>{if(id)used.set(id,{rid,key});}));const list=active.filter(x=>!q||String(x.character_name_snapshot||"").toLowerCase().includes(q));pickerList.innerHTML=list.map(x=>{const w=used.get(x.id),rr=w&&S.rounds.find(z=>z.id===w.rid);return '<button type="button" class="dc-slot-picker-member" data-pick-id="'+x.id+'"><img src="'+icon(x.game_class_snapshot)+'" alt=""><span>'+esc(x.character_name_snapshot)+'<small>'+esc(x.dps_text||"—")+'</small></span><em>'+(w?'อยู่รอบ '+String(rr?.round_number||"—")+' · P'+w.key.split(":")[0]:'ยังไม่จัด')+'</em></button>';}).join("")||'<p class="dc-empty">ไม่พบรายชื่อ</p>';if(pickerRemove){const current=pickerTarget?slotsFor(pickerTarget.rid)[pickerTarget.key]:"";pickerRemove.hidden=!current;}pickerList.querySelectorAll("[data-pick-id]").forEach(btn=>btn.addEventListener("click",()=>{const id=btn.dataset.pickId;if(!pickerTarget)return;Object.values(S.roundSlots).forEach(slots=>Object.keys(slots||{}).forEach(k=>{if(slots[k]===id)delete slots[k];}));slotsFor(pickerTarget.rid)[pickerTarget.key]=id;closePicker();renderAllPartyRounds(h);}));}
+function showPickerList(){const q=String(pickerSearch?.value||"").toLowerCase().trim(),used=new Map();Object.entries(S.roundSlots).forEach(([rid,slots])=>Object.entries(slots||{}).forEach(([key,id])=>{if(id)used.set(id,{rid,key});}));const list=active.filter(x=>!q||String(x.character_name_snapshot||"").toLowerCase().includes(q));pickerList.innerHTML=list.map(x=>{const w=used.get(x.id),rr=w&&S.rounds.find(z=>z.id===w.rid);return '<button type="button" class="dc-slot-picker-member" data-pick-id="'+x.id+'"><img src="'+icon(x.game_class_snapshot)+'" alt=""><span>'+esc(x.character_name_snapshot)+'<small>'+esc(x.dps_text||"—")+'</small></span><em>'+(w?'อยู่รอบ '+String(rr?.round_number||"—")+' · P'+w.key.split(":")[0]:'ยังไม่จัด')+'</em></button>';}).join("")||'<p class="dc-empty">ไม่พบรายชื่อ</p>';if(pickerRemove){const current=pickerTarget?slotsFor(pickerTarget.rid)[pickerTarget.key]:"";pickerRemove.hidden=!current;pickerRemove.style.display=current?"inline-flex":"none";pickerRemove.disabled=!current;}pickerList.querySelectorAll("[data-pick-id]").forEach(btn=>btn.addEventListener("click",()=>{const id=btn.dataset.pickId;if(!pickerTarget)return;Object.values(S.roundSlots).forEach(slots=>Object.keys(slots||{}).forEach(k=>{if(slots[k]===id)delete slots[k];}));slotsFor(pickerTarget.rid)[pickerTarget.key]=id;closePicker();renderAllPartyRounds(h);}));}
 
 if(h.__dcSlotClickHandler)h.removeEventListener("click",h.__dcSlotClickHandler,true);
 h.__dcSlotClickHandler=ev=>{const b=ev.target.closest("[data-dc-drop-slot]");if(!b||!h.contains(b))return;ev.preventDefault();ev.stopPropagation();const [rid,key]=b.dataset.dcDropSlot.split("|");pickerTarget={rid,key};if(!picker||!pickerSearch||!pickerList){msg("เปิดหน้าต่างเลือกสมาชิกไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ",true);return;}pickerSearch.value="";showPickerList();picker.hidden=false;pickerSearch.focus();};
 h.addEventListener("click",h.__dcSlotClickHandler,true);
-pickerSearch.addEventListener("input",showPickerList);picker.querySelectorAll("[data-slot-picker-close]").forEach(b=>b.addEventListener("click",closePicker));pickerRemove?.addEventListener("click",()=>{if(!pickerTarget)return;const current=slotsFor(pickerTarget.rid)[pickerTarget.key];if(!current)return;if(!confirm("ยืนยันนำสมาชิกออกจากตี้? สมาชิกจะกลับไปอยู่ในรายชื่อที่ยังไม่จัด"))return;delete slotsFor(pickerTarget.rid)[pickerTarget.key];closePicker();renderAllPartyRounds(h);});
+pickerSearch.addEventListener("input",showPickerList);picker.querySelectorAll("[data-slot-picker-close]").forEach(b=>b.addEventListener("click",closePicker));pickerRemove?.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();if(!pickerTarget)return;const current=slotsFor(pickerTarget.rid)[pickerTarget.key];if(!current)return;if(!confirm("ยืนยันนำสมาชิกออกจากตี้? สมาชิกจะกลับไปอยู่ในรายชื่อที่ยังไม่จัด"))return;delete slotsFor(pickerTarget.rid)[pickerTarget.key];closePicker();renderAllPartyRounds(h);});
 
-  if(h.__dcPointerDragCleanup)h.__dcPointerDragCleanup();
-  let pointerDrag=null,dragGhost=null,hoverSlot=null;
-  const clearPointerDrag=()=>{
-    if(dragGhost){dragGhost.remove();dragGhost=null;}
-    if(hoverSlot){hoverSlot.classList.remove("is-over");hoverSlot=null;}
+  if(h.__dcNativeDragCleanup)h.__dcNativeDragCleanup();
+  let nativeDrag=null,dragOverTarget=null;
+  const clearNativeDrag=()=>{
+    if(dragOverTarget){dragOverTarget.classList.remove("is-over","is-drop-active");dragOverTarget=null;}
     h.querySelectorAll(".is-pointer-dragging").forEach(x=>x.classList.remove("is-pointer-dragging"));
-    pointerDrag=null;S.dragPayload=null;
+    nativeDrag=null;S.dragPayload=null;
   };
-  const onPointerDown=ev=>{
-    if(ev.button!==0)return;
-    const target=ev.target instanceof Element?ev.target:ev.target?.parentElement;const source=target?.closest("[data-dc-pool-member],[data-dc-assigned-member]");
-    if(!source||!h.contains(source)||source.disabled)return;
+  const onNativeDragStart=ev=>{
+    const target=ev.target instanceof Element?ev.target:ev.target?.parentElement;
+    const source=target?.closest("[data-dc-pool-member],[data-dc-assigned-member]");
+    if(!source||!h.contains(source)||source.disabled){ev.preventDefault();return;}
     const signupId=source.dataset.dcPoolMember||source.dataset.dcAssignedMember;
-    if(!signupId)return;
-    pointerDrag={pointerId:ev.pointerId,signupId,sourceRound:source.dataset.sourceRound||null,sourceSlot:source.dataset.sourceSlot||null,startX:ev.clientX,startY:ev.clientY,source,started:false};
+    if(!signupId){ev.preventDefault();return;}
+    nativeDrag={signupId,sourceRound:source.dataset.sourceRound||null,sourceSlot:source.dataset.sourceSlot||null};
+    S.dragPayload=nativeDrag;
+    source.classList.add("is-pointer-dragging");
+    if(ev.dataTransfer){ev.dataTransfer.effectAllowed="move";ev.dataTransfer.setData("text/plain",signupId);}
   };
-  const onPointerMove=ev=>{
-    if(!pointerDrag||ev.pointerId!==pointerDrag.pointerId)return;
-    const dx=ev.clientX-pointerDrag.startX,dy=ev.clientY-pointerDrag.startY;
-    if(!pointerDrag.started&&Math.hypot(dx,dy)<7)return;
-    if(!pointerDrag.started){
-      pointerDrag.started=true;
-      S.dragPayload={signupId:pointerDrag.signupId,sourceRound:pointerDrag.sourceRound,sourceSlot:pointerDrag.sourceSlot};
-      pointerDrag.source.classList.add("is-pointer-dragging");
-      dragGhost=document.createElement("div");
-      dragGhost.className="dc-drag-ghost";
-      dragGhost.textContent=pointerDrag.source.innerText.trim();
-      document.body.appendChild(dragGhost);
-    }
-    ev.preventDefault();
-    if(dragGhost){dragGhost.style.left=(ev.clientX+14)+"px";dragGhost.style.top=(ev.clientY+14)+"px";}
-    const hit=document.elementFromPoint(ev.clientX,ev.clientY);
-    const next=hit?.closest?.("[data-dc-drop-slot]")||null;
-    if(hoverSlot!==next){if(hoverSlot)hoverSlot.classList.remove("is-over");hoverSlot=next&&h.contains(next)?next:null;if(hoverSlot)hoverSlot.classList.add("is-over");}
-  };
-  const onPointerUp=ev=>{
-    if(!pointerDrag||ev.pointerId!==pointerDrag.pointerId)return;
-    const drag=pointerDrag,wasDragging=drag.started;
-    if(wasDragging){
+  const onNativeDragOver=ev=>{
+    if(!nativeDrag)return;
+    const target=ev.target instanceof Element?ev.target:ev.target?.parentElement;
+    const slot=target?.closest("[data-dc-drop-slot]");
+    const pool=target?.closest("#dc-pool-list,#dc-pool-drop");
+    if(slot||(nativeDrag.sourceRound&&pool)){
       ev.preventDefault();
-      S.suppressNextPoolClick=!drag.sourceRound;
-      const hit=document.elementFromPoint(ev.clientX,ev.clientY);
-      const targetSlot=hit?.closest?.("[data-dc-drop-slot]");
-      if(targetSlot&&h.contains(targetSlot)){
-        const [rid,key]=targetSlot.dataset.dcDropSlot.split("|");
-        const target=slotsFor(rid);
-        if(drag.sourceRound){
-          const source=slotsFor(drag.sourceRound),previous=target[key]||"";
-          if(!(drag.sourceRound===rid&&drag.sourceSlot===key)){
-            target[key]=drag.signupId;
-            if(previous)source[drag.sourceSlot]=previous;else delete source[drag.sourceSlot];
-          }
-        }else if(!target[key])target[key]=drag.signupId;
-        clearPointerDrag();
-        renderAllPartyRounds(h);
-        return;
-      }
-      const poolTarget=hit?.closest?.("#dc-pool-list,#dc-pool-drop");
-      if(drag.sourceRound&&poolTarget&&h.contains(poolTarget)){
-        delete slotsFor(drag.sourceRound)[drag.sourceSlot];
-        clearPointerDrag();
-        S.suppressNextPoolClick=false;
-        renderAllPartyRounds(h);
-        return;
-      }
+      if(ev.dataTransfer)ev.dataTransfer.dropEffect="move";
+      const next=slot||pool;
+      if(dragOverTarget!==next){if(dragOverTarget)dragOverTarget.classList.remove("is-over","is-drop-active");dragOverTarget=next;dragOverTarget.classList.add(slot?"is-over":"is-drop-active");}
     }
-    clearPointerDrag();
   };
-  const onPointerCancel=()=>{if(pointerDrag)clearPointerDrag();};
-  document.addEventListener("pointerdown",onPointerDown,true);
-  document.addEventListener("pointermove",onPointerMove,{passive:false,capture:true});
-  document.addEventListener("pointerup",onPointerUp,true);
-  document.addEventListener("pointercancel",onPointerCancel,true);
-  h.__dcPointerDragCleanup=()=>{
-    document.removeEventListener("pointerdown",onPointerDown,true);
-    document.removeEventListener("pointermove",onPointerMove,true);
-    document.removeEventListener("pointerup",onPointerUp,true);
-    document.removeEventListener("pointercancel",onPointerCancel,true);
-    clearPointerDrag();
+  const onNativeDrop=ev=>{
+    if(!nativeDrag)return;
+    const target=ev.target instanceof Element?ev.target:ev.target?.parentElement;
+    const slot=target?.closest("[data-dc-drop-slot]");
+    const pool=target?.closest("#dc-pool-list,#dc-pool-drop");
+    if(slot&&h.contains(slot)){
+      ev.preventDefault();
+      const [rid,key]=slot.dataset.dcDropSlot.split("|");
+      const dest=slotsFor(rid),previous=dest[key]||"";
+      if(nativeDrag.sourceRound){
+        if(!(nativeDrag.sourceRound===rid&&nativeDrag.sourceSlot===key)){
+          dest[key]=nativeDrag.signupId;
+          const source=slotsFor(nativeDrag.sourceRound);
+          if(previous)source[nativeDrag.sourceSlot]=previous;
+          else delete source[nativeDrag.sourceSlot];
+        }
+      }else if(!previous){dest[key]=nativeDrag.signupId;}
+      clearNativeDrag();renderAllPartyRounds(h);return;
+    }
+    if(pool&&h.contains(pool)&&nativeDrag.sourceRound){
+      ev.preventDefault();
+      delete slotsFor(nativeDrag.sourceRound)[nativeDrag.sourceSlot];
+      clearNativeDrag();renderAllPartyRounds(h);return;
+    }
+  };
+  const onNativeDragEnd=()=>clearNativeDrag();
+  h.addEventListener("dragstart",onNativeDragStart);
+  h.addEventListener("dragover",onNativeDragOver);
+  h.addEventListener("drop",onNativeDrop);
+  h.addEventListener("dragend",onNativeDragEnd);
+  h.__dcNativeDragCleanup=()=>{
+    h.removeEventListener("dragstart",onNativeDragStart);
+    h.removeEventListener("dragover",onNativeDragOver);
+    h.removeEventListener("drop",onNativeDrop);
+    h.removeEventListener("dragend",onNativeDragEnd);
+    clearNativeDrag();
   };
 
-
-["dc-pool-list","dc-pool-drop"].forEach(id=>{
-const target=$(id);if(!target)return;
-target.addEventListener("dragover",ev=>{if(S.dragPayload?.sourceRound){ev.preventDefault();target.classList.add("is-drop-active");}});
-target.addEventListener("dragleave",()=>target.classList.remove("is-drop-active"));
-target.addEventListener("drop",ev=>{ev.preventDefault();target.classList.remove("is-drop-active");if(S.dragPayload?.sourceRound){delete slotsFor(S.dragPayload.sourceRound)[S.dragPayload.sourceSlot];S.dragPayload=null;renderAllPartyRounds(h);}});
-});
 h.querySelectorAll("[data-save-round]").forEach(b=>b.addEventListener("click",async()=>{
 const id=b.dataset.saveRound,slots=slotsFor(id),picks=Object.entries(slots).filter(([,v])=>v),r=S.rounds.find(x=>x.id===id),timeValue=readTimePicker(h,"round",id);
 if(picks.length>12||new Set(picks.map(([,v])=>v)).size!==picks.length){msg("จำนวนสมาชิกเกินกำหนดหรือมีรายชื่อซ้ำ",true);return;}
