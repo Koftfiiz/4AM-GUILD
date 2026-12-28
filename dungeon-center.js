@@ -8,7 +8,7 @@ const S={events:[],event:null,rounds:[],signups:[],publicRoster:[],publishedRoun
 const db=()=>window.supabaseClient;
 const memberId=()=>window.currentMember?.user_id||window.currentUser?.id||"";
 const manager=()=>{const m=window.currentMember||{};return !!window.currentUser&&m.active===true&&m.membership_status==="active"&&["developer","leader","management"].includes(String(m.role||"").toLowerCase())&&!(window.isRolePreviewActive&&window.isRolePreviewActive());};
-const canViewParty=()=>{const m=window.currentMember||{};return !!window.currentUser&&m.active===true&&m.membership_status==="active"&&["admin","management","leader","developer"].includes(String(m.role||"").toLowerCase())&&!(window.isRolePreviewActive&&window.isRolePreviewActive());};
+const canViewParty=()=>{const m=window.currentMember||{};return !!window.currentUser&&m.active===true&&m.membership_status==="active"&&["management","leader","developer"].includes(String(m.role||"").toLowerCase())&&!(window.isRolePreviewActive&&window.isRolePreviewActive());};
 const msg=(s,bad)=>{const n=$("dungeon-status");if(n){n.textContent=s;n.className="dc-status"+(bad?" bad":"");}};
 const date=s=>s?String(s).slice(8,10)+"/"+String(s).slice(5,7)+"/"+String(s).slice(0,4):"—";
 const shortDate=s=>s?String(s).slice(8,10)+"/"+String(s).slice(5,7)+"/"+String(s).slice(2,4):"—";
@@ -558,7 +558,7 @@ function watchPartyRealtime(eventId,h){
  .subscribe();
 }
 function partyManagement(h){
- if(!canViewParty()){h.innerHTML='<section class="dc-panel dc-empty">หน้านี้สำหรับ System Role Admin ขึ้นไปเท่านั้น</section>';return;}
+ if(!canViewParty()){h.innerHTML='<section class="dc-panel dc-empty">หน้านี้สำหรับ Developer, Leader และ Management เท่านั้น</section>';return;}
  if(!S.events.length){h.innerHTML='<section class="dc-panel dc-empty">ยังไม่มีกิจกรรมดันเจี้ยน</section>';return;}
  const today=new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Bangkok"});
  const isPast=e=>String(e.event_date||"").slice(0,10)<today||e.status==="cancelled";
