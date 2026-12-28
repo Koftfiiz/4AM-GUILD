@@ -365,57 +365,44 @@ dungeonLayoutStyle.textContent = `
 #page-dungeon-center .dc-drop-slot.is-dragging{opacity:.45}
 #page-dungeon-center .dc-drop-slot[draggable="true"]>*{pointer-events:none}
 @media(max-width:600px){#page-dungeon-center .dc-round-board-controls{display:grid;grid-template-columns:1fr 1fr;width:100%}#page-dungeon-center .dc-round-board-controls .dc-label{min-width:0;max-width:none}#page-dungeon-center .dc-round-board-actions{gap:10px}#page-dungeon-center .dc-round-board-actions .dc-btn{flex:1;min-width:0}}
-/* Dungeon round cards: keep the title and actions on the first row;
-   put each round's start-time input on its own full-width second row. */
+/* Restore the Dungeon round header layout used on 21/12/2026. */
 #page-dungeon-center .dc-round-board-head{
  display:grid!important;
- grid-template-columns:minmax(0,1fr) auto!important;
+ grid-template-columns:minmax(120px,1fr) minmax(150px,220px)!important;
  grid-template-rows:auto auto!important;
- align-items:center!important;
- column-gap:16px!important;
- row-gap:12px!important;
+ align-items:end!important;
+ gap:12px!important;
 }
 #page-dungeon-center .dc-round-board-summary{
  grid-column:1!important;grid-row:1!important;
  display:flex!important;flex-direction:column!important;
  align-items:flex-start!important;gap:7px!important;min-width:0!important;
 }
-#page-dungeon-center .dc-round-board-summary h3{margin:0!important;line-height:1.35!important}
-#page-dungeon-center .dc-round-board-summary .dc-muted{display:block!important;margin:0!important;line-height:1.5!important}
-#page-dungeon-center .dc-round-board-actions{
- grid-column:2!important;grid-row:1!important;
- display:flex!important;align-items:center!important;justify-content:flex-end!important;
- flex-wrap:nowrap!important;gap:8px!important;min-width:max-content!important;
- margin:0!important;padding:0!important;border:0!important;
-}
-#page-dungeon-center .dc-round-board-actions .dc-btn{
- flex:0 0 auto!important;min-width:0!important;white-space:nowrap!important;
- font-size:14px!important;padding:7px 10px!important;
-}
 #page-dungeon-center .dc-round-board-controls{
- grid-column:1/-1!important;grid-row:2!important;
- display:block!important;width:100%!important;min-width:0!important;
+ grid-column:2!important;grid-row:1!important;
+ display:flex!important;align-items:end!important;gap:14px!important;
+ min-width:0!important;width:100%!important;
 }
 #page-dungeon-center .dc-round-board-controls .dc-label{
- display:grid!important;grid-template-columns:120px minmax(0,1fr)!important;
- align-items:center!important;gap:12px!important;
- width:100%!important;min-width:0!important;max-width:none!important;
- white-space:nowrap!important;font-size:15px!important;
+ display:grid!important;gap:6px!important;width:100%!important;min-width:0!important;
+ max-width:none!important;font-size:15px!important;
 }
 #page-dungeon-center .dc-round-board-controls .dc-time-input{
- display:block!important;box-sizing:border-box!important;
- width:100%!important;min-width:0!important;max-width:none!important;
- min-height:44px!important;padding:10px 13px!important;
- font-size:16px!important;font-variant-numeric:tabular-nums!important;
+ box-sizing:border-box!important;width:100%!important;min-width:0!important;
+ min-height:42px!important;padding:9px 11px!important;font-size:16px!important;
+ font-variant-numeric:tabular-nums!important;letter-spacing:.04em!important;
 }
-@media(max-width:600px){
- #page-dungeon-center .dc-round-board-head{column-gap:8px!important;row-gap:10px!important}
- #page-dungeon-center .dc-round-board-actions{gap:5px!important}
- #page-dungeon-center .dc-round-board-actions .dc-btn{padding:6px 8px!important;font-size:13px!important}
- #page-dungeon-center .dc-round-board-controls .dc-label{grid-template-columns:105px minmax(0,1fr)!important;gap:8px!important}
+#page-dungeon-center .dc-round-board-actions{
+ grid-column:1/-1!important;grid-row:2!important;
+ display:flex!important;align-items:center!important;gap:10px!important;
+ flex-wrap:wrap!important;margin-top:4px!important;padding-top:12px!important;
+ border-top:1px solid rgba(190,45,60,.2)!important;
 }
-
-`;
+@media(max-width:700px){
+ #page-dungeon-center .dc-round-board-head{grid-template-columns:minmax(0,1fr)!important}
+ #page-dungeon-center .dc-round-board-controls{grid-column:1!important;grid-row:2!important}
+ #page-dungeon-center .dc-round-board-actions{grid-column:1!important;grid-row:3!important}
+}`;
 document.head.appendChild(dungeonLayoutStyle);
 
 }
