@@ -668,87 +668,23 @@ h.innerHTML='<div class="dc-party-admin dc-party-admin-stacked"><section class="
 $("dc-pool-search")?.addEventListener("input",ev=>{const pos=ev.target.selectionStart;S.poolSearch=ev.target.value;renderAllPartyRounds(h);const next=$("dc-pool-search");next?.focus();next?.setSelectionRange(pos,pos);});
 h.querySelectorAll("[data-pool-class]").forEach(b=>b.addEventListener("click",()=>{S.poolClass=b.dataset.poolClass;renderAllPartyRounds(h);}));
 
-// Use document-level Pointer Events for drag/drop. This avoids native HTML5
-// drag suppression on buttons and avoids pointer capture hiding the drop target.
-h.querySelectorAll("[data-dc-pool-member],[data-dc-assigned-member]").forEach(el=>{
- el.setAttribute("draggable","false");
- el.style.touchAction="none";
- el.style.userSelect="none";
+h.querySelectorAll("[data-dc-pool-member]").forEach(b=>{
+b.addEventListener("click",()=>{S.selectedSignupId=S.selectedSignupId===b.dataset.dcPoolMember?null:b.dataset.dcPoolMember;renderAllPartyRounds(h);});
+b.addEventListener("dragstart",ev=>{S.dragPayload={signupId:b.dataset.dcPoolMember,sourceRound:null,sourceSlot:null};ev.dataTransfer.effectAllowed="move";ev.dataTransfer.setData("text/plain",b.dataset.dcPoolMember);});
 });
-h.addEventListener("click",ev=>{
- const member=ev.target.closest?.("[data-dc-pool-member]");
- if(member&&h.contains(member)){
-  S.selectedSignupId=S.selectedSignupId===member.dataset.dcPoolMember?null:member.dataset.dcPoolMember;
-  renderAllPartyRounds(h);
-  return;
- }
- const slot=ev.target.closest?.("[data-dc-drop-slot]");
- if(slot&&h.contains(slot)&&S.selectedSignupId){
-  const [targetRound,targetSlot]=slot.dataset.dcDropSlot.split("|");
-  slotsFor(targetRound)[targetSlot]=S.selectedSignupId;
-  S.selectedSignupId=null;
-  renderAllPartyRounds(h);
- }
+h.querySelectorAll("[data-dc-assigned-member]").forEach(b=>{b.addEventListener("dragstart",ev=>{S.dragPayload={signupId:b.dataset.dcAssignedMember,sourceRound:b.dataset.sourceRound,sourceSlot:b.dataset.sourceSlot};b.classList.add("is-dragging");ev.dataTransfer.effectAllowed="move";ev.dataTransfer.setData("text/plain",b.dataset.dcAssignedMember);});b.addEventListener("dragend",()=>{b.classList.remove("is-dragging");S.dragPayload=null;});});
+h.querySelectorAll("[data-dc-drop-slot]").forEach(b=>{
+b.addEventListener("click",()=>{if(!S.selectedSignupId)return;const [targetRound,targetSlot]=b.dataset.dcDropSlot.split("|");slotsFor(targetRound)[targetSlot]=S.selectedSignupId;S.selectedSignupId=null;renderAllPartyRounds(h);});
+b.addEventListener("dragover",ev=>{ev.preventDefault();b.classList.add("is-over");});
+b.addEventListener("dragleave",()=>b.classList.remove("is-over"));
+b.addEventListener("drop",ev=>{ev.preventDefault();b.classList.remove("is-over");const payload=S.dragPayload;if(!payload)return;const [targetRound,targetSlot]=b.dataset.dcDropSlot.split("|");const targetSlots=slotsFor(targetRound);if(payload.sourceRound){const sourceSlots=slotsFor(payload.sourceRound);const previous=targetSlots[targetSlot]||"";targetSlots[targetSlot]=payload.signupId;sourceSlots[payload.sourceSlot]=previous;}else{if(targetSlots[targetSlot]){msg("ช่องนี้มีสมาชิกอยู่แล้ว กรุณาเลือกช่องว่าง",true);return;}targetSlots[targetSlot]=payload.signupId;}S.dragPayload=null;renderAllPartyRounds(h);});
 });
-h.addEventListener("pointerdown",ev=>{
- const el=ev.target.closest?.("[data-dc-pool-member],[data-dc-assigned-member]");
- if(!el||!h.contains(el)|| (ev.pointerType==="mouse"&&ev.button!==0))return;
- const isAssigned=el.hasAttribute("data-dc-assigned-member");
- S.dragPayload=isAssigned
-  ?{signupId:el.dataset.dcAssignedMember,sourceRound:el.dataset.sourceRound,sourceSlot:el.dataset.sourceSlot}
-  :{signupId:el.dataset.dcPoolMember,sourceRound:null,sourceSlot:null};
- S.pointerPartyDrag={pointerId:ev.pointerId,x:ev.clientX,y:ev.clientY,moved:false,host:h};
+["dc-pool-list","dc-pool-drop"].forEach(id=>{
+const target=$(id);if(!target)return;
+target.addEventListener("dragover",ev=>{if(S.dragPayload?.sourceRound){ev.preventDefault();target.classList.add("is-drop-active");}});
+target.addEventListener("dragleave",()=>target.classList.remove("is-drop-active"));
+target.addEventListener("drop",ev=>{ev.preventDefault();target.classList.remove("is-drop-active");if(S.dragPayload?.sourceRound){delete slotsFor(S.dragPayload.sourceRound)[S.dragPayload.sourceSlot];S.dragPayload=null;renderAllPartyRounds(h);}});
 });
-if(!S.partyPointerBound){
- S.partyPointerBound=true;
- document.addEventListener("pointermove",ev=>{
-  const d=S.pointerPartyDrag;
-  if(!d||d.pointerId!==ev.pointerId)return;
-  if(Math.hypot(ev.clientX-d.x,ev.clientY-d.y)>6){
-   d.moved=true;
-   ev.preventDefault();
-  }
- },{passive:false});
- document.addEventListener("pointerup",ev=>{
-  const d=S.pointerPartyDrag,p=S.dragPayload;
-  if(!d||d.pointerId!==ev.pointerId)return;
-  S.pointerPartyDrag=null;
-  const host=d.host;
-  if(!d.moved||!p?.signupId||!host?.isConnected){S.dragPayload=null;return;}
-  const hit=document.elementFromPoint(ev.clientX,ev.clientY);
-  const slot=hit?.closest?.("[data-dc-drop-slot]");
-  if(slot&&host.contains(slot)){
-   const [targetRound,targetSlot]=slot.dataset.dcDropSlot.split("|");
-   const targetSlots=S.roundSlots[targetRound]||(S.roundSlots[targetRound]={});
-   if(p.sourceRound){
-    const sourceSlots=S.roundSlots[p.sourceRound]||(S.roundSlots[p.sourceRound]={});
-    const previous=targetSlots[targetSlot]||"";
-    targetSlots[targetSlot]=p.signupId;
-    sourceSlots[p.sourceSlot]=previous;
-   }else if(!targetSlots[targetSlot]){
-    targetSlots[targetSlot]=p.signupId;
-   }else{
-    msg("ช่องนี้มีสมาชิกอยู่แล้ว กรุณาเลือกช่องว่าง",true);
-    S.dragPayload=null;return;
-   }
-   S.dragPayload=null;
-   renderAllPartyRounds(host);
-   return;
-  }
-  const pool=hit?.closest?.("#dc-pool-list,#dc-pool-drop");
-  if(pool&&host.contains(pool)&&p.sourceRound){
-   const sourceSlots=S.roundSlots[p.sourceRound]||(S.roundSlots[p.sourceRound]={});
-   delete sourceSlots[p.sourceSlot];
-   S.dragPayload=null;
-   renderAllPartyRounds(host);
-   return;
-  }
-  S.dragPayload=null;
- },{passive:true});
- document.addEventListener("pointercancel",()=>{
-  S.pointerPartyDrag=null;S.dragPayload=null;
- },{passive:true});
-}
 h.querySelectorAll("[data-save-round]").forEach(b=>b.addEventListener("click",async()=>{
 const id=b.dataset.saveRound,slots=slotsFor(id),picks=Object.entries(slots).filter(([,v])=>v),r=S.rounds.find(x=>x.id===id),timeValue=readTimePicker(h,"round",id);
 if(picks.length!==12||new Set(picks.map(([,v])=>v)).size!==12){msg("รอบนี้ต้องจัดสมาชิกให้ครบ 12 คนและห้ามซ้ำกัน",true);return;}
