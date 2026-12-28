@@ -191,7 +191,7 @@ x.textContent += `
 #page-dungeon-center .dc-assignment-member-pill img{width:20px;height:20px;flex:0 0 20px;object-fit:contain}
 #page-dungeon-center .dc-assignment-member-pill>span{overflow:hidden;color:var(--cc);font-size:15px;font-weight:900;text-overflow:ellipsis;white-space:nowrap}
 #page-dungeon-center .dc-assignment-member-pill small{color:#fff;font-size:14px;font-weight:500;white-space:normal}
-#page-dungeon-center .dc-assignment-member-pill:not(:disabled){cursor:grab;touch-action:pan-y}
+#page-dungeon-center .dc-assignment-member-pill:not(:disabled){cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}#page-dungeon-center .dc-assignment-member-pill.is-pointer-dragging{opacity:.35}#page-dungeon-center .dc-drag-ghost{position:fixed;z-index:100000;pointer-events:none;max-width:260px;padding:9px 12px;border:1px solid #ef596b;border-radius:7px;background:#241116;color:#fff;box-shadow:0 8px 24px #0009;font-size:14px;opacity:.96}
 #page-dungeon-center .dc-assignment-member-pill.is-selected{outline:2px solid #ef596b;background:rgba(120,24,40,.55)}
 #page-dungeon-center .dc-assignment-member-pill.is-assigned{opacity:.72;cursor:default}
 #page-dungeon-center .dc-assignment-member-results.is-drop-active{outline:2px dashed rgba(235,72,92,.9);outline-offset:4px;background:rgba(150,25,45,.12);border-radius:7px}
@@ -652,7 +652,7 @@ const pool=filtered.map(x=>{
 const assigned=assignments.get(x.id);
 const round=assigned?S.rounds.find(r=>r.id===assigned.roundId):null;
 const status=assigned?'รอบ '+String(round?.round_number||"—")+' (P'+assigned.partyNumber+')':"ยังไม่จัด";
-return '<button class="dc-assignment-member-pill '+(assigned?'is-assigned':'')+' '+(S.selectedSignupId===x.id?"is-selected":"")+'" type="button" '+(assigned?'disabled':'draggable="true"')+' style="--cc:'+((C[x.game_class_snapshot]||["#888"])[0])+'" '+(assigned?'':'data-dc-pool-member="'+x.id+'"')+'><img src="'+icon(x.game_class_snapshot)+'" alt=""><span>'+esc(x.character_name_snapshot)+'</span><small>'+status+'</small></button>';
+return '<button class="dc-assignment-member-pill '+(assigned?'is-assigned':'')+' '+(S.selectedSignupId===x.id?"is-selected":"")+'" type="button" '+(assigned?'disabled':'')+' style="--cc:'+((C[x.game_class_snapshot]||["#888"])[0])+'" '+(assigned?'':'data-dc-pool-member="'+x.id+'"')+'><img src="'+icon(x.game_class_snapshot)+'" alt=""><span>'+esc(x.character_name_snapshot)+'</span><small>'+status+'</small></button>';
 }).join("")||'<p class="dc-empty">ไม่พบสมาชิกที่ตรงกับตัวกรอง</p>';
 function slot(r,p,n){
 const slots=slotsFor(r.id),key=p+":"+n,id=slots[key]||"",s=active.find(x=>x.id===id);
@@ -670,18 +670,92 @@ $("dc-pool-search")?.addEventListener("input",ev=>{const pos=ev.target.selection
 h.querySelectorAll("[data-pool-class]").forEach(b=>b.addEventListener("click",()=>{S.poolClass=b.dataset.poolClass;renderAllPartyRounds(h);}));
 
 h.querySelectorAll("[data-dc-pool-member]").forEach(b=>{
-b.addEventListener("click",()=>{S.selectedSignupId=S.selectedSignupId===b.dataset.dcPoolMember?null:b.dataset.dcPoolMember;renderAllPartyRounds(h);});
-b.addEventListener("dragstart",ev=>{S.dragPayload={signupId:b.dataset.dcPoolMember,sourceRound:null,sourceSlot:null};ev.dataTransfer.effectAllowed="move";ev.dataTransfer.setData("text/plain",b.dataset.dcPoolMember);});
+b.addEventListener("click",()=>{if(S.suppressNextPoolClick){S.suppressNextPoolClick=false;return;}S.selectedSignupId=S.selectedSignupId===b.dataset.dcPoolMember?null:b.dataset.dcPoolMember;renderAllPartyRounds(h);});
+
 });
-h.querySelectorAll("[data-dc-assigned-member]").forEach(b=>{b.addEventListener("dragstart",ev=>{S.dragPayload={signupId:b.dataset.dcAssignedMember,sourceRound:b.dataset.sourceRound,sourceSlot:b.dataset.sourceSlot};b.classList.add("is-dragging");ev.dataTransfer.effectAllowed="move";ev.dataTransfer.setData("text/plain",b.dataset.dcAssignedMember);});b.addEventListener("dragend",()=>{b.classList.remove("is-dragging");S.dragPayload=null;});});
+
 const picker=h.querySelector("#dc-slot-picker"),pickerList=h.querySelector("#dc-slot-picker-list"),pickerSearch=h.querySelector("#dc-slot-picker-search");let pickerTarget=null;
 function closePicker(){if(picker)picker.hidden=true;pickerTarget=null;}
 function showPickerList(){const q=String(pickerSearch?.value||"").toLowerCase().trim(),used=new Map();Object.entries(S.roundSlots).forEach(([rid,slots])=>Object.entries(slots||{}).forEach(([key,id])=>{if(id)used.set(id,{rid,key});}));const list=active.filter(x=>!q||String(x.character_name_snapshot||"").toLowerCase().includes(q));pickerList.innerHTML=list.map(x=>{const w=used.get(x.id),rr=w&&S.rounds.find(z=>z.id===w.rid);return '<button type="button" class="dc-slot-picker-member" data-pick-id="'+x.id+'"><img src="'+icon(x.game_class_snapshot)+'" alt=""><span>'+esc(x.character_name_snapshot)+'<small>'+esc(x.dps_text||"—")+'</small></span><em>'+(w?'อยู่รอบ '+String(rr?.round_number||"—")+' · P'+w.key.split(":")[0]:'ยังไม่จัด')+'</em></button>';}).join("")||'<p class="dc-empty">ไม่พบรายชื่อ</p>';pickerList.querySelectorAll("[data-pick-id]").forEach(btn=>btn.addEventListener("click",()=>{const id=btn.dataset.pickId;if(!pickerTarget)return;Object.values(S.roundSlots).forEach(slots=>Object.keys(slots||{}).forEach(k=>{if(slots[k]===id)delete slots[k];}));slotsFor(pickerTarget.rid)[pickerTarget.key]=id;closePicker();renderAllPartyRounds(h);}));}
-h.querySelectorAll("[data-dc-drop-slot]").forEach(b=>{b.addEventListener("dragover",ev=>{ev.preventDefault();b.classList.add("is-over");});b.addEventListener("dragleave",()=>b.classList.remove("is-over"));b.addEventListener("drop",ev=>{ev.preventDefault();b.classList.remove("is-over");const p=S.dragPayload;if(!p)return;const [rid,key]=b.dataset.dcDropSlot.split("|"),target=slotsFor(rid);if(p.sourceRound){const src=slotsFor(p.sourceRound),prev=target[key]||"";target[key]=p.signupId;src[p.sourceSlot]=prev;}else if(!target[key])target[key]=p.signupId;S.dragPayload=null;renderAllPartyRounds(h);});});
+
 if(h.__dcSlotClickHandler)h.removeEventListener("click",h.__dcSlotClickHandler,true);
 h.__dcSlotClickHandler=ev=>{const b=ev.target.closest("[data-dc-drop-slot]");if(!b||!h.contains(b))return;ev.preventDefault();ev.stopPropagation();const [rid,key]=b.dataset.dcDropSlot.split("|");pickerTarget={rid,key};if(!picker||!pickerSearch||!pickerList){msg("เปิดหน้าต่างเลือกสมาชิกไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ",true);return;}pickerSearch.value="";showPickerList();picker.hidden=false;pickerSearch.focus();};
 h.addEventListener("click",h.__dcSlotClickHandler,true);
 pickerSearch.addEventListener("input",showPickerList);picker.querySelectorAll("[data-slot-picker-close]").forEach(b=>b.addEventListener("click",closePicker));
+
+  if(h.__dcPointerDragCleanup)h.__dcPointerDragCleanup();
+  let pointerDrag=null,dragGhost=null,hoverSlot=null;
+  const clearPointerDrag=()=>{
+    if(dragGhost){dragGhost.remove();dragGhost=null;}
+    if(hoverSlot){hoverSlot.classList.remove("is-over");hoverSlot=null;}
+    h.querySelectorAll(".is-pointer-dragging").forEach(x=>x.classList.remove("is-pointer-dragging"));
+    pointerDrag=null;S.dragPayload=null;
+  };
+  const onPointerDown=ev=>{
+    if(ev.button!==0)return;
+    const source=ev.target.closest("[data-dc-pool-member],[data-dc-assigned-member]");
+    if(!source||!h.contains(source)||source.disabled)return;
+    const signupId=source.dataset.dcPoolMember||source.dataset.dcAssignedMember;
+    if(!signupId)return;
+    pointerDrag={pointerId:ev.pointerId,signupId,sourceRound:source.dataset.sourceRound||null,sourceSlot:source.dataset.sourceSlot||null,startX:ev.clientX,startY:ev.clientY,source,started:false};
+  };
+  const onPointerMove=ev=>{
+    if(!pointerDrag||ev.pointerId!==pointerDrag.pointerId)return;
+    const dx=ev.clientX-pointerDrag.startX,dy=ev.clientY-pointerDrag.startY;
+    if(!pointerDrag.started&&Math.hypot(dx,dy)<7)return;
+    if(!pointerDrag.started){
+      pointerDrag.started=true;
+      S.dragPayload={signupId:pointerDrag.signupId,sourceRound:pointerDrag.sourceRound,sourceSlot:pointerDrag.sourceSlot};
+      pointerDrag.source.classList.add("is-pointer-dragging");
+      dragGhost=document.createElement("div");
+      dragGhost.className="dc-drag-ghost";
+      dragGhost.textContent=pointerDrag.source.innerText.trim();
+      document.body.appendChild(dragGhost);
+    }
+    ev.preventDefault();
+    if(dragGhost){dragGhost.style.left=(ev.clientX+14)+"px";dragGhost.style.top=(ev.clientY+14)+"px";}
+    const hit=document.elementFromPoint(ev.clientX,ev.clientY);
+    const next=hit?.closest?.("[data-dc-drop-slot]")||null;
+    if(hoverSlot!==next){if(hoverSlot)hoverSlot.classList.remove("is-over");hoverSlot=next&&h.contains(next)?next:null;if(hoverSlot)hoverSlot.classList.add("is-over");}
+  };
+  const onPointerUp=ev=>{
+    if(!pointerDrag||ev.pointerId!==pointerDrag.pointerId)return;
+    const drag=pointerDrag,wasDragging=drag.started;
+    if(wasDragging){
+      ev.preventDefault();
+      S.suppressNextPoolClick=true;
+      const hit=document.elementFromPoint(ev.clientX,ev.clientY);
+      const targetSlot=hit?.closest?.("[data-dc-drop-slot]");
+      if(targetSlot&&h.contains(targetSlot)){
+        const [rid,key]=targetSlot.dataset.dcDropSlot.split("|");
+        const target=slotsFor(rid);
+        if(drag.sourceRound){
+          const source=slotsFor(drag.sourceRound),previous=target[key]||"";
+          if(!(drag.sourceRound===rid&&drag.sourceSlot===key)){
+            target[key]=drag.signupId;
+            if(previous)source[drag.sourceSlot]=previous;else delete source[drag.sourceSlot];
+          }
+        }else if(!target[key])target[key]=drag.signupId;
+        clearPointerDrag();
+        renderAllPartyRounds(h);
+        return;
+      }
+    }
+    clearPointerDrag();
+  };
+  const onPointerCancel=()=>{if(pointerDrag)clearPointerDrag();};
+  h.addEventListener("pointerdown",onPointerDown);
+  document.addEventListener("pointermove",onPointerMove,{passive:false});
+  document.addEventListener("pointerup",onPointerUp);
+  document.addEventListener("pointercancel",onPointerCancel);
+  h.__dcPointerDragCleanup=()=>{
+    h.removeEventListener("pointerdown",onPointerDown);
+    document.removeEventListener("pointermove",onPointerMove);
+    document.removeEventListener("pointerup",onPointerUp);
+    document.removeEventListener("pointercancel",onPointerCancel);
+    clearPointerDrag();
+  };
+
 
 ["dc-pool-list","dc-pool-drop"].forEach(id=>{
 const target=$(id);if(!target)return;
