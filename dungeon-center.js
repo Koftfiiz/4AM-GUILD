@@ -78,10 +78,17 @@ function styles(){const x=$("dc-style")||document.createElement("style");x.id="d
 #page-dungeon-center .dc-drop-slot strong{flex:1;min-width:0;overflow:hidden;color:#fff;font-size:15px;text-overflow:ellipsis;white-space:nowrap}
 #page-dungeon-center .dc-drop-slot small{color:#c9b7bb;font-size:13px}
 #page-dungeon-center .dc-drop-slot button{padding:4px 7px;border:1px solid #ffffff20;border-radius:5px;background:#ffffff08;color:#fff;cursor:pointer}
-#page-dungeon-center .dc-round-config-list{display:grid;gap:8px;margin:10px 0}
-#page-dungeon-center .dc-round-config-row{display:grid;grid-template-columns:100px minmax(110px,1fr) minmax(150px,1fr);gap:8px;align-items:center;padding:8px;border:1px solid #ffffff18;border-radius:7px}
-#page-dungeon-center .dc-round-config-row strong{color:#fff}
-#page-dungeon-center .dc-round-config-row .dc-field{min-width:0}
+#page-dungeon-center .dc-round-config-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:10px 0}
+#page-dungeon-center .dc-round-pending-card{min-width:0;padding:12px;border:1px solid #ffffff1c;border-radius:10px;background:linear-gradient(145deg,#1b1014,#0d090b)}
+#page-dungeon-center .dc-round-pending-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+#page-dungeon-center .dc-round-pending-head h3{margin:0;color:#fff;font-size:17px}
+#page-dungeon-center .dc-round-pending-card>.dc-label{margin-bottom:8px}
+#page-dungeon-center .dc-round-pending-card .dc-party-grid{gap:8px}
+#page-dungeon-center .dc-round-pending-card .dc-party-admin-card{padding:8px}
+#page-dungeon-center .dc-round-pending-card .dc-party-admin-card h3{font-size:14px;margin:0 0 6px}
+#page-dungeon-center .dc-round-pending-card .dc-drop-slot{min-height:37px;margin:4px 0;padding:5px 8px;gap:7px}
+#page-dungeon-center .dc-round-pending-card .dc-slot-empty{color:#88777c;font-size:13px}
+@media(max-width:600px){#page-dungeon-center .dc-round-config-list{grid-template-columns:1fr}}
 #page-dungeon-center .dc-pool-drop-hint{padding:8px;border:1px dashed #ffffff20;border-radius:7px;color:#b9a6aa;font-size:14px;text-align:center}
 @media(max-width:850px){#page-dungeon-center .dc-party-admin{grid-template-columns:1fr}#page-dungeon-center .dc-pool-list{grid-template-columns:repeat(3,minmax(0,1fr));max-height:360px}}
 @media(max-width:600px){#page-dungeon-center .dc-roster-list,#page-dungeon-center .dc-party-grid{grid-template-columns:1fr}#page-dungeon-center .dc-pool-list{grid-template-columns:repeat(2,minmax(0,1fr))}#page-dungeon-center .dc-round-config-row{grid-template-columns:1fr 1fr}#page-dungeon-center .dc-round-config-row strong{grid-column:1/-1}}
@@ -550,7 +557,7 @@ function partyManagement(h){
  const pastEvents=S.events.filter(isPast);
  const pending=S.pendingRounds||[];
  const desired=Math.max(S.rounds.length+pending.length,1);
- const roundConfigs=pending.map((x,i)=>'<div class="dc-round-config-row"><strong>รอบ '+(Math.max(0,...S.rounds.map(r=>Number(r.round_number)))+i+1)+'</strong>'+timePicker("pending",i,x.start_time)+'</div>').join("");
+ const roundConfigs=pending.map((x,i)=>{const n=Math.max(0,...S.rounds.map(r=>Number(r.round_number)))+i+1;const emptySlots=()=>Array.from({length:6},()=>'<div class="dc-drop-slot"><span class="dc-slot-empty">ว่าง</span></div>').join("");return '<section class="dc-round-pending-card"><header class="dc-round-pending-head"><h3>รอบ '+n+'</h3><span class="dc-muted">0/12 คน</span></header><label class="dc-label">เวลาเริ่มรอบ'+timePicker("pending",i,x.start_time)+'</label><div class="dc-party-grid"><section class="dc-party-admin-card"><h3>PARTY 1 · 0/6</h3>'+emptySlots()+'</section><section class="dc-party-admin-card"><h3>PARTY 2 · 0/6</h3>'+emptySlots()+'</section></div></section>';}).join("");
  const eventCard=ev=>{const expanded=S.managingEventId===ev.id;return '<div class="dc-party-event-item"><article class="dc-war-event-card'+(expanded?' is-expanded':' is-collapsed')+'"><div class="dc-war-event-main"><h3>'+esc(partyEventTitle(ev))+'</h3><p>'+date(ev.event_date)+' · '+esc(ev.boss_name||"ไม่ระบุชื่อบอส")+'</p></div><button class="dc-detail-toggle" type="button" data-toggle-party-details="'+esc(ev.id)+'" aria-expanded="'+expanded+'" aria-controls="dc-party-details-'+esc(ev.id)+'"><span aria-hidden="true">'+(expanded?'⌃':'⌄')+'</span> '+(expanded?"ซ่อนรายละเอียด":"แสดงรายละเอียด")+'</button></article><div class="dc-event-details dc-party-event-details" id="dc-party-details-'+esc(ev.id)+'"'+(expanded?'':' hidden')+'>'+(expanded?managerPanel:"")+'</div></div>';};
  const pastExpanded=!!S.showPastPartyEvents;
  const managing=S.managingEventId===e.id;
