@@ -668,47 +668,6 @@ h.innerHTML='<div class="dc-party-admin dc-party-admin-stacked"><section class="
 $("dc-pool-search")?.addEventListener("input",ev=>{const pos=ev.target.selectionStart;S.poolSearch=ev.target.value;renderAllPartyRounds(h);const next=$("dc-pool-search");next?.focus();next?.setSelectionRange(pos,pos);});
 h.querySelectorAll("[data-pool-class]").forEach(b=>b.addEventListener("click",()=>{S.poolClass=b.dataset.poolClass;renderAllPartyRounds(h);}));
 
-// Pointer-based drag fallback: reliable for mouse, touch and browsers that
-// suppress HTML5 drag events on nested buttons/cards.
-const bindPointerDrag=(el,payload)=>{
- el.setAttribute("draggable","false");
- el.style.touchAction="none";
- el.addEventListener("pointerdown",ev=>{
-  if(ev.button!==0&&ev.pointerType==="mouse")return;
-  S.dragPayload=payload();
-  S.pointerPartyDrag={pointerId:ev.pointerId,x:ev.clientX,y:ev.clientY,moved:false};
-  try{el.setPointerCapture(ev.pointerId);}catch{}
- });
- el.addEventListener("pointermove",ev=>{
-  const d=S.pointerPartyDrag;if(!d||d.pointerId!==ev.pointerId)return;
-  if(Math.hypot(ev.clientX-d.x,ev.clientY-d.y)>7)d.moved=true;
- });
-};
-h.querySelectorAll("[data-dc-pool-member]").forEach(el=>bindPointerDrag(el,()=>({signupId:el.dataset.dcPoolMember,sourceRound:null,sourceSlot:null})));
-h.querySelectorAll("[data-dc-assigned-member]").forEach(el=>bindPointerDrag(el,()=>({signupId:el.dataset.dcAssignedMember,sourceRound:el.dataset.sourceRound,sourceSlot:el.dataset.sourceSlot})));
-h.addEventListener("pointerup",ev=>{
- const d=S.pointerPartyDrag,p=S.dragPayload;if(!d||d.pointerId!==ev.pointerId)return;
- S.pointerPartyDrag=null;
- if(!d.moved||!p?.signupId){S.dragPayload=null;return;}
- const hit=document.elementFromPoint(ev.clientX,ev.clientY);
- const slot=hit?.closest?.("[data-dc-drop-slot]");
- if(slot&&h.contains(slot)){
-  const [targetRound,targetSlot]=slot.dataset.dcDropSlot.split("|");
-  const targetSlots=slotsFor(targetRound);
-  if(p.sourceRound){
-   const sourceSlots=slotsFor(p.sourceRound),previous=targetSlots[targetSlot]||"";
-   targetSlots[targetSlot]=p.signupId;sourceSlots[p.sourceSlot]=previous;
-  }else if(!targetSlots[targetSlot])targetSlots[targetSlot]=p.signupId;
-  else {msg("ช่องนี้มีสมาชิกอยู่แล้ว กรุณาเลือกช่องว่าง",true);S.dragPayload=null;return;}
-  S.dragPayload=null;renderAllPartyRounds(h);return;
- }
- const poolTarget=hit?.closest?.("#dc-pool-list,#dc-pool-drop");
- if(poolTarget&&h.contains(poolTarget)&&p.sourceRound){
-  delete slotsFor(p.sourceRound)[p.sourceSlot];S.dragPayload=null;renderAllPartyRounds(h);return;
- }
- S.dragPayload=null;
-});
-h.addEventListener("pointercancel",()=>{S.pointerPartyDrag=null;S.dragPayload=null;});
 h.querySelectorAll("[data-dc-pool-member]").forEach(b=>{
 b.addEventListener("click",()=>{S.selectedSignupId=S.selectedSignupId===b.dataset.dcPoolMember?null:b.dataset.dcPoolMember;renderAllPartyRounds(h);});
 b.addEventListener("dragstart",ev=>{S.dragPayload={signupId:b.dataset.dcPoolMember,sourceRound:null,sourceSlot:null};ev.dataTransfer.effectAllowed="move";ev.dataTransfer.setData("text/plain",b.dataset.dcPoolMember);ev.dataTransfer.setData("application/x-4am-dungeon-member",JSON.stringify(S.dragPayload));});
