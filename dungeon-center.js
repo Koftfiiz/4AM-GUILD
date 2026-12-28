@@ -3,6 +3,7 @@
 const $=id=>document.getElementById(id), esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const C={Ironclad:["#e9c84a","Tank"],Bloodstrom:["#e34b55","DPS"],Celestune:["#5b9bff","DPS"],Numina:["#c17bff","DPS"],Sylph:["#f3a7d9","Sylph"],Nightwaker:["#83cfff","DPS"],Dragonsvelte:["#72cf87","DPS"],Mystech:["#e8dc82","DPS"]};
 const icon=c=>"/assets/class-icon/"+encodeURIComponent(c)+".png";
+let partyRealtimeChannel=null,partyRealtimeEventId=null;
 const S={events:[],event:null,rounds:[],signups:[],publicRoster:[],publishedRounds:[],publishedRoster:[],round:null,slots:{},loadedRound:null,tab:"signup",myAssignments:[],publicSignups:[],discordLinked:false,joiningEventId:null,editor:null,editorIsNew:false,bound:false,expandedEvents:{},showPastPartyEvents:false,managingEventId:null,poolClass:"all",poolSearch:"",dragPayload:null,selectedSignupId:null,pendingRounds:[],roundSlots:{}};
 const db=()=>window.supabaseClient;
 const memberId=()=>window.currentMember?.user_id||window.currentUser?.id||"";
@@ -546,6 +547,16 @@ formEl?.addEventListener("submit",ev=>{ev.preventDefault();save(false,false);});
 $("dc-publish-schedule")?.addEventListener("click",()=>save(true,false));
 $("dc-unpublish-schedule")?.addEventListener("click",()=>save(false,true));
 }
+function watchPartyRealtime(eventId,h){
+ if(partyRealtimeChannel&&partyRealtimeEventId===eventId)return;
+ if(partyRealtimeChannel){db().removeChannel(partyRealtimeChannel).catch(()=>{});partyRealtimeChannel=null;}
+ partyRealtimeEventId=eventId;
+ const refresh=async()=>{if(S.event?.id!==eventId||S.managingEventId!==eventId)return;try{await loadAllRoundSlots();const workspace=$("dc-party-workspace");if(workspace){if(manager())renderAllPartyRounds(workspace);else renderPartyRoundsReadOnly(workspace);}}catch(err){msg("อัปเดตข้อมูลจัดตี้ไม่สำเร็จ: "+err.message,true);}};
+ partyRealtimeChannel=db().channel("dungeon-party-live-"+eventId)
+ .on("postgres_changes",{event:"*",schema:"public",table:"dungeon_party_members"},payload=>{const rid=payload.new?.round_id||payload.old?.round_id;if(S.rounds.some(r=>r.id===rid))void refresh();})
+ .on("postgres_changes",{event:"*",schema:"public",table:"dungeon_rounds",filter:"event_id=eq."+eventId},()=>void refresh())
+ .subscribe();
+}
 function partyManagement(h){
  if(!canViewParty()){h.innerHTML='<section class="dc-panel dc-empty">หน้านี้สำหรับ System Role Admin ขึ้นไปเท่านั้น</section>';return;}
  if(!S.events.length){h.innerHTML='<section class="dc-panel dc-empty">ยังไม่มีกิจกรรมดันเจี้ยน</section>';return;}
@@ -589,6 +600,7 @@ function partyManagement(h){
  });
  if(managing){
  const workspace=h.querySelector("#dc-party-workspace");
+ watchPartyRealtime(e.id,workspace);
  if(S.loadedRound!=="all:"+e.id){workspace.innerHTML='<section class="dc-panel dc-empty">กำลังโหลดข้อมูลทุกรอบ...</section>';loadAllRoundSlots().then(()=>render()).catch(err=>msg("โหลดข้อมูลจัดตี้ไม่สำเร็จ: "+err.message,true));}
  else if(manager())renderAllPartyRounds(workspace);
  else renderPartyRoundsReadOnly(workspace);
