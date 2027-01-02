@@ -2106,16 +2106,20 @@ Deno.serve(async (request: Request) => {
     const actor = await linkedMember();
     if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อม Discord กับสมาชิก 4AM GUILD ก่อนใช้งาน", flags: 64 } });
     const [eventQ, futureQ, availabilityQ] = await Promise.all([
-      supabase.from("war_leave_requests").select("reason,status,created_at,withdrawn_at,event:war_events(event_name,event_date,registration_type)").eq("member_id", actor.user_id).order("created_at", { ascending: false }).limit(8),
-      supabase.from("war_leave_future_requests").select("event_date,registration_type,reason,created_at,cancelled_at,matched_event_id").eq("member_id", actor.user_id).order("created_at", { ascending: false }).limit(8),
+      supabase.from("war_leave_requests").select("id,event_id,reason,status,created_at,withdrawn_at,event:war_events(event_name,event_date,registration_type)").eq("member_id", actor.user_id).order("created_at", { ascending: false }).limit(8),
+      supabase.from("war_leave_future_requests").select("event_date,registration_type,reason,created_at,cancelled_at,matched_event_id,matched_leave_request_id").eq("member_id", actor.user_id).order("created_at", { ascending: false }).limit(8),
       supabase.from("war_leave_availability").select("start_date,end_date,reason,created_at,cancelled_at").eq("member_id", actor.user_id).order("created_at", { ascending: false }).limit(8)
     ]);
     if (eventQ.error || futureQ.error || availabilityQ.error) return respond({ type: 4, data: { content: "โหลดประวัติคำแจ้งไม่สำเร็จ กรุณาลองอีกครั้ง", flags: 64 } });
     const lines: string[] = [];
+    const cancellableLeaveIds: string[] = [];
+    const futureLinkedLeaveIds = new Set((futureQ.data || []).filter((row: any) => !row.cancelled_at && row.matched_leave_request_id).map((row: any) => String(row.matched_leave_request_id)));
     for (const row of eventQ.data || []) {
       const ev: any = row.event || {};
       const d = String(ev.event_date || "").split("-").reverse().join("/");
-      lines.push("• **" + (ev.registration_type === "practice" ? "SCRIM" : "GUILD WAR") + " · " + d + "** — " + (row.withdrawn_at ? "ถอนคำแจ้งแล้ว" : row.status === "approved" ? "รับทราบแล้ว" : row.status === "rejected" ? "ไม่อนุมัติ" : "รอตรวจสอบ") + "\n  " + String(row.reason || "").slice(0, 180));
+      const canCancel = !row.withdrawn_at && !futureLinkedLeaveIds.has(String(row.id));
+      lines.push("• **" + (ev.registration_type === "practice" ? "SCRIM" : "GUILD WAR") + " · " + d + "** — " + (row.withdrawn_at ? "ถอนคำแจ้งแล้ว" : row.status === "approved" ? "รับทราบแล้ว" : row.status === "rejected" ? "ไม่อนุมัติ" : "รอตรวจสอบ") + "\n  " + String(row.reason || "").slice(0, 180) + (canCancel ? "\n  กดปุ่มด้านล่างเพื่อยกเลิกการลาและกลับเข้าร่วมวอร์" : ""));
+      if (canCancel && row.id) cancellableLeaveIds.push(String(row.id));
     }
     for (const row of futureQ.data || []) {
       const d = String(row.event_date || "").split("-").reverse().join("/");
@@ -2127,7 +2131,55 @@ Deno.serve(async (request: Request) => {
       lines.push("• **ช่วงไม่สะดวก · " + a + "–" + b + "** — " + (row.cancelled_at ? "ยกเลิกแล้ว" : "บันทึกแล้ว") + "\n  " + String(row.reason || "").slice(0, 180));
     }
     const description = lines.length ? lines.slice(0, 10).join("\n\n").slice(0, 3900) : "ยังไม่มีประวัติการแจ้งลา";
-    return respond({ type: 4, data: { embeds: [{ title: "📋 คำแจ้งลาของฉัน · " + String(actor.character_name || actor.nickname || "สมาชิก"), description, color: 0xD92D45, footer: { text: "แสดงรายการล่าสุดสูงสุด 10 รายการ" } }], flags: 64 } });
+    const cancelRows: any[] = [];
+    for (let i = 0; i < cancellableLeaveIds.length; i += 5) {
+      cancelRows.push({ type: 1, components: cancellableLeaveIds.slice(i, i + 5).map((id: string, offset: number) => {
+        const row: any = (eventQ.data || []).find((item: any) => String(item.id) === id);
+        const ev: any = row?.event || {};
+        const dateLabel = String(ev.event_date || "").slice(5).split("-").reverse().join("/");
+        return { type: 2, style: 4, label: "ยกเลิก " + (dateLabel || "รายการ " + (i + offset + 1)), custom_id: "warleave_cancel:" + id };
+      }) });
+    }
+    return respond({ type: 4, data: { embeds: [{ title: "📋 คำแจ้งลาของฉัน · " + String(actor.character_name || actor.nickname || "สมาชิก"), description, color: 0xD92D45, footer: { text: "แสดงรายการล่าสุดสูงสุด 10 รายการ · ปุ่มยกเลิกจะแสดงเฉพาะรายการที่ยังยกเลิกได้" } }], components: cancelRows, flags: 64 } });
+  }
+
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("warleave_cancel:")) {
+    const leaveRequestId = String(interaction.data.custom_id).slice("warleave_cancel:".length);
+    if (!/^[0-9a-f-]{36}$/i.test(leaveRequestId)) return respond({ type: 4, data: { content: "รายการลาวอร์ไม่ถูกต้อง", flags: 64 } });
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD และยืนยันการเชื่อมต่อก่อนใช้งาน", flags: 64 } });
+    const ownLeave = await supabase.from("war_leave_requests").select("id,event_id,withdrawn_at").eq("id", leaveRequestId).eq("member_id", actor.user_id).maybeSingle();
+    if (ownLeave.error || !ownLeave.data || ownLeave.data.withdrawn_at) return respond({ type: 4, data: { content: "ไม่พบรายการลานี้ หรือรายการถูกยกเลิกไปแล้ว", flags: 64 } });
+    return respond({ type: 4, data: { content: "ยืนยันยกเลิกการลาและกลับเข้าร่วมวอร์รายการนี้ใช่หรือไม่? ระบบจะจัดคิวใหม่ตามลำดับและจำนวนที่ว่าง", components: [{ type: 1, components: [
+      { type: 2, style: 4, label: "ยืนยันยกเลิกลาวอร์", custom_id: "warleave_cancel_confirm:" + leaveRequestId },
+      { type: 2, style: 2, label: "ไม่ใช่", custom_id: "warleave_cancel_abort" }
+    ] }], flags: 64 } });
+  }
+
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "") === "warleave_cancel_abort") {
+    return respond({ type: 4, data: { content: "ยกเลิกการดำเนินการแล้ว", flags: 64 } });
+  }
+
+  if (interaction.type === 3 && String(interaction.data?.custom_id || "").startsWith("warleave_cancel_confirm:")) {
+    const leaveRequestId = String(interaction.data.custom_id).slice("warleave_cancel_confirm:".length);
+    if (!/^[0-9a-f-]{36}$/i.test(leaveRequestId)) return respond({ type: 4, data: { content: "รายการลาวอร์ไม่ถูกต้อง", flags: 64 } });
+    const actor = await linkedMember();
+    if (!actor) return respond({ type: 4, data: { content: "กรุณาเชื่อมบัญชี Discord กับสมาชิก 4AM GUILD และยืนยันการเชื่อมต่อก่อนใช้งาน", flags: 64 } });
+    const ownLeave = await supabase.from("war_leave_requests").select("id,event_id,withdrawn_at").eq("id", leaveRequestId).eq("member_id", actor.user_id).maybeSingle();
+    if (ownLeave.error || !ownLeave.data || ownLeave.data.withdrawn_at) return respond({ type: 4, data: { content: "ไม่พบรายการลานี้ หรือรายการถูกยกเลิกไปแล้ว", flags: 64 } });
+    const { error: cancelError } = await supabase.rpc("manage_existing_war_leave_from_discord", {
+      p_leave_request_id: leaveRequestId,
+      p_action: "cancel",
+      p_reason: null,
+      p_discord_user_id: discordUserId
+    });
+    if (cancelError) return respond({ type: 4, data: { content: "ยกเลิกการลาไม่สำเร็จ: " + cancelError.message, flags: 64 } });
+    try {
+      await refreshWarSignupAnnouncement(String(ownLeave.data.event_id));
+    } catch (error) {
+      console.error("[WAR LEAVE] Signup announcement refresh failed after cancellation:", error instanceof Error ? error.message : String(error));
+    }
+    return respond({ type: 4, data: { content: "ยกเลิกการลาเรียบร้อยแล้ว และคืนสถานะกลับเข้าร่วมวอร์แล้ว หากต้องการตรวจสอบรายการล่าสุดให้เปิด /warleave แล้วเลือก “คำแจ้งของฉัน” อีกครั้ง", flags: 64 } });
   }
 
   if (interaction.type === 5 && String(interaction.data?.custom_id || "").startsWith("warleave_future_modal:")) {
